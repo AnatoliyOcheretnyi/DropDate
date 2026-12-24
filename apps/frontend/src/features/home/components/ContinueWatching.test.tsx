@@ -3,9 +3,9 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ContinueWatching } from "./ContinueWatching";
 
-const mocks = vi.hoisted(() => ({ fetch: vi.fn(), push: vi.fn() }));
+const mocks = vi.hoisted(() => ({ fetch: vi.fn(), push: vi.fn(), userId: "u1" }));
 vi.mock("../../../shared/state/auth", () => ({
-  useAuth: () => ({ user: { id: "u1" }, accessToken: "token" }),
+  useAuth: () => ({ user: { id: mocks.userId }, accessToken: "token" }),
   fetchWithAuth: mocks.fetch,
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: mocks.push }) }));
@@ -24,19 +24,37 @@ function mount() {
   };
 }
 
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+const series = (tmdbId: number, extra: Record<string, unknown> = {}) => ({
+  tmdbId,
+  title: `Series ${tmdbId}`,
+  posterUrl: "",
+  seasonNumber: 1,
+  episodeNumber: 3,
+  watchedCount: 2,
+  episodeCount: 8,
+  ...extra,
+});
+
 describe("continue watching visibility", () => {
-  beforeEach(() => vi.resetAllMocks());
-  it.each([200, 401, 503])(
-    "hides the whole section without resumable titles (HTTP %s)",
-    async (status) => {
-      mocks.fetch.mockResolvedValue(
-        new Response(JSON.stringify({ items: [] }), { status }),
-      );
-      const { container, client } = mount();
-      await waitFor(() => expect(client.isFetching()).toBe(0));
-      expect(container).toBeEmptyDOMElement();
-    },
-  );
+  beforeEach(() => {
+    vi.resetAllMocks();
+    mocks.userId = "u1";
+  });
+  it.each([[[]], [null]])("hides the whole section when items is %j", async (items) => {
+    mocks.fetch.mockResolvedValue(json({ items }));
+    const { client, container } = mount();
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    expect(screen.queryByRole("heading")).not.toBeInTheDocument();
+    expect(container).toHaveTextContent("");
+  });
+  it.each([401, 503])("shows a load error with retry (HTTP %s)", async (status) => {
+    mocks.fetch.mockResolvedValueOnce(json({}, status)).mockResolvedValue(json({ items: [series(42)] }));
+    mount();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Не вдалося завантажити серіали.");
+    fireEvent.click(screen.getByRole("button", { name: "Спробувати ще" }));
+    expect(await screen.findByRole("button", { name: "Series 42" })).toBeInTheDocument();
+  });
   it("only appears after progress arrives and opens the selected series", async () => {
     let resolve!: (response: Response) => void;
     mocks.fetch.mockReturnValue(
@@ -45,7 +63,8 @@ describe("continue watching visibility", () => {
       }),
     );
     const { container } = mount();
-    expect(container).toBeEmptyDOMElement();
+    expect(screen.queryByRole("heading")).not.toBeInTheDocument();
+    expect(container).toHaveTextContent("");
     resolve(
       new Response(
         JSON.stringify({
@@ -68,5 +87,91 @@ describe("continue watching visibility", () => {
     ).toBeInTheDocument();
     fireEvent.click(card);
     expect(mocks.push).toHaveBeenCalledWith("/title/tv/42");
+  });
+  it("shows every series without a cap", async () => {
+    mocks.fetch.mockResolvedValue(json({ items: Array.from({ length: 25 }, (_, i) => series(i + 1)) }));
+    mount();
+    await screen.findByRole("button", { name: "Series 25" });
+    expect(screen.getAllByRole("button", { name: /^Позначити переглянутою/ })).toHaveLength(25);
+  });
+  it("offers no mark action for upcoming or unknown episodes", async () => {
+    mocks.fetch.mockResolvedValue(
+      json({
+        items: [
+          series(1, { availability: "upcoming", airDate: "2999-01-12" }),
+          series(2, { availability: "unknown", title: "" }),
+          series(3),
+        ],
+      }),
+    );
+    mount();
+    const card = await screen.findByRole("button", { name: "Series 1" });
+    expect(card).toHaveAccessibleDescription(/Ще не вийшла · 12 січ. 2999/);
+    expect(screen.getByRole("button", { name: "Серіал без назви" })).toHaveTextContent(
+      "Не вдалося перевірити дату виходу",
+    );
+    expect(screen.getAllByRole("button", { name: /^Позначити переглянутою/ })).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "Series 3" })).toHaveTextContent("Наступна серія");
+  });
+  it("marks the shown episode, stays busy until the refetch ends and advances", async () => {
+    let refetch!: (response: Response) => void;
+    mocks.fetch
+      .mockResolvedValueOnce(json({ items: [series(1), series(2)] }))
+      .mockResolvedValueOnce(json({ status: "updated" }))
+      .mockReturnValueOnce(new Promise<Response>((r) => (refetch = r)));
+    const { client } = mount();
+    const invalidate = vi.spyOn(client, "invalidateQueries");
+    const button = await screen.findByRole("button", { name: "Позначити переглянутою: Series 2, сезон 1, серія 3" });
+    button.focus();
+    fireEvent.click(button);
+    await waitFor(() => expect(mocks.fetch).toHaveBeenCalledTimes(3));
+    expect(button).toHaveAttribute("aria-disabled", "true");
+    expect(button).toHaveTextContent("Зберігаємо…");
+    fireEvent.click(button);
+    expect(mocks.fetch).toHaveBeenCalledTimes(3);
+    const [url, init, expectedUser] = mocks.fetch.mock.calls[1];
+    expect(url).toBe("/api/episodes");
+    expect(JSON.parse(init.body)).toEqual({ tmdbId: 2, seasonNumber: 1, episodeNumber: 3, watched: true });
+    expect(expectedUser).toBe("u1");
+    refetch(json({ items: [series(2, { episodeNumber: 4 }), series(1)] }));
+    const next = await screen.findByRole("button", { name: "Позначити переглянутою: Series 2, сезон 1, серія 4" });
+    expect(await screen.findByText("Series 2: серію S1 E3 позначено переглянутою")).toBeInTheDocument();
+    expect(next).toHaveAttribute("aria-disabled", "false");
+    expect(next).toHaveFocus();
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["episodes", "u1", 2] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["continue-watching", "u1"] });
+  });
+  it("removes a completed series, announces it and moves focus to the next card", async () => {
+    mocks.fetch
+      .mockResolvedValueOnce(json({ items: [series(1), series(2)] }))
+      .mockResolvedValueOnce(json({ status: "updated" }))
+      .mockResolvedValue(json({ items: [series(2)] }));
+    mount();
+    const button = await screen.findByRole("button", { name: /^Позначити переглянутою: Series 1/ });
+    button.focus();
+    fireEvent.click(button);
+    expect(await screen.findByText("Series 1: серіал переглянуто повністю")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Позначити переглянутою: Series 2/ })).toHaveFocus();
+  });
+  it("keeps the card and reports a failed mark", async () => {
+    mocks.fetch.mockResolvedValueOnce(json({ items: [series(1)] })).mockRejectedValueOnce(new TypeError("offline"));
+    mount();
+    fireEvent.click(await screen.findByRole("button", { name: /^Позначити переглянутою/ }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Не вдалося зберегти. Спробуй ще раз.");
+    expect(screen.getByRole("button", { name: /сезон 1, серія 3/ })).toHaveAttribute("aria-disabled", "false");
+  });
+  it("never shows one account's cards to another", async () => {
+    mocks.fetch.mockResolvedValueOnce(json({ items: [series(1)] })).mockResolvedValue(json({ items: [] }));
+    const { client, rerender } = mount();
+    await screen.findByRole("button", { name: "Series 1" });
+    mocks.userId = "u2";
+    rerender(
+      <QueryClientProvider client={client}>
+        <ContinueWatching />
+      </QueryClientProvider>,
+    );
+    expect(screen.queryByRole("button", { name: "Series 1" })).not.toBeInTheDocument();
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    expect(screen.queryByRole("heading")).not.toBeInTheDocument();
   });
 });

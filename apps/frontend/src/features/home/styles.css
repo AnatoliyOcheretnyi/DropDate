@@ -1223,9 +1223,17 @@
   display: none;
 }
 
-.continue-watching__card {
+.continue-watching__item {
   display: flex;
   flex: 0 0 248px;
+  flex-direction: column;
+  gap: 8px;
+  scroll-snap-align: start;
+}
+
+.continue-watching__card {
+  display: flex;
+  flex: 1 0 auto;
   flex-direction: column;
   gap: 12px;
   padding: 12px;
@@ -1234,7 +1242,6 @@
   background: var(--dd-surface-1);
   color: var(--dd-text);
   text-align: left;
-  scroll-snap-align: start;
   cursor: pointer;
 }
 
@@ -1283,6 +1290,10 @@
   font-size: 14.5px;
   font-weight: 800;
   line-height: 1.3;
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .continue-watching__meta {
@@ -1302,7 +1313,7 @@
 }
 
 .continue-watching__note {
-  color: var(--dd-faint);
+  color: var(--dd-muted);
   font-size: 11.5px;
   font-weight: 700;
 }
@@ -1332,6 +1343,31 @@
   color: var(--dd-faint);
   font-size: 11px;
   font-weight: 700;
+}
+
+.continue-watching__mark {
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+}
+
+.continue-watching__mark[aria-disabled="true"] {
+  cursor: progress;
+  opacity: 0.6;
+}
+
+.continue-watching__error,
+.continue-watching__failed p {
+  margin: 0;
+  color: var(--dd-muted);
+  font-size: 12.5px;
+}
+
+.continue-watching__failed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
 }
 
 /* --- Спільний порожній стан секцій -------------------------------------- */
@@ -1401,8 +1437,11 @@
     margin-bottom: 14px;
   }
 
-  .continue-watching__card {
+  .continue-watching__item {
     flex-basis: 240px;
+  }
+
+  .continue-watching__card {
     gap: 10px;
     padding: 10px;
   }

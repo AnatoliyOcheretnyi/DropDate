@@ -170,11 +170,11 @@ export function TitleDetailsScreen() {
                   formatDate={formatDate}
                 />
               </Reveal>
+              <Reveal><EpisodeTracker details={details} /></Reveal>
               <Reveal>{details?.mediaType === "movie" && <div className="tonight-bar"><Link href={`/world?country=${details.originCountry?.includes("JP")?"KR":"JP"}&mode=personal&seed=${details.id}&intent=${encodeURIComponent("Схожі теми з іншої кінотрадиції")}`}>Цей, але з іншої країни ↗</Link></div>}
           <WatchProvidersPanel providers={details.watchProviders} /></Reveal>
               <Reveal className="details-recommend-row"><RecommendToFriend details={details} /></Reveal>
               <AddToSharedList details={details} />
-              <Reveal><EpisodeTracker details={details} /></Reveal>
               {details.cast && details.cast.length > 0 ? (
                 <Reveal>
                   <CastSlider cast={details.cast} />

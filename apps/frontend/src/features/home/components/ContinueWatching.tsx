@@ -2,139 +2,272 @@
 import { MovieCardSurface } from "../../../shared/ui/MovieCardSurface";
 
 import Link from "next/link";
-import { useQuery } from "@tanstack/react-query";
+import { useLayoutEffect, useRef, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { CoverImage } from "../../../shared/ui/CoverImage";
 import { Icon } from "../../../shared/ui/Icon";
 import { fetchWithAuth, useAuth } from "../../../shared/state/auth";
+import { copy } from "../../../shared/lib/strings";
+import { canMarkEpisode, episodeNote, type ContinueItem } from "../../../shared/lib/tracking";
 
-type Item = {
-  tmdbId: number;
-  title: string;
-  posterUrl: string;
-  seasonNumber: number;
-  episodeNumber: number;
-  watchedCount: number;
-  episodeCount: number;
-};
+const text = copy.tracking;
 
 /**
- * The series the user is part-way through, newest activity first.
+ * Every series the user has in progress, newest activity first.
  *
  * Each card leads with the still and a play affordance rather than a poster:
  * the question this row answers is "where was I", not "what is this", so the
- * next episode and the season progress carry the card.
+ * current episode and the season progress carry the card.
  */
 export function ContinueWatching() {
-  const router = useRouter();
   const { user, accessToken } = useAuth();
+  if (!user) return null;
+  // Keyed by account, so no announcement or pending state survives a switch.
+  return <ContinueRail key={user.id} userId={user.id} ready={Boolean(accessToken)} />;
+}
+
+function ContinueRail({ userId, ready }: { userId: string; ready: boolean }) {
+  const [announcement, setAnnouncement] = useState("");
+  const rowRef = useRef<HTMLDivElement>(null);
+  const focusRef = useRef<{ tmdbId: number; nextId?: number } | null>(null);
+  const client = useQueryClient();
+  const queryKey = ["continue-watching", userId];
 
   const query = useQuery({
-    queryKey: ["continue-watching", user?.id],
-    enabled: Boolean(user && accessToken),
+    queryKey,
+    enabled: ready,
     queryFn: async ({ signal }) => {
-      const response = await fetchWithAuth("/api/episodes/continue", {
-        signal,
-      });
-      if (!response.ok)
-        throw new Error("Не вдалося завантажити прогрес перегляду");
+      const response = await fetchWithAuth("/api/episodes/continue", { signal }, userId);
+      if (!response.ok) throw new Error(text.loadListError);
       const payload = await response.json();
-      return (Array.isArray(payload.items) ? payload.items : []) as Item[];
+      return (Array.isArray(payload.items) ? payload.items : []) as ContinueItem[];
+    },
+  });
+  const items = query.data ?? [];
+
+  // A mark reorders or removes cards, which drops keyboard focus. Put it back,
+  // unless the person has already moved somewhere else.
+  useLayoutEffect(() => {
+    const request = focusRef.current;
+    if (!request) return;
+    focusRef.current = null;
+    const find = (id?: number) => rowRef.current?.querySelector<HTMLElement>(`[data-series="${id}"]`);
+    const own = find(request.tmdbId);
+    const active = document.activeElement;
+    if (active && active !== document.body && !own?.contains(active)) return;
+    const target = own ?? find(request.nextId);
+    if (target) {
+      (target.querySelector<HTMLElement>(".continue-watching__mark") ??
+        target.querySelector<HTMLElement>(".continue-watching__card"))?.focus();
+      return;
+    }
+    const main = document.querySelector("main");
+    main?.setAttribute("tabindex", "-1");
+    main?.focus({ preventScroll: true });
+  }, [query.data]);
+
+  function handleMarkStart(tmdbId: number) {
+    const index = items.findIndex((item) => item.tmdbId === tmdbId);
+    focusRef.current = { tmdbId, nextId: items[index + 1]?.tmdbId };
+    setAnnouncement("");
+  }
+
+  function handleMarked(marked: ContinueItem) {
+    const fresh = client.getQueryData<ContinueItem[]>(queryKey);
+    const title = marked.title || text.untitled;
+    setAnnouncement(
+      fresh?.some((item) => item.tmdbId === marked.tmdbId)
+        ? text.announceMarked(title, marked.seasonNumber, marked.episodeNumber)
+        : text.announceCompleted(title),
+    );
+    if (rowRef.current) rowRef.current.scrollLeft = 0;
+  }
+
+  const failed =
+    !query.data && (query.isError || (query.errorUpdateCount > 0 && query.isFetching));
+
+  return (
+    <>
+      <p className="visually-hidden" aria-live="polite">
+        {announcement}
+      </p>
+      {items.length > 0 || failed ? (
+        <section
+          className="continue-watching trend-bleed"
+          aria-labelledby="continue-watching-title"
+        >
+          <div className="trend-inner">
+            <header className="continue-watching__head">
+              <div>
+                <p className="new-releases__kicker">ПРОДОВЖИТИ ПЕРЕГЛЯД</p>
+                <h2 id="continue-watching-title" className="new-releases__title">
+                  Продовжити перегляд
+                </h2>
+              </div>
+              <Link href="/saved" className="calendar-home__all">
+                <span>Уся історія</span>
+                <Icon name="history" size={16} />
+              </Link>
+            </header>
+
+            {failed ? (
+              <div className="continue-watching__failed">
+                <p role="alert">{text.loadListError}</p>
+                <button
+                  type="button"
+                  className="section-empty__action"
+                  aria-disabled={query.isFetching}
+                  onClick={() => {
+                    if (!query.isFetching) void query.refetch();
+                  }}
+                >
+                  {text.retry}
+                </button>
+              </div>
+            ) : (
+              <div className="continue-watching__row" ref={rowRef}>
+                {items.map((item) => (
+                  <ContinueCard
+                    key={item.tmdbId}
+                    item={item}
+                    userId={userId}
+                    onMarkStart={handleMarkStart}
+                    onMarkFailed={() => {
+                      focusRef.current = null;
+                    }}
+                    onMarked={handleMarked}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+      ) : null}
+    </>
+  );
+}
+
+function ContinueCard({
+  item,
+  userId,
+  onMarkStart,
+  onMarkFailed,
+  onMarked,
+}: {
+  item: ContinueItem;
+  userId: string;
+  onMarkStart: (tmdbId: number) => void;
+  onMarkFailed: () => void;
+  onMarked: (item: ContinueItem) => void;
+}) {
+  const router = useRouter();
+  const client = useQueryClient();
+  const mutation = useMutation({
+    // Offline must fail visibly, not queue the mark for later.
+    networkMode: "always",
+    mutationFn: async (marked: ContinueItem) => {
+      const response = await fetchWithAuth(
+        "/api/episodes",
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            tmdbId: marked.tmdbId,
+            seasonNumber: marked.seasonNumber,
+            episodeNumber: marked.episodeNumber,
+            watched: true,
+          }),
+        },
+        userId,
+      );
+      if (!response.ok) throw new Error(text.saveError);
+    },
+    onError: onMarkFailed,
+    // Awaited, so the button stays busy until the card shows the new episode.
+    onSuccess: async (_, marked) => {
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ["episodes", userId, marked.tmdbId] }),
+        client.invalidateQueries({ queryKey: ["continue-watching", userId] }),
+      ]);
+      onMarked(marked);
     },
   });
 
-  // Render only when there is actual progress to resume, never an empty rail.
-  if (!user || !query.data?.length) {
-    return null;
-  }
-
-  const items = query.data ?? [];
+  const title = item.title || text.untitled;
+  const total = item.episodeCount;
+  const watched = Math.min(item.watchedCount, total || item.watchedCount);
+  const percent = total > 0 ? Math.round((watched / total) * 100) : 0;
+  const metaId = `continue-watching-meta-${item.tmdbId}`;
 
   return (
-    <section
-      className="continue-watching trend-bleed"
-      aria-labelledby="continue-watching-title"
-    >
-      <div className="trend-inner">
-        <header className="continue-watching__head">
-          <div>
-            <p className="new-releases__kicker">ПРОДОВЖИТИ ПЕРЕГЛЯД</p>
-            <h2 id="continue-watching-title" className="new-releases__title">
-              Продовжити перегляд
-            </h2>
-          </div>
-          <Link href="/saved" className="calendar-home__all">
-            <span>Уся історія</span>
-            <Icon name="history" size={16} />
-          </Link>
-        </header>
+    <div className="continue-watching__item" data-series={item.tmdbId}>
+      <MovieCardSurface
+        tmdbId={item.tmdbId}
+        mediaType="tv"
+        title={title}
+        aria-describedby={metaId}
+        className="continue-watching__card"
+        onActivate={() => router.push(`/title/tv/${item.tmdbId}`)}
+      >
+        <span className="continue-watching__still">
+          {item.posterUrl ? (
+            <CoverImage src={item.posterUrl} alt="" sizes="248px" ariaHidden />
+          ) : null}
+          <span className="continue-watching__play" aria-hidden="true">
+            <Icon name="play" size={16} />
+          </span>
+        </span>
 
-        <div className="continue-watching__row">
-          {items.map((item) => {
-            const total = item.episodeCount;
-            const watched = Math.min(
-              item.watchedCount,
-              total || item.watchedCount,
-            );
-            const percent = total > 0 ? Math.round((watched / total) * 100) : 0;
+        <span className="continue-watching__body">
+          <strong className="continue-watching__title">{title}</strong>
+          <span className="continue-watching__meta" id={metaId}>
+            <span className="continue-watching__episode">
+              S{item.seasonNumber} E{item.episodeNumber}
+            </span>
+            <span className="continue-watching__note">{episodeNote(item)}</span>
+          </span>
 
-            return (
-              <MovieCardSurface tmdbId={item.tmdbId} mediaType={"tv"} title={item.title}
-                key={item.tmdbId}
-                className="continue-watching__card"
-                onActivate={() => router.push(`/title/tv/${item.tmdbId}`)}
-              >
-                <span className="continue-watching__still">
-                  {item.posterUrl ? (
-                    <CoverImage
-                      src={item.posterUrl}
-                      alt=""
-                      sizes="248px"
-                      ariaHidden
-                    />
-                  ) : null}
-                  <span className="continue-watching__play" aria-hidden="true">
-                    <Icon name="play" size={16} />
-                  </span>
-                </span>
+          {/* Without the season length from TMDB the bar would be a
+                guess, so the card drops it rather than mislead. */}
+          {total > 0 ? (
+            <span className="continue-watching__progress">
+              <span className="continue-watching__track" aria-hidden="true">
+                <span className="continue-watching__bar" style={{ width: `${percent}%` }} />
+              </span>
+              <span className="continue-watching__count">
+                Сезон {item.seasonNumber} · {watched} з {total} серій
+              </span>
+            </span>
+          ) : null}
+        </span>
+      </MovieCardSurface>
 
-                <span className="continue-watching__body">
-                  <strong className="continue-watching__title">
-                    {item.title}
-                  </strong>
-                  <span className="continue-watching__meta">
-                    <span className="continue-watching__episode">
-                      S{item.seasonNumber} E{item.episodeNumber}
-                    </span>
-                    <span className="continue-watching__note">
-                      Наступна серія
-                    </span>
-                  </span>
-
-                  {/* Without the season length from TMDB the bar would be a
-                        guess, so the card drops it rather than mislead. */}
-                  {total > 0 ? (
-                    <span className="continue-watching__progress">
-                      <span
-                        className="continue-watching__track"
-                        aria-hidden="true"
-                      >
-                        <span
-                          className="continue-watching__bar"
-                          style={{ width: `${percent}%` }}
-                        />
-                      </span>
-                      <span className="continue-watching__count">
-                        Сезон {item.seasonNumber} · {watched} з {total} серій
-                      </span>
-                    </span>
-                  ) : null}
-                </span>
-              </MovieCardSurface>
-            );
-          })}
-        </div>
-      </div>
-    </section>
+      {canMarkEpisode(item) ? (
+        // aria-disabled rather than disabled: a disabled button loses focus.
+        <button
+          type="button"
+          className="section-empty__action continue-watching__mark"
+          aria-disabled={mutation.isPending}
+          aria-label={
+            mutation.isPending
+              ? undefined
+              : text.markLabel(title, item.seasonNumber, item.episodeNumber)
+          }
+          onClick={() => {
+            if (mutation.isPending) return;
+            onMarkStart(item.tmdbId);
+            mutation.mutate(item);
+          }}
+        >
+          {mutation.isPending ? text.saving : text.markWatched}
+        </button>
+      ) : null}
+      {mutation.isError ? (
+        <p className="continue-watching__error" role="alert">
+          {text.saveError}
+        </p>
+      ) : null}
+    </div>
   );
 }
