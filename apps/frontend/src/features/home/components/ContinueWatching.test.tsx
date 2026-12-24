@@ -115,7 +115,7 @@ describe("continue watching visibility", () => {
     expect(reason).toHaveClass("continue-watching__wait");
     expect(reason).not.toHaveClass("continue-watching__mark");
     expect(screen.getAllByRole("button", { name: /^Позначити переглянутою/ })).toHaveLength(1);
-    expect(screen.getByRole("button", { name: "Series 3" })).toHaveTextContent("Наступна серія");
+    expect(screen.getByRole("button", { name: "Series 3" })).toHaveAccessibleDescription("Наступна серія: S1 E3");
   });
   it("says a release without a date is not out, and that a rewatch is one", async () => {
     mocks.fetch.mockResolvedValue(
@@ -153,7 +153,8 @@ describe("continue watching visibility", () => {
     fireEvent.click(button);
     await waitFor(() => expect(mocks.fetch).toHaveBeenCalledTimes(3));
     expect(button).toHaveAttribute("aria-disabled", "true");
-    expect(button).toHaveTextContent("Зберігаємо…");
+    expect(button).toHaveAccessibleName("Зберігаємо…");
+    expect(screen.getAllByText("Зберігаємо…")).toHaveLength(1);
     fireEvent.click(button);
     expect(mocks.fetch).toHaveBeenCalledTimes(3);
     const [url, init, expectedUser] = mocks.fetch.mock.calls[1];
@@ -217,6 +218,65 @@ describe("continue watching visibility", () => {
     const card = screen.getByRole("button", { name: "Series 1" });
     expect(card).toHaveTextContent("Не вдалося зберегти");
     expect(card).not.toContainElement(screen.getByRole("alert"));
+  });
+  it("asks for finished series", async () => {
+    mocks.fetch.mockResolvedValue(json({ items: [] }));
+    mount();
+    await waitFor(() => expect(mocks.fetch).toHaveBeenCalled());
+    expect(mocks.fetch.mock.calls[0][0]).toBe("/api/episodes/continue?finished=1");
+  });
+  it.each([
+    [{}, "Наступна серія: S12 E124"],
+    [{ rewatch: true }, "Повторний перегляд: S12 E124"],
+  ])("names the next episode once, and its text opens without marking (%j)", async (extra, label) => {
+    mocks.fetch.mockResolvedValue(json({ items: [series(1, { seasonNumber: 12, episodeNumber: 124, ...extra })] }));
+    mount();
+    const card = await screen.findByRole("button", { name: "Series 1" });
+    expect(card).toHaveAccessibleDescription(label);
+    expect(card).not.toHaveTextContent(/Наступна серія|Повторний перегляд/);
+    // The footer is the only place that shows the episode code.
+    expect(card.closest(".continue-watching__item")!.textContent!.match(/S12 E124/g)).toHaveLength(1);
+    fireEvent.click(document.querySelector(".continue-watching__next")!);
+    expect(mocks.push).toHaveBeenCalledWith("/title/tv/1");
+    expect(mocks.fetch).toHaveBeenCalledTimes(1);
+  });
+  it("shows a finished series with no episode and no action", async () => {
+    mocks.fetch.mockResolvedValue(json({ items: [series(1, { finished: true, watchedCount: 8, episodeNumber: 8 })] }));
+    mount();
+    const card = await screen.findByRole("button", { name: "Series 1" });
+    expect(card).toHaveAccessibleDescription("Серіал завершено Переглянуто");
+    expect(card).toHaveTextContent("Сезон 1 · 8 з 8 серій");
+    expect(card).not.toHaveTextContent(/S1 E8|Наступна серія/);
+    expect(screen.queryByRole("button", { name: /^Позначити/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByText("Переглянуто"));
+    expect(mocks.push).toHaveBeenCalledWith("/title/tv/1");
+    expect(mocks.fetch).toHaveBeenCalledTimes(1);
+  });
+  it("keeps a card finished by the last mark, announces it and focuses it", async () => {
+    mocks.fetch
+      .mockResolvedValueOnce(json({ items: [series(1, { availability: "aired" }), series(2)] }))
+      .mockResolvedValueOnce(json({ status: "updated" }))
+      .mockResolvedValue(json({ items: [series(2), series(1, { finished: true })] }));
+    mount();
+    const button = await screen.findByRole("button", { name: /^Позначити переглянутою: Series 1/ });
+    button.focus();
+    fireEvent.click(button);
+    expect(await screen.findByText("Series 1: серіал переглянуто повністю")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Series 1" })).toHaveFocus();
+  });
+  it("marks the same episode again after an error", async () => {
+    mocks.fetch
+      .mockResolvedValueOnce(json({ items: [series(1)] }))
+      .mockResolvedValueOnce(json({}, 500))
+      .mockResolvedValueOnce(json({ status: "updated" }))
+      .mockResolvedValue(json({ items: [series(1, { episodeNumber: 4 })] }));
+    mount();
+    fireEvent.click(await screen.findByRole("button", { name: /^Позначити переглянутою/ }));
+    await screen.findByRole("alert");
+    fireEvent.click(screen.getByRole("button", { name: /сезон 1, серія 3/ }));
+    expect(await screen.findByRole("button", { name: /сезон 1, серія 4/ })).toBeInTheDocument();
+    expect(JSON.parse(mocks.fetch.mock.calls[2][1].body)).toEqual(JSON.parse(mocks.fetch.mock.calls[1][1].body));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
   it("never shows one account's cards to another", async () => {
     mocks.fetch.mockResolvedValueOnce(json({ items: [series(1)] })).mockResolvedValue(json({ items: [] }));

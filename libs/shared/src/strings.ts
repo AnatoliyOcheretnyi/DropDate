@@ -216,6 +216,8 @@ export const copy = {
   },
   tracking: {
     markWatched: "Переглянуто",
+    finished: "Переглянуто",
+    seriesEnded: "Серіал завершено",
     saving: "Зберігаємо…",
     nextEpisode: "Наступна серія",
     rewatch: "Повторний перегляд",

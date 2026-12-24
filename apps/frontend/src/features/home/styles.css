@@ -1385,10 +1385,39 @@
   text-align: center;
 }
 
+.continue-watching__split {
+  align-items: stretch;
+  gap: 0;
+  padding: 0;
+}
+
+.continue-watching__next {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  margin: 0;
+  padding: 0 10px;
+  color: var(--dd-text);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.continue-watching__code {
+  white-space: nowrap;
+}
+
 .continue-watching__mark {
-  border-radius: 0 0 17px 17px;
+  flex: 0 0 56px;
+  padding: 0;
+  border: 0;
+  border-left: 1px solid var(--dd-border);
+  border-radius: 0 0 17px 0;
   background: var(--dd-surface-2);
   color: var(--dd-text);
+  font: inherit;
+  font-size: 16px;
   font-weight: 800;
   cursor: pointer;
 }
@@ -1401,6 +1430,10 @@
 .continue-watching__wait {
   color: var(--dd-muted);
   font-weight: 700;
+}
+
+.continue-watching__done {
+  cursor: pointer;
 }
 
 .continue-watching__failed p {

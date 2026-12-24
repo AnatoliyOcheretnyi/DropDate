@@ -15,7 +15,8 @@ const text = copy.tracking;
 
 /**
  * Every series the user has in progress, in the order of the API: watchable
- * ones first, then those waiting for a release.
+ * ones first, then those waiting for a release, then finished ones that still
+ * have no status.
  *
  * Each card leads with the still and a play affordance rather than a poster:
  * the question this row answers is "where was I", not "what is this", so the
@@ -39,11 +40,14 @@ function ContinueRail({ userId, ready }: { userId: string; ready: boolean }) {
     queryKey,
     enabled: ready,
     queryFn: async ({ signal }) => {
-      const response = await fetchWithAuth("/api/episodes/continue", { signal }, userId);
+      const response = await fetchWithAuth("/api/episodes/continue?finished=1", { signal }, userId);
       if (!response.ok) throw new Error(text.loadListError);
       const payload = await response.json();
       return (Array.isArray(payload.items) ? payload.items : []) as ContinueItem[];
     },
+    // A status set in another tab or on a phone removes a finished card.
+    refetchOnMount: "always",
+    refetchOnWindowFocus: "always",
   });
   const items = query.data ?? [];
 
@@ -76,13 +80,15 @@ function ContinueRail({ userId, ready }: { userId: string; ready: boolean }) {
 
   function handleMarked(marked: ContinueItem) {
     const fresh = client.getQueryData<ContinueItem[]>(queryKey);
+    const card = fresh?.find((item) => item.tmdbId === marked.tmdbId);
     const title = marked.title || text.untitled;
     // A backend without availability also drops series that wait for an episode,
     // so there a missing card does not mean the series is finished.
+    const completed = card ? card.finished === true : Boolean(marked.availability);
     setAnnouncement(
-      !marked.availability || fresh?.some((item) => item.tmdbId === marked.tmdbId)
-        ? text.announceMarked(title, marked.seasonNumber, marked.episodeNumber)
-        : text.announceCompleted(title),
+      completed
+        ? text.announceCompleted(title)
+        : text.announceMarked(title, marked.seasonNumber, marked.episodeNumber),
     );
     // A series that now waits for a release moves back; focus has scrolled to it.
     if (rowRef.current && fresh?.[0]?.tmdbId === marked.tmdbId) rowRef.current.scrollLeft = 0;
@@ -204,7 +210,20 @@ function ContinueCard({
   const percent = total > 0 ? Math.round((watched / total) * 100) : 0;
   const metaId = `continue-watching-meta-${item.tmdbId}`;
   const waitId = `continue-watching-wait-${item.tmdbId}`;
-  const markable = canMarkEpisode(item);
+  const nextId = `continue-watching-next-${item.tmdbId}`;
+  const finished = item.finished === true;
+  const markable = !finished && canMarkEpisode(item);
+  const openSeries = () => router.push(`/title/tv/${item.tmdbId}`);
+  // A card that can be marked names its episode in the footer, not twice.
+  const note = finished
+    ? text.seriesEnded
+    : mutation.isError
+      ? text.saveFailedShort
+      : markable
+        ? ""
+        : item.rewatch
+          ? text.rewatch
+          : text.nextEpisode;
 
   return (
     <div className="continue-watching__item" data-series={item.tmdbId}>
@@ -212,9 +231,9 @@ function ContinueCard({
         tmdbId={item.tmdbId}
         mediaType="tv"
         title={title}
-        aria-describedby={markable ? metaId : `${metaId} ${waitId}`}
+        aria-describedby={markable ? nextId : `${metaId} ${waitId}`}
         className="continue-watching__card"
-        onActivate={() => router.push(`/title/tv/${item.tmdbId}`)}
+        onActivate={openSeries}
       >
         <span className="continue-watching__still">
           {item.posterUrl ? (
@@ -230,16 +249,12 @@ function ContinueCard({
             {title}
           </strong>
           <span className="continue-watching__meta" id={metaId}>
-            <span className="continue-watching__episode">
-              S{item.seasonNumber} E{item.episodeNumber}
-            </span>
-            <span className="continue-watching__note">
-              {mutation.isError
-                ? text.saveFailedShort
-                : item.rewatch
-                  ? text.rewatch
-                  : text.nextEpisode}
-            </span>
+            {finished || markable ? null : (
+              <span className="continue-watching__episode">
+                S{item.seasonNumber} E{item.episodeNumber}
+              </span>
+            )}
+            {note ? <span className="continue-watching__note">{note}</span> : null}
           </span>
 
           {/* Without the season length from TMDB a bar would be a guess, so
@@ -261,31 +276,49 @@ function ContinueCard({
 
       {/* The footer is always there, so every card has the same height. */}
       {markable ? (
-        // aria-disabled rather than disabled: a disabled button loses focus.
-        <button
-          type="button"
-          className="continue-watching__footer continue-watching__mark"
-          aria-disabled={mutation.isPending}
-          aria-label={
-            mutation.isPending
-              ? undefined
-              : text.markLabel(title, item.seasonNumber, item.episodeNumber)
-          }
-          onClick={() => {
-            if (mutation.isPending) return;
-            onMarkStart(item.tmdbId);
-            mutation.mutate(item);
-          }}
+        <div className="continue-watching__footer continue-watching__split">
+          {/* A pointer shortcut for what the card already does from the keyboard. */}
+          <p className="continue-watching__next" id={nextId} onClick={openSeries}>
+            <span>
+              {mutation.isPending ? (
+                text.saving
+              ) : (
+                <>
+                  {item.rewatch ? text.rewatch : text.nextEpisode}:{" "}
+                  <span className="continue-watching__code">
+                    S{item.seasonNumber} E{item.episodeNumber}
+                  </span>
+                </>
+              )}
+            </span>
+          </p>
+          {/* aria-disabled rather than disabled: a disabled button loses focus. */}
+          <button
+            type="button"
+            className="continue-watching__mark"
+            aria-disabled={mutation.isPending}
+            aria-label={
+              mutation.isPending
+                ? text.saving
+                : text.markLabel(title, item.seasonNumber, item.episodeNumber)
+            }
+            onClick={() => {
+              if (mutation.isPending) return;
+              onMarkStart(item.tmdbId);
+              mutation.mutate(item);
+            }}
+          >
+            <span aria-hidden="true">✓</span>
+          </button>
+        </div>
+      ) : finished ? (
+        <p
+          className="continue-watching__footer continue-watching__wait continue-watching__done"
+          id={waitId}
+          onClick={openSeries}
         >
-          {mutation.isPending ? (
-            text.saving
-          ) : (
-            <>
-              <span aria-hidden="true">✓</span>
-              {text.markWatched}
-            </>
-          )}
-        </button>
+          {text.finished}
+        </p>
       ) : (
         <p className="continue-watching__footer continue-watching__wait" id={waitId}>
           {episodeNote(item)}

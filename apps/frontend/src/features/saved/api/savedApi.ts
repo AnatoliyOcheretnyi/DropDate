@@ -117,6 +117,14 @@ function refreshSavedQueries(userId: string) {
       }
     });
   }
+  // A status decides whether a finished series stays on home. An unmounted rail
+  // drops its cache, so a card that is gone never flashes on the way back.
+  const queryKey = ["continue-watching", userId];
+  void webQueryClient.cancelQueries({ queryKey }).then(() => {
+    if (hasPendingSavedWrites(userId)) return;
+    webQueryClient.removeQueries({ queryKey, type: "inactive" });
+    return webQueryClient.invalidateQueries({ queryKey, type: "active" });
+  });
 }
 
 function performSavedWrite(

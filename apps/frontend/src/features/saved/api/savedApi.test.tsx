@@ -96,6 +96,22 @@ describe("saved writes after a long search session", () => {
     await act(async () => { finishOld(["stale"]); });
     expect(result.current.data).toEqual(["replacement"]);
   });
+  it.each([200, 500])("asks the server again about the home strip after a status save (HTTP %s)", async (status) => {
+    await login();
+    fetchMock.mockResolvedValue(response({}, status));
+    const read = vi.fn(async () => ["card"]);
+    const inactive = ["continue-watching", user.id, "left"];
+    webQueryClient.setQueryData(inactive, ["stale"]);
+    const { result } = renderHook(() => useQuery({ queryKey: ["continue-watching", user.id], queryFn: read }), {
+      wrapper: ({ children }) => <QueryClientProvider client={webQueryClient}>{children}</QueryClientProvider>,
+    });
+    await waitFor(() => expect(read).toHaveBeenCalledTimes(1));
+    await act(async () => { await createSavedRemote(user.id, film).catch(() => undefined); });
+    await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+    // The server decides: after a failed save it still answers with the card.
+    expect(result.current.data).toEqual(["card"]);
+    expect(webQueryClient.getQueryData(inactive)).toBeUndefined();
+  });
   it("refreshes once for concurrent expired saves and reads, preserving each payload", async () => {
     await login();
     vi.mocked(webApi.post).mockResolvedValue({

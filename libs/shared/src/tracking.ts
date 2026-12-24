@@ -15,6 +15,8 @@ export type ContinueItem = {
   availability?: Availability;
   airDate?: string;
   rewatch?: boolean;
+  /** Every aired episode is watched; sent only on request and only by a newer backend. */
+  finished?: boolean;
 };
 
 /** `tracking` of GET and POST /episodes/tracking. */

@@ -67,8 +67,12 @@ export function useTasteOnboardingStatus() {
       }, user?.id);
       return parseResponse<TasteOnboardingStatus>(response);
     },
-    onSuccess: (next) => {
+    onSuccess: (next, payload) => {
       queryClient.setQueryData(queryKey, next);
+      // Feedback saves a status, which can take a finished series off home.
+      if (payload.action === "feedback") {
+        void queryClient.invalidateQueries({ queryKey: ["continue-watching", user?.id] });
+      }
       void queryClient.invalidateQueries({ queryKey });
       void queryClient.invalidateQueries({
         queryKey: webQueryKeys.recommendations(user?.id ?? "guest"),

@@ -22,6 +22,9 @@ const mixed = [
   card(4, LONG, { availability: "upcoming" }),
   card(5, "Сад каміння", { availability: "unknown" }),
   card(6, "Без постера", { posterUrl: "", episodeCount: 0, watchedCount: 3 }),
+  card(7, "Довгий сезон", { seasonNumber: 12, episodeNumber: 124, watchedCount: 123, episodeCount: 130 }),
+  card(8, "Друге коло", { seasonNumber: 12, episodeNumber: 124, rewatch: true }),
+  card(9, "Зимовий сад", { finished: true, availability: undefined, episodeNumber: 10, watchedCount: 10 }),
 ];
 
 async function openHome(page: Page, items: unknown[]) {
@@ -78,6 +81,21 @@ for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await openHome(page, mixed);
     expectSameShape(await measure(page));
+
+    // The strip text is never clipped, and the check button is a full touch target.
+    for (const strip of await page.locator(".continue-watching__next").all()) {
+      const [clippedX, clippedY] = await strip.evaluate((el) => {
+        const box = el.getBoundingClientRect();
+        const text = el.firstElementChild!.getBoundingClientRect();
+        return [text.left - box.left < 0 || box.right - text.right < 0, text.top - box.top < 0 || box.bottom - text.bottom < 0];
+      });
+      expect([clippedX, clippedY]).toEqual([false, false]);
+    }
+    for (const button of await page.locator(".continue-watching__mark").all()) {
+      const box = (await button.boundingBox())!;
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+    }
 
     await page.getByRole("button", { name: /^Позначити переглянутою: Тиха гавань/ }).click();
     await expect(page.getByText("Не вдалося зберегти", { exact: true })).toBeVisible();
