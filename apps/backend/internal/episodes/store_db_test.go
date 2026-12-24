@@ -88,7 +88,7 @@ func dump(t *testing.T, db *sql.DB, table string) (out string) {
 
 func list(t *testing.T, s *Service, user string) map[int]ContinueItem {
 	t.Helper()
-	items, err := s.Continue(t.Context(), user)
+	items, err := s.Continue(t.Context(), user, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -128,7 +128,7 @@ func TestStore(t *testing.T) {
 	rating := 8
 	must(t, s.Rate(ctx, a, 26, 1, 1, &rating))
 	exec(t, db, `insert into saved_titles(user_id,tmdb_id,media_type,title,poster_url,list_type) values($1,1,'tv','Saved','p','follow'),($1,27,'tv','Only saved','p','follow')`, a)
-	items, err := s.Continue(ctx, a)
+	items, err := s.Continue(ctx, a, false)
 	must(t, err)
 	if len(items) != 25 || items[0].TMDBID != 25 {
 		t.Fatalf("got %d items, first %d", len(items), items[0].TMDBID)
@@ -156,7 +156,7 @@ func TestStore(t *testing.T) {
 		for id := 101; id <= 106; id++ {
 			exec(t, db, `insert into episode_progress(user_id,tmdb_id,season_number,episode_number,watched,watched_at) values($1,$2,1,1,true,now()+make_interval(secs=>$2::int-200))`, d, id)
 		}
-		items, err := NewService(db, provider).Continue(ctx, d)
+		items, err := NewService(db, provider).Continue(ctx, d, false)
 		must(t, err)
 		got := []int{}
 		for _, item := range items {

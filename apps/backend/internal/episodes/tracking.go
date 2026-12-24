@@ -22,9 +22,16 @@ package episodes
 // episode nor the one that was last when it started has a mark later than the
 // position, and the current episode is not beyond the furthest watched one.
 // After a later mark it moves to the episode right after latest, watched or not.
+//
+// Finished after the release (the home strip keeps such a series): a mark is old
+// if its time is before finishedCutoff (an undated one has the epoch). Writing a
+// mark replaces its time, so the write first keeps the keys of the old marks it
+// touches. A completed series counts if at least one aired regular episode has a
+// mark that is neither old nor kept. See apps/backend/docs/continue-watching.md.
 
 import (
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -42,7 +49,20 @@ const (
 	airDateLayout = "2006-01-02"
 )
 
+// finishedCutoff separates series finished before the release of the
+// "watched" card from those finished after it.
+//
+// RELEASE CONDITION: it must not be earlier than the moment the new backend is
+// running in production. Before deploying, check it, and move it past the planned
+// deploy if the deploy would not come before it. After a rollback to the old
+// backend, move it past the next deploy again. The old backend rewrites
+// watched_at without keeping old marks, so an early value cannot be repaired.
+var finishedCutoff = time.Date(2027, time.January, 7, 0, 0, 0, 0, time.UTC)
+
 type epKey struct{ Season, Episode int }
+
+// String is the form kept in series_snapshot.watchedBeforeRelease.
+func (a epKey) String() string { return strconv.Itoa(a.Season) + ":" + strconv.Itoa(a.Episode) }
 
 func (a epKey) less(b epKey) bool {
 	return a.Season < b.Season || (a.Season == b.Season && a.Episode < b.Episode)
@@ -218,6 +238,19 @@ func (c catalog) lastAired() (last epKey, ok bool) {
 		return true
 	})
 	return last, ok
+}
+
+// finishedAfter reports whether the completion of a series happened at or after
+// cutoff. kept holds the episodes that were watched before it and marked again
+// since. The caller checks that the series is completed.
+func (c catalog) finishedAfter(h history, kept map[string]bool, cutoff time.Time) bool {
+	after := false
+	c.each(func(k epKey) bool {
+		at, watched := h.watched[k]
+		after = watched && c.aired(k) && !at.Before(cutoff) && !kept[k.String()]
+		return !after
+	})
+	return after
 }
 
 // successor is the episode right after k, watched or not.

@@ -16,11 +16,12 @@ import (
 type Service struct {
 	db       *sql.DB
 	metadata *metadataLoader
+	cutoff   time.Time // finishedCutoff; tests move it
 }
 
 // NewService accepts a nil provider: metadata is then unknown.
 func NewService(db *sql.DB, provider MetadataProvider) *Service {
-	return &Service{db: db, metadata: newMetadataLoader(provider)}
+	return &Service{db: db, metadata: newMetadataLoader(provider), cutoff: finishedCutoff}
 }
 
 type Progress struct {
@@ -64,15 +65,29 @@ func (s *Service) Rate(ctx context.Context, userID string, tmdbID, season, episo
 	return e
 }
 func (s *Service) Set(ctx context.Context, userID string, tmdbID, season, episode int, watched bool) error {
-	_, e := s.db.ExecContext(ctx, `insert into episode_progress(user_id,tmdb_id,season_number,episode_number,watched,watched_at)values($1,$2,$3,$4,$5,case when $5 then now() else null end)on conflict(user_id,tmdb_id,season_number,episode_number)do update set watched=excluded.watched,watched_at=excluded.watched_at,updated_at=now()`, userID, tmdbID, season, episode, watched)
-	return e
+	tx, e := s.db.BeginTx(ctx, nil)
+	if e != nil {
+		return e
+	}
+	defer tx.Rollback()
+	if e = s.keepOldMarks(ctx, tx, userID, tmdbID, season, episode, episode); e != nil {
+		return e
+	}
+	if _, e = tx.ExecContext(ctx, `insert into episode_progress(user_id,tmdb_id,season_number,episode_number,watched,watched_at)values($1,$2,$3,$4,$5,case when $5 then now() else null end)on conflict(user_id,tmdb_id,season_number,episode_number)do update set watched=excluded.watched,watched_at=excluded.watched_at,updated_at=now()`, userID, tmdbID, season, episode, watched); e != nil {
+		return e
+	}
+	return tx.Commit()
 }
+
 func (s *Service) SetSeason(ctx context.Context, userID string, tmdbID, season, episodeCount int, watched bool) error {
 	tx, e := s.db.BeginTx(ctx, nil)
 	if e != nil {
 		return e
 	}
 	defer tx.Rollback()
+	if e = s.keepOldMarks(ctx, tx, userID, tmdbID, season, 1, episodeCount); e != nil {
+		return e
+	}
 	for ep := 1; ep <= episodeCount; ep++ {
 		if _, e = tx.ExecContext(ctx, `insert into episode_progress(user_id,tmdb_id,season_number,episode_number,watched,watched_at)values($1,$2,$3,$4,$5,case when $5 then now() else null end)on conflict(user_id,tmdb_id,season_number,episode_number)do update set watched=excluded.watched,watched_at=excluded.watched_at,updated_at=now()`, userID, tmdbID, season, ep, watched); e != nil {
 			return e
@@ -95,6 +110,9 @@ type ContinueItem struct {
 	Availability string `json:"availability,omitempty"`
 	AirDate      string `json:"airDate,omitempty"`
 	Rewatch      bool   `json:"rewatch,omitempty"`
+	// Finished marks a completed series kept for the user to set a status. It
+	// points at the last aired episode and appears only when asked for.
+	Finished bool `json:"finished,omitempty"`
 }
 
 // Tracking is the state of one series for one user.
@@ -110,19 +128,22 @@ type Tracking struct {
 
 const placeholderTitle = "Серіал без назви"
 
-// sortContinue puts series whose next episode has not aired after all others,
-// newest activity first within each group. Released mobile apps show only the
-// first four items. An unknown availability is not a reason to move a series back.
+// sortContinue puts series whose next episode has not aired after all others and
+// finished ones last, newest activity first within each group. Released mobile
+// apps show only the first four items. An unknown availability is not a reason to move a series back.
 func sortContinue(items []ContinueItem) {
-	waiting := func(item ContinueItem) int {
-		if item.Availability == availabilityUpcoming {
+	group := func(item ContinueItem) int {
+		switch {
+		case item.Finished:
+			return 2
+		case item.Availability == availabilityUpcoming:
 			return 1
 		}
 		return 0
 	}
 	slices.SortFunc(items, func(a, b ContinueItem) int {
 		return cmp.Or(
-			waiting(a)-waiting(b),
+			group(a)-group(b),
 			b.UpdatedAt.Compare(a.UpdatedAt),
 			a.TMDBID-b.TMDBID,
 		)
@@ -130,9 +151,11 @@ func sortContinue(items []ContinueItem) {
 }
 
 // Continue returns every in-progress series in the order of sortContinue. TMDB
-// failures degrade items, never remove them or fail the call.
-func (s *Service) Continue(ctx context.Context, userID string) ([]ContinueItem, error) {
-	series, err := s.loadAll(ctx, userID)
+// failures degrade items, never remove them or fail the call. With
+// includeFinished it also returns series finished after the cutoff that have no
+// verdict status yet; TMDB metadata, live or stored, is needed to tell.
+func (s *Service) Continue(ctx context.Context, userID string, includeFinished bool) ([]ContinueItem, error) {
+	series, err := s.loadAll(ctx, userID, includeFinished)
 	if err != nil {
 		return nil, err
 	}
@@ -160,8 +183,13 @@ func (s *Service) Continue(ctx context.Context, userID string) ([]ContinueItem, 
 			if newer(meta, stored.snapshot) {
 				changed[id] = meta
 			}
-			if r.InProgress {
+			switch {
+			case r.InProgress:
 				out = append(out, continueItem(id, stored, meta, r))
+			case includeFinished && r.Completed && !stored.verdict:
+				if item, ok := s.finishedItem(id, stored, meta, r); ok {
+					out = append(out, item)
+				}
 			}
 		}()
 	}
@@ -172,7 +200,7 @@ func (s *Service) Continue(ctx context.Context, userID string) ([]ContinueItem, 
 }
 
 // loadAll reads one consistent view and closes it before any network call.
-func (s *Service) loadAll(ctx context.Context, userID string) (map[int]*storedSeries, error) {
+func (s *Service) loadAll(ctx context.Context, userID string, withVerdicts bool) (map[int]*storedSeries, error) {
 	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
 	if err != nil {
 		return nil, err
@@ -184,6 +212,11 @@ func (s *Service) loadAll(ctx context.Context, userID string) (map[int]*storedSe
 	}
 	if err := loadTitles(ctx, tx, userID, series); err != nil {
 		return nil, err
+	}
+	if withVerdicts {
+		if err := loadVerdicts(ctx, tx, userID, series); err != nil {
+			return nil, err
+		}
 	}
 	return series, tx.Commit()
 }
@@ -222,6 +255,19 @@ func continueItem(id int, stored *storedSeries, meta *release.SeriesSummary, r r
 		AirDate:       r.AirDate,
 		Rewatch:       r.Rewatch,
 	}
+}
+
+// finishedItem builds the card of a completed series, if it was completed after
+// the cutoff. It names the last aired episode, never a following one.
+func (s *Service) finishedItem(id int, stored *storedSeries, meta *release.SeriesSummary, r resolved) (ContinueItem, bool) {
+	c := newCatalog(meta, time.Now().UTC())
+	last, ok := c.lastAired()
+	if !ok || !c.finishedAfter(readHistory(stored.marks), stored.keptOld, s.cutoff) {
+		return ContinueItem{}, false
+	}
+	item := continueItem(id, stored, meta, resolved{Current: &last, UpdatedAt: r.UpdatedAt, WatchedCount: last.Episode, EpisodeCount: last.Episode})
+	item.Finished = true
+	return item, true
 }
 
 func firstNonEmpty(values ...string) string {

@@ -48,3 +48,17 @@ func TestEpisodeRequestsAreRejectedBeforeAnyWrite(t *testing.T) {
 		}
 	}
 }
+
+func TestFinishedSeriesAreOptIn(t *testing.T) {
+	for target, want := range map[string]bool{
+		"/episodes/continue":               false,
+		"/episodes/continue?finished=1":    true,
+		"/episodes/continue?finished=0":    false,
+		"/episodes/continue?finished=true": false,
+		"/episodes/continue?finished=":     false,
+	} {
+		if got := wantsFinished(httptest.NewRequest("GET", target, nil)); got != want {
+			t.Errorf("%s: %v", target, got)
+		}
+	}
+}

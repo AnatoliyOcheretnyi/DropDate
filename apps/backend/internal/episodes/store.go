@@ -22,6 +22,10 @@ type storedSeries struct {
 	savedTitle      string
 	savedPoster     string
 	translatedTitle string
+	// keptOld holds watchedBeforeRelease, see keepOldMarks.
+	keptOld map[string]bool
+	// verdict: the user's status for the series hides its finished card.
+	verdict bool
 }
 
 // loadSeries reads a user's watched marks and tracking rows, for one series or,
@@ -70,12 +74,53 @@ func loadSeries(ctx context.Context, q querier, userID string, tmdbID int) (map[
 		if len(snapshot) > 0 && json.Unmarshal(snapshot, &meta) == nil && !meta.FetchedAt.IsZero() {
 			s.snapshot = &meta
 		}
+		// Decoded apart from the metadata: a row may hold these keys alone.
+		var kept struct {
+			WatchedBeforeRelease map[string]bool `json:"watchedBeforeRelease"`
+		}
+		if len(snapshot) > 0 && json.Unmarshal(snapshot, &kept) == nil {
+			s.keptOld = kept.WatchedBeforeRelease
+		}
 		return nil
 	}, `select tmdb_id,status,status_at,position_season,position_episode,position_at,rewatch,rewatch_end_season,rewatch_end_episode,series_snapshot from series_tracking where user_id=$1 and ($2=0 or tmdb_id=$2)`, userID, tmdbID)
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
+}
+
+// loadVerdicts flags the loaded series whose status says the user is done.
+func loadVerdicts(ctx context.Context, q querier, userID string, series map[int]*storedSeries) error {
+	return scanRows(ctx, q, func(rows *sql.Rows) error {
+		var id int
+		if err := rows.Scan(&id); err != nil {
+			return err
+		}
+		if s := series[id]; s != nil {
+			s.verdict = true
+		}
+		return nil
+	}, `select distinct tmdb_id from saved_titles where user_id=$1 and media_type='tv' and list_type in ('watched','liked','favorite','disliked')`, userID)
+}
+
+// keepOldMarks runs before marks from..to of one season are overwritten: it
+// remembers in series_tracking which of them were watched before the cutoff,
+// because the new watched_at would hide that. Keys are only ever added. It
+// writes nothing before the cutoff, by the database clock that sets watched_at.
+func (s *Service) keepOldMarks(ctx context.Context, tx *sql.Tx, userID string, tmdbID, season, from, to int) error {
+	// Specials never decide whether a series is finished.
+	if season < 1 {
+		return nil
+	}
+	_, err := tx.ExecContext(ctx, `insert into series_tracking as t (user_id,tmdb_id,series_snapshot)
+select $1::uuid,$2::integer,jsonb_build_object('watchedBeforeRelease',jsonb_object_agg(season_number||':'||episode_number,true))
+from episode_progress
+where user_id=$1::uuid and tmdb_id=$2::integer and season_number=$3 and episode_number between $4 and $5
+and watched and (watched_at is null or watched_at<$6::timestamptz) and now()>=$6::timestamptz
+having count(*)>0
+on conflict(user_id,tmdb_id) do update set series_snapshot=coalesce(t.series_snapshot,'{}')||jsonb_build_object('watchedBeforeRelease',coalesce(t.series_snapshot->'watchedBeforeRelease','{}')||(excluded.series_snapshot->'watchedBeforeRelease'))`,
+		userID, tmdbID, season, from, to, s.cutoff)
+	return err
 }
 
 // loadTitles fills in the durable titles for the series already loaded.
@@ -111,7 +156,8 @@ func scanRows(ctx context.Context, q querier, scan func(*sql.Rows) error, query 
 	return rows.Err()
 }
 
-// saveSnapshots caches metadata. It never touches status, position or rewatch.
+// saveSnapshots caches metadata. It never touches status, position or rewatch,
+// and keeps watchedBeforeRelease of the current row version.
 func (s *Service) saveSnapshots(ctx context.Context, userID string, snapshots map[int]*release.SeriesSummary) error {
 	if len(snapshots) == 0 {
 		return nil
@@ -128,7 +174,7 @@ func (s *Service) saveSnapshots(ctx context.Context, userID string, snapshots ma
 	if err != nil {
 		return err
 	}
-	_, err = s.db.ExecContext(ctx, `insert into series_tracking(user_id,tmdb_id,series_snapshot) select $1,x.id,x.snap from jsonb_to_recordset($2::jsonb) as x(id integer,snap jsonb) order by x.id on conflict(user_id,tmdb_id) do update set series_snapshot=excluded.series_snapshot`, userID, string(payload))
+	_, err = s.db.ExecContext(ctx, `insert into series_tracking as t(user_id,tmdb_id,series_snapshot) select $1,x.id,x.snap from jsonb_to_recordset($2::jsonb) as x(id integer,snap jsonb) order by x.id on conflict(user_id,tmdb_id) do update set series_snapshot=excluded.series_snapshot||case when t.series_snapshot ? 'watchedBeforeRelease' then jsonb_build_object('watchedBeforeRelease',t.series_snapshot->'watchedBeforeRelease') else '{}' end`, userID, string(payload))
 	return err
 }
 

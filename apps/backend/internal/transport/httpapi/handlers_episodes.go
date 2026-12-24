@@ -74,7 +74,7 @@ func (s *Server) episodesContinueHandler(w http.ResponseWriter, r *http.Request)
 		writeError(w, 503, "episodes unavailable")
 		return
 	}
-	items, e := s.episodes.Continue(r.Context(), uid)
+	items, e := s.episodes.Continue(r.Context(), uid, wantsFinished(r))
 	if e != nil {
 		s.logger.Printf("continue watching failed: %v", e)
 		writeError(w, 500, "continue failed")
@@ -82,6 +82,10 @@ func (s *Server) episodesContinueHandler(w http.ResponseWriter, r *http.Request)
 	}
 	writeJSON(w, 200, map[string]any{"items": items})
 }
+
+// wantsFinished is the opt-in of clients that can show finished series. Released
+// clients send no parameter and must get the answer they always got.
+func wantsFinished(r *http.Request) bool { return r.URL.Query().Get("finished") == "1" }
 
 func (s *Server) episodesMetadataHandler(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
