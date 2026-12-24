@@ -143,6 +143,7 @@ type Service struct {
 	person         PersonProvider
 	discover       DiscoverProvider
 	seasons        SeasonProvider
+	summaries      SeriesSummaryProvider
 	logger         *log.Logger
 
 	cache    map[string]cacheEntry
@@ -213,6 +214,33 @@ type Episode struct {
 
 type SeasonProvider interface {
 	SeasonEpisodes(context.Context, int, int) ([]Episode, error)
+}
+
+// SeriesSummary is the light series metadata used by episode tracking. It is
+// also stored as a per-user snapshot, hence the JSON tags.
+type SeriesSummary struct {
+	Title     string         `json:"title"`
+	PosterURL string         `json:"posterUrl"`
+	Status    string         `json:"status"`
+	Seasons   []SeriesSeason `json:"seasons"`
+	Last      *SeriesEpisode `json:"last,omitempty"`
+	Next      *SeriesEpisode `json:"next,omitempty"`
+	FetchedAt time.Time      `json:"fetchedAt"`
+}
+
+type SeriesSeason struct {
+	SeasonNumber int `json:"seasonNumber"`
+	EpisodeCount int `json:"episodeCount"`
+}
+
+type SeriesEpisode struct {
+	Season  int    `json:"season"`
+	Episode int    `json:"episode"`
+	AirDate string `json:"airDate,omitempty"`
+}
+
+type SeriesSummaryProvider interface {
+	SeriesSummary(context.Context, int) (SeriesSummary, error)
 }
 
 // DiscoverParams mirrors tmdb.DiscoverParams so callers depend on release, not tmdb.
@@ -343,10 +371,23 @@ func NewService(providers []ReleaseProvider, suggester SuggestionProvider, logge
 			}
 			return nil
 		}(),
+		summaries: func() SeriesSummaryProvider {
+			if p, ok := suggester.(SeriesSummaryProvider); ok {
+				return p
+			}
+			return nil
+		}(),
 		logger:   logger,
 		cache:    make(map[string]cacheEntry),
 		cacheTTL: defaultCacheTTL,
 	}
+}
+
+func (s *Service) SeriesSummary(ctx context.Context, id int) (SeriesSummary, error) {
+	if s.summaries == nil {
+		return SeriesSummary{}, errors.New("series metadata unavailable")
+	}
+	return s.summaries.SeriesSummary(ctx, id)
 }
 
 func (s *Service) SeasonEpisodes(ctx context.Context, tvID, seasonNumber int) ([]Episode, error) {

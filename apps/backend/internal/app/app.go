@@ -125,7 +125,7 @@ func New(cfg Config, logger *log.Logger) (*App, error) {
 		tasteService = taste.NewService(openedDB)
 		socialService = social.NewService(openedDB)
 		gameStatsService = gamestats.NewService(openedDB)
-		episodeService = episodes.NewService(openedDB)
+		episodeService = episodes.NewService(openedDB, releaseService)
 	}
 
 	var recommendationsService *recommendations.Service

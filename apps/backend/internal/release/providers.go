@@ -486,3 +486,25 @@ func (p *tmdbSuggestionProvider) Recommendations(
 
 	return out, nil
 }
+
+func (p *tmdbSuggestionProvider) SeriesSummary(ctx context.Context, id int) (SeriesSummary, error) {
+	info, err := p.client.SeriesSummary(ctx, id)
+	if err != nil {
+		if errors.Is(err, tmdb.ErrNotFound) {
+			return SeriesSummary{}, ErrNotFound
+		}
+		return SeriesSummary{}, err
+	}
+	out := SeriesSummary{Title: info.Title, PosterURL: info.PosterURL, Status: info.Status}
+	for _, season := range info.Seasons {
+		out.Seasons = append(out.Seasons, SeriesSeason{season.SeasonNumber, season.EpisodeCount})
+	}
+	mapEpisode := func(e *tmdb.SeriesEpisode) *SeriesEpisode {
+		if e == nil {
+			return nil
+		}
+		return &SeriesEpisode{e.SeasonNumber, e.EpisodeNumber, e.AirDate}
+	}
+	out.Last, out.Next = mapEpisode(info.Last), mapEpisode(info.Next)
+	return out, nil
+}

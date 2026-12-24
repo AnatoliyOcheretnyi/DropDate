@@ -4,12 +4,23 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"log"
+	"slices"
+	"sync"
 	"time"
+
+	"github.com/AnatoliyOcheretnyi/dropdate/internal/release"
 )
 
-type Service struct{ db *sql.DB }
+type Service struct {
+	db       *sql.DB
+	metadata *metadataLoader
+}
 
-func NewService(db *sql.DB) *Service { return &Service{db} }
+// NewService accepts a nil provider: metadata is then unknown.
+func NewService(db *sql.DB, provider MetadataProvider) *Service {
+	return &Service{db: db, metadata: newMetadataLoader(provider)}
+}
 
 type Progress struct {
 	SeasonNumber  int        `json:"seasonNumber"`
@@ -77,26 +88,191 @@ type ContinueItem struct {
 	EpisodeNumber int       `json:"episodeNumber"`
 	UpdatedAt     time.Time `json:"updatedAt"`
 	// WatchedCount is what the user has finished in SeasonNumber; EpisodeCount
-	// is how long that season runs. The rail draws a progress bar from the pair,
-	// so EpisodeCount is filled in by the transport layer, which already resolves
-	// the season against TMDB to validate EpisodeNumber.
-	WatchedCount int `json:"watchedCount"`
-	EpisodeCount int `json:"episodeCount"`
+	// is how long that season runs, 0 when unknown.
+	WatchedCount int    `json:"watchedCount"`
+	EpisodeCount int    `json:"episodeCount"`
+	Availability string `json:"availability,omitempty"`
+	AirDate      string `json:"airDate,omitempty"`
+	Rewatch      bool   `json:"rewatch,omitempty"`
 }
 
+// Tracking is the state of one series for one user.
+type Tracking struct {
+	InProgress    bool   `json:"inProgress"`
+	Completed     bool   `json:"completed"`
+	Rewatch       bool   `json:"rewatch"`
+	SeasonNumber  *int   `json:"seasonNumber,omitempty"`
+	EpisodeNumber *int   `json:"episodeNumber,omitempty"`
+	Availability  string `json:"availability,omitempty"`
+	AirDate       string `json:"airDate,omitempty"`
+}
+
+const placeholderTitle = "Серіал без назви"
+
+// Continue returns every in-progress series, newest activity first. TMDB
+// failures degrade items, never remove them or fail the call.
 func (s *Service) Continue(ctx context.Context, userID string) ([]ContinueItem, error) {
-	rows, e := s.db.QueryContext(ctx, `with active as(select distinct on(tmdb_id)tmdb_id,season_number,updated_at from episode_progress where user_id=$1 and watched order by tmdb_id,updated_at desc),next_ep as(select a.*,coalesce((select min(gs) from generate_series(1,(select coalesce(max(episode_number),0)+1 from episode_progress p where p.user_id=$1 and p.tmdb_id=a.tmdb_id and p.season_number=a.season_number and p.watched))gs where not exists(select 1 from episode_progress p where p.user_id=$1 and p.tmdb_id=a.tmdb_id and p.season_number=a.season_number and p.episode_number=gs and p.watched)),1)episode_number from active a),titles as(select distinct on(tmdb_id)tmdb_id,title,coalesce(poster_url,'')poster_url from saved_titles where user_id=$1 and media_type='tv' order by tmdb_id,updated_at desc)select n.tmdb_id,t.title,t.poster_url,n.season_number,n.episode_number,n.updated_at,(select count(*) from episode_progress p where p.user_id=$1 and p.tmdb_id=n.tmdb_id and p.season_number=n.season_number and p.watched)watched_count from next_ep n join titles t using(tmdb_id)order by n.updated_at desc limit 20`, userID)
-	if e != nil {
-		return nil, e
+	series, err := s.loadAll(ctx, userID)
+	if err != nil {
+		return nil, err
 	}
-	defer rows.Close()
-	var out []ContinueItem
-	for rows.Next() {
-		var v ContinueItem
-		if e := rows.Scan(&v.TMDBID, &v.Title, &v.PosterURL, &v.SeasonNumber, &v.EpisodeNumber, &v.UpdatedAt, &v.WatchedCount); e != nil {
-			return nil, e
+
+	enrichCtx, cancel := context.WithTimeout(ctx, enrichTimeout)
+	defer cancel()
+	var (
+		wg      sync.WaitGroup
+		mu      sync.Mutex
+		out     = []ContinueItem{}
+		changed = map[int]*release.SeriesSummary{}
+	)
+	for id, stored := range series {
+		if !candidate(readHistory(stored.marks), stored.row) {
+			continue
 		}
-		out = append(out, v)
+		wg.Add(1)
+		// Owned by this request: every wait inside respects enrichCtx.
+		go func() {
+			defer wg.Done()
+			meta := s.metadata.summary(enrichCtx, id, stored.snapshot)
+			r := s.metadata.resolveWith(enrichCtx, id, stored.marks, stored.row, meta)
+			mu.Lock()
+			defer mu.Unlock()
+			if newer(meta, stored.snapshot) {
+				changed[id] = meta
+			}
+			if r.InProgress {
+				out = append(out, continueItem(id, stored, meta, r))
+			}
+		}()
 	}
-	return out, rows.Err()
+	wg.Wait()
+	slices.SortFunc(out, func(a, b ContinueItem) int {
+		if c := b.UpdatedAt.Compare(a.UpdatedAt); c != 0 {
+			return c
+		}
+		return a.TMDBID - b.TMDBID
+	})
+	s.cacheSnapshots(ctx, userID, changed)
+	return out, nil
+}
+
+// loadAll reads one consistent view and closes it before any network call.
+func (s *Service) loadAll(ctx context.Context, userID string) (map[int]*storedSeries, error) {
+	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	series, err := loadSeries(ctx, tx, userID, 0)
+	if err != nil {
+		return nil, err
+	}
+	if err := loadTitles(ctx, tx, userID, series); err != nil {
+		return nil, err
+	}
+	return series, tx.Commit()
+}
+
+func newer(meta, stored *release.SeriesSummary) bool {
+	return meta != nil && (stored == nil || meta.FetchedAt.After(stored.FetchedAt))
+}
+
+// cacheSnapshots is best effort: the response does not depend on it.
+func (s *Service) cacheSnapshots(ctx context.Context, userID string, snapshots map[int]*release.SeriesSummary) {
+	ctx, cancel := context.WithTimeout(ctx, time.Second)
+	defer cancel()
+	if err := s.saveSnapshots(ctx, userID, snapshots); err != nil {
+		log.Printf("series snapshot save failed: %v", err)
+	}
+}
+
+func continueItem(id int, stored *storedSeries, meta *release.SeriesSummary, r resolved) ContinueItem {
+	var snapshot, fetched release.SeriesSummary
+	if stored.snapshot != nil {
+		snapshot = *stored.snapshot
+	}
+	if meta != nil {
+		fetched = *meta
+	}
+	return ContinueItem{
+		TMDBID:        id,
+		Title:         firstNonEmpty(stored.savedTitle, snapshot.Title, stored.translatedTitle, fetched.Title, placeholderTitle),
+		PosterURL:     firstNonEmpty(stored.savedPoster, snapshot.PosterURL, fetched.PosterURL),
+		SeasonNumber:  r.Current.Season,
+		EpisodeNumber: r.Current.Episode,
+		UpdatedAt:     r.UpdatedAt,
+		WatchedCount:  r.WatchedCount,
+		EpisodeCount:  r.EpisodeCount,
+		Availability:  r.Availability,
+		AirDate:       r.AirDate,
+		Rewatch:       r.Rewatch,
+	}
+}
+
+func firstNonEmpty(values ...string) string {
+	for _, v := range values {
+		if v != "" {
+			return v
+		}
+	}
+	return ""
+}
+
+// Tracking returns the state of one series.
+func (s *Service) Tracking(ctx context.Context, userID string, tmdbID int) (Tracking, error) {
+	series, err := loadSeries(ctx, s.db, userID, tmdbID)
+	if err != nil {
+		return Tracking{}, err
+	}
+	stored := series[tmdbID]
+	if stored == nil {
+		stored = &storedSeries{}
+	}
+	enrichCtx, cancel := context.WithTimeout(ctx, enrichTimeout)
+	defer cancel()
+	meta := s.metadata.summary(enrichCtx, tmdbID, stored.snapshot)
+	r := s.metadata.resolveWith(enrichCtx, tmdbID, stored.marks, stored.row, meta)
+	if newer(meta, stored.snapshot) {
+		s.cacheSnapshots(ctx, userID, map[int]*release.SeriesSummary{tmdbID: meta})
+	}
+	return tracking(r), nil
+}
+
+// SetInProgress sets or clears the in-progress status by hand.
+func (s *Service) SetInProgress(ctx context.Context, userID string, tmdbID int, inProgress bool) (Tracking, error) {
+	return s.change(ctx, userID, tmdbID, trackingChange{InProgress: &inProgress})
+}
+
+// SetPosition moves the current episode without marking anything.
+func (s *Service) SetPosition(ctx context.Context, userID string, tmdbID, season, episode int) (Tracking, error) {
+	return s.change(ctx, userID, tmdbID, trackingChange{Position: &epKey{season, episode}})
+}
+
+func (s *Service) change(ctx context.Context, userID string, tmdbID int, change trackingChange) (Tracking, error) {
+	lookupCtx, cancel := context.WithTimeout(ctx, writeLookupTimeout)
+	meta := s.metadata.summary(lookupCtx, tmdbID, nil)
+	cancel()
+	stored, err := s.changeTracking(ctx, userID, tmdbID, meta, change)
+	if err != nil {
+		return Tracking{}, err
+	}
+	if newer(meta, stored.snapshot) {
+		s.cacheSnapshots(ctx, userID, map[int]*release.SeriesSummary{tmdbID: meta})
+	} else if meta == nil {
+		meta = stored.snapshot
+	}
+	seasonCtx, cancelSeason := context.WithTimeout(ctx, writeLookupTimeout)
+	defer cancelSeason()
+	return tracking(s.metadata.resolveWith(seasonCtx, tmdbID, stored.marks, stored.row, meta)), nil
+}
+
+func tracking(r resolved) Tracking {
+	out := Tracking{InProgress: r.InProgress, Completed: r.Completed, Rewatch: r.Rewatch}
+	// A finished series has no current episode: the one after its end does not exist.
+	if r.Current != nil && !r.Completed {
+		season, episode := r.Current.Season, r.Current.Episode
+		out.SeasonNumber, out.EpisodeNumber = &season, &episode
+		out.Availability, out.AirDate = r.Availability, r.AirDate
+	}
+	return out
 }
