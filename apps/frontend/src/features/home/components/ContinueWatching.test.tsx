@@ -133,11 +133,14 @@ describe("continue watching visibility", () => {
     expect(url).toBe("/api/episodes");
     expect(JSON.parse(init.body)).toEqual({ tmdbId: 2, seasonNumber: 1, episodeNumber: 3, watched: true });
     expect(expectedUser).toBe("u1");
+    const row = document.querySelector(".continue-watching__row")!;
+    row.scrollLeft = 120;
     refetch(json({ items: [series(2, { episodeNumber: 4 }), series(1)] }));
     const next = await screen.findByRole("button", { name: "Позначити переглянутою: Series 2, сезон 1, серія 4" });
     expect(await screen.findByText("Series 2: серію S1 E3 позначено переглянутою")).toBeInTheDocument();
     expect(next).toHaveAttribute("aria-disabled", "false");
     expect(next).toHaveFocus();
+    expect(row.scrollLeft).toBe(0);
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["episodes", "u1", 2] });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["continue-watching", "u1"] });
   });
@@ -158,7 +161,7 @@ describe("continue watching visibility", () => {
   });
   it("removes a completed series, announces it and moves focus to the next card", async () => {
     mocks.fetch
-      .mockResolvedValueOnce(json({ items: [series(1), series(2)] }))
+      .mockResolvedValueOnce(json({ items: [series(1, { availability: "aired" }), series(2)] }))
       .mockResolvedValueOnce(json({ status: "updated" }))
       .mockResolvedValue(json({ items: [series(2)] }));
     mount();
@@ -167,6 +170,16 @@ describe("continue watching visibility", () => {
     fireEvent.click(button);
     expect(await screen.findByText("Series 1: серіал переглянуто повністю")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^Позначити переглянутою: Series 2/ })).toHaveFocus();
+  });
+  it("does not call a series finished when an older backend drops its card", async () => {
+    mocks.fetch
+      .mockResolvedValueOnce(json({ items: [series(1), series(2)] }))
+      .mockResolvedValueOnce(json({ status: "updated" }))
+      .mockResolvedValue(json({ items: [series(2)] }));
+    mount();
+    fireEvent.click(await screen.findByRole("button", { name: /^Позначити переглянутою: Series 1/ }));
+    expect(await screen.findByText("Series 1: серію S1 E3 позначено переглянутою")).toBeInTheDocument();
+    expect(screen.queryByText(/переглянуто повністю/)).not.toBeInTheDocument();
   });
   it("keeps the card and reports a failed mark", async () => {
     mocks.fetch.mockResolvedValueOnce(json({ items: [series(1)] })).mockRejectedValueOnce(new TypeError("offline"));

@@ -77,8 +77,10 @@ function ContinueRail({ userId, ready }: { userId: string; ready: boolean }) {
   function handleMarked(marked: ContinueItem) {
     const fresh = client.getQueryData<ContinueItem[]>(queryKey);
     const title = marked.title || text.untitled;
+    // A backend without availability also drops series that wait for an episode,
+    // so there a missing card does not mean the series is finished.
     setAnnouncement(
-      fresh?.some((item) => item.tmdbId === marked.tmdbId)
+      !marked.availability || fresh?.some((item) => item.tmdbId === marked.tmdbId)
         ? text.announceMarked(title, marked.seasonNumber, marked.episodeNumber)
         : text.announceCompleted(title),
     );
