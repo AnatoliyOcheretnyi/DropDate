@@ -7,7 +7,8 @@ export const queryKeys = {
   saved: ["saved"] as const,
   recommendations: ["recommendations", "me"] as const,
   dailyPick: ["recommendations", "daily"] as const,
-  continueWatching: ["episodes", "continue"] as const,
+  continueWatching: (userId: string | undefined) =>
+    ["episodes", "continue", userId] as const,
   taste: (kind: string) => ["taste", kind] as const,
   tasteNext: (kind: string) => ["taste", kind, "next"] as const,
   tasteOnboarding: ["taste", "onboarding"] as const,
@@ -24,7 +25,11 @@ export const queryKeys = {
   achievements: ["achievements", "me"] as const,
   friendAchievements: (friendId: string) =>
     ["achievements", "friend", friendId] as const,
-  episodeProgress: (tmdbId: number) => ["episodes", tmdbId] as const,
+  episodeProgress: (userId: string | undefined, tmdbId: number) =>
+    ["episodes", userId, tmdbId] as const,
+  // Under the progress key, so invalidating progress covers it too.
+  seriesTracking: (userId: string | undefined, tmdbId: number) =>
+    ["episodes", userId, tmdbId, "tracking"] as const,
   episodeMetadata: (tmdbId: number, season: number) =>
     ["episodes", "metadata", tmdbId, season] as const,
   socialActivity: ["social", "activity"] as const,

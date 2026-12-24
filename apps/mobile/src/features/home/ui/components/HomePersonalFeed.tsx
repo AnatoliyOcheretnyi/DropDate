@@ -8,14 +8,12 @@ import type { Palette } from "../../../../shared/theme/palette";
 import { MotionPressable } from "../../../../shared/ui/MotionPressable";
 import { queryKeys } from "../../../../shared/api/queryKeys";
 import { useAuthStore } from "../../../auth/store/authStore";
-import {
-  getContinueWatching,
-  getDailyPick,
-  updateDailyPick,
-} from "../../api/personalHome";
+import { getDailyPick, updateDailyPick } from "../../api/personalHome";
+import { ContinueWatchingRail } from "./ContinueWatchingRail";
 
 export function HomePersonalFeed() {
   const authed = useAuthStore((s) => Boolean(s.user && s.accessToken));
+  const userId = useAuthStore((s) => s.user?.id);
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const router = useRouter();
@@ -29,17 +27,11 @@ export function HomePersonalFeed() {
     // still fetches fresh.
     staleTime: 43_200_000,
   });
-  const continuing = useQuery({
-    queryKey: queryKeys.continueWatching,
-    queryFn: ({ signal }) => getContinueWatching(signal),
-    enabled: authed,
-    staleTime: 60_000,
-  });
   const update = useMutation({
     mutationFn: updateDailyPick,
     onSuccess: (value) => client.setQueryData(queryKeys.dailyPick, value),
   });
-  if (!authed) return null;
+  if (!authed || !userId) return null;
   const pick = daily.data?.pick;
   return (
     <View style={styles.root}>
@@ -107,38 +99,8 @@ export function HomePersonalFeed() {
           </View>
         </View>
       ) : null}
-      {continuing.data?.length ? (
-        <View>
-          <Text style={styles.sectionTitle}>Продовжити перегляд</Text>
-          <View style={styles.rail}>
-            {continuing.data.slice(0, 4).map((item) => (
-              <MotionPressable
-                key={item.tmdbId}
-                style={styles.continueCard}
-                onPress={() => router.push(`/title/tv/${item.tmdbId}` as Href)}
-              >
-                {item.posterUrl ? (
-                  <Image
-                    source={{ uri: item.posterUrl }}
-                    style={styles.poster}
-                    contentFit="cover"
-                    transition={220}
-                    cachePolicy="memory-disk"
-                  />
-                ) : null}
-                <View style={styles.grow}>
-                  <Text numberOfLines={1} style={styles.itemTitle}>
-                    {item.title}
-                  </Text>
-                  <Text style={styles.meta}>
-                    S{item.seasonNumber} · E{item.episodeNumber}
-                  </Text>
-                </View>
-              </MotionPressable>
-            ))}
-          </View>
-        </View>
-      ) : null}
+      {/* Keyed by account, so no pending state survives a switch. */}
+      <ContinueWatchingRail key={userId} userId={userId} />
     </View>
   );
 }
@@ -211,22 +173,4 @@ const makeStyles = (c: Palette) =>
     },
     meta: { color: c.textMuted, fontSize: 12, lineHeight: 17, marginTop: 5 },
     actions: { flexDirection: "row", gap: 8, marginTop: 13 },
-    sectionTitle: {
-      color: c.text,
-      fontSize: 22,
-      fontWeight: "900",
-      marginBottom: 10,
-    },
-    rail: { gap: 8 },
-    continueCard: {
-      minHeight: 68,
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 12,
-      padding: 8,
-      borderRadius: 18,
-      backgroundColor: c.card,
-    },
-    poster: { width: 42, height: 56, borderRadius: 10 },
-    itemTitle: { color: c.text, fontWeight: "800" },
   });

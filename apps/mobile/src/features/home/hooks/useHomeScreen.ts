@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useFocusEffect } from "expo-router";
 
 import type { Suggestion } from "../../../shared/types/release";
 import { apiRequest } from "../../../shared/api/client";
@@ -42,7 +43,26 @@ export function useHomeScreen() {
   const isAuthenticated = useAuthStore((state) =>
     Boolean(state.user && state.accessToken),
   );
+  const userId = useAuthStore((state) => state.user?.id);
+  const client = useQueryClient();
   const picker = useListPicker();
+
+  const refetchContinueWatching = useCallback(
+    () =>
+      isAuthenticated
+        ? client.refetchQueries({
+            queryKey: queryKeys.continueWatching(userId),
+            type: "active",
+          })
+        : Promise.resolve(),
+    [client, isAuthenticated, userId],
+  );
+  // Picks up marks made on another screen or device.
+  useFocusEffect(
+    useCallback(() => {
+      void refetchContinueWatching();
+    }, [refetchContinueWatching]),
+  );
 
   const homeQuery = useQuery<Partial<HomePayload>>({
     queryKey: queryKeys.home(18),
@@ -178,11 +198,17 @@ export function useHomeScreen() {
       await Promise.all([
         homeQuery.refetch(),
         isAuthenticated ? recommendationsQuery.refetch() : Promise.resolve(),
+        refetchContinueWatching(),
       ]);
     } finally {
       setIsRefreshing(false);
     }
-  }, [homeQuery, isAuthenticated, recommendationsQuery]);
+  }, [
+    homeQuery,
+    isAuthenticated,
+    recommendationsQuery,
+    refetchContinueWatching,
+  ]);
 
   return {
     sections,

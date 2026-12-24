@@ -12,38 +12,54 @@ import { Ionicons } from "@expo/vector-icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Details } from "../../../../shared/types/release";
 import { queryKeys } from "../../../../shared/api/queryKeys";
+import { copy } from "../../../../shared/strings";
+import { invalidateSeries } from "../../../../shared/tracking";
 import { useTheme } from "../../../../shared/theme/ThemeProvider";
 import type { Palette } from "../../../../shared/theme/palette";
 import { MotionPressable } from "../../../../shared/ui/MotionPressable";
+import { useToast } from "../../../../shared/ui/Toast";
 import { useAuthStore } from "../../../auth/store/authStore";
 import {
   getEpisodeMetadata,
   getEpisodeProgress,
+  getSeriesTracking,
   updateEpisodeProgress,
   type EpisodeProgress,
 } from "../../api/episodes";
+import { TrackingPanel } from "./TrackingPanel";
 
 type Season = NonNullable<Details["seasons"]>[number];
 export function EpisodeTracker({ details }: { details: Details }) {
-  const authed = useAuthStore((s) => Boolean(s.user));
+  const userId = useAuthStore((s) => s.user?.id);
   const client = useQueryClient();
+  const { showToast } = useToast();
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  const enabled = Boolean(userId) && details.mediaType === "tv";
   const progress = useQuery({
-    queryKey: queryKeys.episodeProgress(details.id),
+    queryKey: queryKeys.episodeProgress(userId, details.id),
     queryFn: ({ signal }) => getEpisodeProgress(details.id, signal),
-    enabled: authed && details.mediaType === "tv",
+    enabled,
+  });
+  const tracking = useQuery({
+    queryKey: queryKeys.seriesTracking(userId, details.id),
+    queryFn: ({ signal }) => getSeriesTracking(details.id, signal),
+    enabled,
   });
   const mutation = useMutation({
+    // Offline must fail visibly, not queue the write for later.
+    networkMode: "always",
     mutationFn: (body: Record<string, unknown>) =>
       updateEpisodeProgress(details.id, body),
-    onSuccess: () =>
-      client.invalidateQueries({
-        queryKey: queryKeys.episodeProgress(details.id),
-      }),
+    onError: () => showToast(copy.tracking.saveError),
+    onSuccess: () => invalidateSeries(client, userId, details.id),
   });
-  if (!authed || details.mediaType !== "tv" || !details.seasons?.length)
+  if (!userId || details.mediaType !== "tv") return null;
+  const seasons = details.seasons ?? [];
+  // Without seasons there is nothing to mark, only a series to take off the list.
+  if (!seasons.length && !tracking.data?.inProgress && !tracking.isError)
     return null;
+  const current = tracking.data?.inProgress ? tracking.data : undefined;
   const map = new Map(
     (progress.data ?? []).map((item) => [
       `${item.seasonNumber}:${item.episodeNumber}`,
@@ -58,13 +74,25 @@ export function EpisodeTracker({ details }: { details: Details }) {
         Сезони згорнуті за замовчуванням. Відкрий потрібний, щоб побачити кадри
         й оцінки.
       </Text>
-      {details.seasons.map((season) => (
+      <TrackingPanel
+        key={`${userId}:${details.id}`}
+        query={tracking}
+        seasons={seasons}
+        tmdbId={details.id}
+        userId={userId}
+      />
+      {seasons.map((season) => (
         <SeasonBlock
           key={season.seasonNumber}
           season={season}
           tmdbId={details.id}
           progress={map}
           update={(body) => mutation.mutate(body)}
+          currentEpisode={
+            current?.seasonNumber === season.seasonNumber
+              ? current.episodeNumber
+              : undefined
+          }
         />
       ))}
     </View>
@@ -75,11 +103,13 @@ function SeasonBlock({
   tmdbId,
   progress,
   update,
+  currentEpisode,
 }: {
   season: Season;
   tmdbId: number;
   progress: Map<string, EpisodeProgress>;
   update: (body: Record<string, unknown>) => void;
+  currentEpisode?: number;
 }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -114,6 +144,9 @@ function SeasonBlock({
           <Text style={styles.meta}>
             {watched}/{season.episodeCount} переглянуто
           </Text>
+          {currentEpisode ? (
+            <Text style={styles.here}>{copy.tracking.nowHere}</Text>
+          ) : null}
           <View style={styles.track}>
             <View style={[styles.fill, { width: `${percent * 100}%` }]} />
           </View>
@@ -166,11 +199,12 @@ function SeasonBlock({
               ).map((number) => {
                 const item = progress.get(`${season.seasonNumber}:${number}`);
                 const info = meta.get(number);
+                const isCurrent = number === currentEpisode;
                 return (
                   <View key={number} style={styles.episode}>
                     <MotionPressable
-                      style={styles.still}
-                      accessibilityLabel={`${item?.watched ? "Скасувати перегляд" : "Позначити переглянутим"} серії ${number}`}
+                      style={[styles.still, isCurrent && styles.current]}
+                      accessibilityLabel={`${item?.watched ? "Скасувати перегляд" : "Позначити переглянутим"} серії ${number}${isCurrent ? `, ${copy.tracking.now}` : ""}`}
                       onPress={() =>
                         update({
                           seasonNumber: season.seasonNumber,
@@ -199,6 +233,9 @@ function SeasonBlock({
                         </View>
                       ) : null}
                     </MotionPressable>
+                    {isCurrent ? (
+                      <Text style={styles.here}>{copy.tracking.now}</Text>
+                    ) : null}
                     <Text numberOfLines={2} style={styles.episodeTitle}>
                       {info?.name || `Серія ${number}`}
                     </Text>
@@ -343,6 +380,8 @@ const makeStyles = (c: Palette) =>
       justifyContent: "center",
       backgroundColor: c.elevated,
     },
+    current: { borderWidth: 2, borderColor: c.accent },
+    here: { color: c.accent, fontSize: 12, fontWeight: "900", marginTop: 4 },
     episodeNumber: { color: c.textMuted, fontSize: 24, fontWeight: "900" },
     checked: {
       position: "absolute",

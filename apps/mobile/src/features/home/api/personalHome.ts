@@ -1,4 +1,7 @@
 import { apiRequest } from "../../../shared/api/client";
+import type { ContinueItem } from "../../../shared/tracking";
+
+export type { ContinueItem };
 
 export type DailyPickState = {
   date: string;
@@ -12,13 +15,6 @@ export type DailyPickState = {
     posterUrl?: string;
     reason?: { text?: string };
   };
-};
-export type ContinueItem = {
-  tmdbId: number;
-  title: string;
-  posterUrl?: string;
-  seasonNumber: number;
-  episodeNumber: number;
 };
 export const getDailyPick = (signal?: AbortSignal) =>
   apiRequest<DailyPickState>("/recommendations/daily", { auth: true, signal });
