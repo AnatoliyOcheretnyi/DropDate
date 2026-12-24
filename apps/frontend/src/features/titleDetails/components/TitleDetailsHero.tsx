@@ -8,6 +8,7 @@ import { useCountUp } from "../hooks/useCountUp";
 import { ListStatusBar } from "../../../shared/ui/ListStatusBar";
 import { TitleDetailsPoster } from "./TitleDetailsPoster";
 import { CoverImage } from "../../../shared/ui/CoverImage";
+import { TrackingStatus } from "./TrackingStatus";
 
 type Props = {
   details: Details;
@@ -127,6 +128,8 @@ export function TitleDetailsHero({
                 selected={currentListTypes}
                 onChange={onListChange}
               />
+
+              <TrackingStatus details={details} hasWatchlist={currentListTypes.includes("watchlist")} />
 
               {details.homepage ? (
                 <div className="details-actions">

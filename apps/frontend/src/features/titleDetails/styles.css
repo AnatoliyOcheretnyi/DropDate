@@ -1632,7 +1632,7 @@
 .recommend-dialog__card footer button.is-sent { background: #8ee8b8; }
 .recommend-dialog__error { margin: .65rem 0 0; color: #ffaaa4; font-size: .8rem; }
 
-.episode-tracker summary::after { content: "⌄"; display: grid; place-items: center; width: 30px; height: 30px; margin-left: .6rem; border-radius: 50%; background: rgba(255,255,255,.055); color: var(--text-muted); font-size: 1.15rem; transform: rotate(0); transition: transform .2s ease,background .2s ease,color .2s ease; }
+.episode-tracker summary::after { content: "⌄"; flex: none; display: grid; place-items: center; width: 30px; height: 30px; margin-left: .6rem; border-radius: 50%; background: rgba(255,255,255,.055); color: var(--text-muted); font-size: 1.15rem; transform: rotate(0); transition: transform .2s ease,background .2s ease,color .2s ease; }
 .episode-tracker details[open] summary::after { transform: rotate(180deg); background: var(--accent-soft); color: var(--accent); }
 .episode-tracker__season-progress { margin-left: auto; }
 @keyframes details-fade-in { from { opacity: 0; } }
@@ -1642,18 +1642,38 @@
 @media(max-width:600px){.details-page-layer>.reveal{margin-bottom:.85rem}.details-recommend-row{width:98vw}.recommend-friend-trigger{width:100%}.recommend-dialog{align-items:end;padding:.5rem}.recommend-dialog__card{border-radius:1.25rem 1.25rem .8rem .8rem}.episode-tracker summary::after{margin-left:.2rem}.episode-tracker__season-progress>span{display:none}}
 @media(prefers-reduced-motion:reduce){.recommend-dialog__backdrop,.recommend-dialog__card{animation:none}.recommend-friend-trigger,.episode-tracker summary::after{transition:none}}
 
-.tracking-panel { display: grid; gap: .9rem; justify-items: start; margin-bottom: .7rem; padding: 1rem 1.1rem; border: 1px solid var(--border); border-radius: 1rem; }
-.tracking-panel p { margin: 0; }
-.episode-tracker .tracking-panel__label, .episode-tracker .tracking-panel__note { color: var(--text-muted); font-size: .8rem; }
-.tracking-panel__position { font-family: var(--font-display); font-size: 1.35rem; }
-.tracking-panel__chips { display: flex; flex-wrap: wrap; gap: .4rem; }
-.tracking-panel__chip { padding: .25rem .65rem; border: 1px solid var(--accent); border-radius: 99px; font-size: .75rem; font-weight: 700; }
-.tracking-panel__pickers { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .6rem; }
-.tracking-panel__pickers label { display: grid; gap: .2rem; color: var(--text-muted); font-size: .75rem; }
-.tracking-panel__pickers select { min-width: 90px; min-height: 44px; padding: .3rem .5rem; border: 1px solid var(--border); border-radius: .5rem; background: var(--surface-2); color: var(--text); }
-.tracking-panel__button { min-height: 44px; padding: .4rem 1rem; border: 1px solid var(--border); border-radius: 99px; background: transparent; color: var(--text); cursor: pointer; }
-.tracking-panel__button[aria-disabled="true"] { cursor: default; opacity: .55; }
+.tracking-status { margin-top: .8rem; }
+.tracking-status p { margin: 0; }
+.tracking-status__line { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .75rem; min-height: 44px; }
+.tracking-status__main { min-width: 0; font-size: .85rem; font-weight: 700; }
+.tracking-status__main small { display: block; color: var(--text-muted); font-size: .8rem; font-weight: 500; }
+.tracking-status__check { margin-right: .35rem; }
+.tracking-status__dot { display: inline-block; width: 8px; height: 8px; margin-right: .5rem; border-radius: 50%; background: var(--accent); }
+.tracking-status__loading { color: var(--text-muted); font-size: .85rem; }
+.tracking-status__button { min-height: 44px; padding: .4rem 1rem; border: 1px solid var(--border); border-radius: 99px; background: transparent; color: var(--text); font-size: .8rem; font-weight: 700; cursor: pointer; }
+.tracking-status__button.is-accent { border-color: var(--accent); color: var(--accent); }
+.tracking-status__button[aria-disabled="true"] { cursor: default; opacity: .55; }
+.tracking-status .tracking-status__hint { margin-top: .4rem; color: var(--text-muted); font-size: .8rem; }
 .episode-tracker__grid article.is-current { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
-.episode-tracker__here { font-size: .75rem; font-weight: 800; }
-.episode-tracker summary > .episode-tracker__here { margin: 0 .75rem; }
+.episode-tracker summary small .episode-tracker__position, .episode-tracker__unlisted .episode-tracker__position { color: var(--accent); font-weight: 700; }
+.episode-tracker summary small .episode-tracker__position span { color: inherit; }
+.episode-tracker__unlisted { display: flex; align-items: center; justify-content: space-between; gap: .7rem; padding: 1rem calc(1.1rem + 30px + .6rem) 1rem 1.1rem; border: 1px solid var(--border); border-radius: 1rem; background: rgba(5,12,19,.36); }
+.episode-tracker__unlisted > div:first-child { display: grid; gap: .2rem; min-width: 0; }
+.episode-tracker__unlisted small { color: var(--text-dim); }
+.episode-tracker__shot { position: relative; }
+/* A 44px target around a 28px circle that sits .65rem from the corner, under the check. */
+.episode-tracker__grid button.episode-tracker__current { position: absolute; z-index: 2; right: calc(.65rem - 8px); bottom: calc(.65rem - 8px); display: grid; place-items: center; width: auto; min-width: 44px; height: 44px; padding: 0; border: 0; background: transparent; color: var(--text); cursor: pointer; }
+.episode-tracker__grid button.episode-tracker__current:focus-visible { outline: none; }
+.episode-tracker__pin { display: flex; align-items: center; justify-content: center; gap: .3rem; box-sizing: border-box; min-width: 28px; height: 28px; margin: 0 8px; border: 1px solid rgba(255,255,255,.55); border-radius: 50%; background: rgba(7,17,26,.78); font-size: .72rem; font-weight: 800; white-space: nowrap; }
+.episode-tracker__current:focus-visible .episode-tracker__pin { outline: 2px solid var(--accent); outline-offset: 2px; }
+.episode-tracker__current.is-saving .episode-tracker__pin { padding: 0 .65rem; border-color: var(--border); border-radius: 99px; }
+.episode-tracker__grid button.episode-tracker__current[aria-disabled="true"] { cursor: default; }
+.episode-tracker__current[aria-disabled="true"]:not(.is-saving) .episode-tracker__pin { opacity: .55; }
+.episode-tracker__tip { display: none; position: absolute; right: 8px; bottom: 44px; padding: .3rem .55rem; border: 1px solid var(--border); border-radius: .5rem; background: #07111a; font-size: .72rem; white-space: nowrap; }
+.episode-tracker__current:focus-visible .episode-tracker__tip { display: block; }
+@media(hover:hover){.episode-tracker__current[aria-disabled="false"]:hover .episode-tracker__pin{border-color:var(--accent)}.episode-tracker__current:hover .episode-tracker__tip{display:block}}
+.episode-tracker__current.is-dismissed .episode-tracker__tip { display: none; }
+.episode-tracker__grid p.episode-tracker__current.is-here { position: absolute; z-index: 2; right: .65rem; bottom: .65rem; display: flex; align-items: center; gap: .3rem; box-sizing: border-box; height: 28px; margin: 0; padding: 0 .65rem; border: 1px solid var(--accent); border-radius: 99px; background: rgba(7,17,26,.88); color: var(--accent); font-size: .72rem; font-weight: 800; white-space: nowrap; }
+.episode-tracker__grid p.episode-tracker__current.is-here:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.episode-tracker__shot .episode-tracker__row-error { position: absolute; z-index: 2; left: .65rem; bottom: .65rem; display: flex; align-items: center; box-sizing: border-box; max-width: calc(100% - 66px); min-height: 28px; margin: 0; padding: .3rem .65rem; border: 1px solid var(--border); border-radius: .9rem; background: rgba(7,17,26,.92); color: var(--text); font-size: .72rem; line-height: 1.3; }
 .episode-tracker__error { margin: 0 1rem .8rem; color: var(--text-muted); }
