@@ -57,7 +57,7 @@ const (
 // deploy if the deploy would not come before it. After a rollback to the old
 // backend, move it past the next deploy again. The old backend rewrites
 // watched_at without keeping old marks, so an early value cannot be repaired.
-var finishedCutoff = time.Date(2027, time.January, 7, 0, 0, 0, 0, time.UTC)
+var finishedCutoff = time.Date(2026, time.December, 25, 6, 0, 0, 0, time.UTC)
 
 type epKey struct{ Season, Episode int }
 

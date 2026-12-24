@@ -54,7 +54,7 @@ func TestFinishedSortsLast(t *testing.T) {
 }
 
 func TestReleaseCutoff(t *testing.T) {
-	if want := time.Date(2027, 1, 7, 0, 0, 0, 0, time.UTC); !NewService(nil, nil).cutoff.Equal(want) {
+	if want := time.Date(2026, 12, 25, 6, 0, 0, 0, time.UTC); !NewService(nil, nil).cutoff.Equal(want) {
 		t.Fatalf("cutoff = %s", NewService(nil, nil).cutoff)
 	}
 }
