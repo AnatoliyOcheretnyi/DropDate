@@ -106,12 +106,39 @@ describe("continue watching visibility", () => {
     );
     mount();
     const card = await screen.findByRole("button", { name: "Series 1" });
-    expect(card).toHaveAccessibleDescription(/Ще не вийшла · 12 січ. 2999/);
-    expect(screen.getByRole("button", { name: "Серіал без назви" })).toHaveTextContent(
-      "Не вдалося перевірити дату виходу",
+    expect(card).toHaveAccessibleDescription(/S1 E3.*Наступна серія.*Ще не вийшла · 12 січ. 2999/);
+    expect(screen.getByRole("button", { name: "Серіал без назви" })).toHaveAccessibleDescription(
+      /Не вдалося перевірити дату виходу/,
     );
+    // The reason takes the place of the button, and focus never treats it as one.
+    const reason = screen.getByText("Ще не вийшла · 12 січ. 2999");
+    expect(reason).toHaveClass("continue-watching__wait");
+    expect(reason).not.toHaveClass("continue-watching__mark");
     expect(screen.getAllByRole("button", { name: /^Позначити переглянутою/ })).toHaveLength(1);
     expect(screen.getByRole("button", { name: "Series 3" })).toHaveTextContent("Наступна серія");
+  });
+  it("says a release without a date is not out, and that a rewatch is one", async () => {
+    mocks.fetch.mockResolvedValue(
+      json({ items: [series(1, { availability: "upcoming" }), series(2, { rewatch: true })] }),
+    );
+    mount();
+    const waiting = await screen.findByRole("button", { name: "Series 1" });
+    expect(waiting).toHaveAccessibleDescription(/Ще не вийшла$/);
+    expect(screen.getByRole("button", { name: "Series 2" })).toHaveAccessibleDescription(
+      /Повторний перегляд/,
+    );
+  });
+  it("keeps the progress block when the season length is unknown", async () => {
+    mocks.fetch.mockResolvedValue(json({ items: [series(1, { episodeCount: 0, watchedCount: 3 })] }));
+    mount();
+    expect(await screen.findByRole("button", { name: "Series 1" })).toHaveTextContent(
+      "Сезон 1 · переглянуто: 3",
+    );
+    expect(document.querySelector(".continue-watching__track")).toHaveClass(
+      "continue-watching__track--unknown",
+    );
+    // No availability from an older backend: still markable.
+    expect(screen.getByRole("button", { name: /^Позначити переглянутою/ })).toBeInTheDocument();
   });
   it("marks the shown episode, stays busy until the refetch ends and advances", async () => {
     let refetch!: (response: Response) => void;
@@ -187,6 +214,9 @@ describe("continue watching visibility", () => {
     fireEvent.click(await screen.findByRole("button", { name: /^Позначити переглянутою/ }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Не вдалося зберегти. Спробуй ще раз.");
     expect(screen.getByRole("button", { name: /сезон 1, серія 3/ })).toHaveAttribute("aria-disabled", "false");
+    const card = screen.getByRole("button", { name: "Series 1" });
+    expect(card).toHaveTextContent("Не вдалося зберегти");
+    expect(card).not.toContainElement(screen.getByRole("alert"));
   });
   it("never shows one account's cards to another", async () => {
     mocks.fetch.mockResolvedValueOnce(json({ items: [series(1)] })).mockResolvedValue(json({ items: [] }));

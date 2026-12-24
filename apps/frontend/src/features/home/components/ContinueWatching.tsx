@@ -203,6 +203,8 @@ function ContinueCard({
   const watched = Math.min(item.watchedCount, total || item.watchedCount);
   const percent = total > 0 ? Math.round((watched / total) * 100) : 0;
   const metaId = `continue-watching-meta-${item.tmdbId}`;
+  const waitId = `continue-watching-wait-${item.tmdbId}`;
+  const markable = canMarkEpisode(item);
 
   return (
     <div className="continue-watching__item" data-series={item.tmdbId}>
@@ -210,7 +212,7 @@ function ContinueCard({
         tmdbId={item.tmdbId}
         mediaType="tv"
         title={title}
-        aria-describedby={metaId}
+        aria-describedby={markable ? metaId : `${metaId} ${waitId}`}
         className="continue-watching__card"
         onActivate={() => router.push(`/title/tv/${item.tmdbId}`)}
       >
@@ -224,34 +226,45 @@ function ContinueCard({
         </span>
 
         <span className="continue-watching__body">
-          <strong className="continue-watching__title">{title}</strong>
+          <strong className="continue-watching__title" title={title}>
+            {title}
+          </strong>
           <span className="continue-watching__meta" id={metaId}>
             <span className="continue-watching__episode">
               S{item.seasonNumber} E{item.episodeNumber}
             </span>
-            <span className="continue-watching__note">{episodeNote(item)}</span>
+            <span className="continue-watching__note">
+              {mutation.isError
+                ? text.saveFailedShort
+                : item.rewatch
+                  ? text.rewatch
+                  : text.nextEpisode}
+            </span>
           </span>
 
-          {/* Without the season length from TMDB the bar would be a
-                guess, so the card drops it rather than mislead. */}
-          {total > 0 ? (
-            <span className="continue-watching__progress">
-              <span className="continue-watching__track" aria-hidden="true">
-                <span className="continue-watching__bar" style={{ width: `${percent}%` }} />
-              </span>
-              <span className="continue-watching__count">
-                Сезон {item.seasonNumber} · {watched} з {total} серій
-              </span>
+          {/* Without the season length from TMDB a bar would be a guess, so
+                the track only keeps its place and the count says less. */}
+          <span className="continue-watching__progress">
+            <span
+              className={`continue-watching__track${total > 0 ? "" : " continue-watching__track--unknown"}`}
+              aria-hidden="true"
+            >
+              <span className="continue-watching__bar" style={{ width: `${percent}%` }} />
             </span>
-          ) : null}
+            <span className="continue-watching__count">
+              Сезон {item.seasonNumber} ·{" "}
+              {total > 0 ? `${watched} з ${total} серій` : `переглянуто: ${watched}`}
+            </span>
+          </span>
         </span>
       </MovieCardSurface>
 
-      {canMarkEpisode(item) ? (
+      {/* The footer is always there, so every card has the same height. */}
+      {markable ? (
         // aria-disabled rather than disabled: a disabled button loses focus.
         <button
           type="button"
-          className="section-empty__action continue-watching__mark"
+          className="continue-watching__footer continue-watching__mark"
           aria-disabled={mutation.isPending}
           aria-label={
             mutation.isPending
@@ -264,11 +277,23 @@ function ContinueCard({
             mutation.mutate(item);
           }}
         >
-          {mutation.isPending ? text.saving : text.markWatched}
+          {mutation.isPending ? (
+            text.saving
+          ) : (
+            <>
+              <span aria-hidden="true">✓</span>
+              {text.markWatched}
+            </>
+          )}
         </button>
-      ) : null}
+      ) : (
+        <p className="continue-watching__footer continue-watching__wait" id={waitId}>
+          {episodeNote(item)}
+        </p>
+      )}
+      {/* Outside the card: the content of a role="button" is not announced. */}
       {mutation.isError ? (
-        <p className="continue-watching__error" role="alert">
+        <p className="visually-hidden" role="alert">
           {text.saveError}
         </p>
       ) : null}
