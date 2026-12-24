@@ -143,6 +143,30 @@ func TestStore(t *testing.T) {
 		t.Fatalf("offline: %d %+v", len(again), again[2])
 	}
 
+	t.Run("waiting series come after watchable ones", func(t *testing.T) {
+		d := newUser(t, db, "d@example.test")
+		provider := &stubProvider{meta: map[int]release.SeriesSummary{}}
+		for id := 101; id <= 106; id++ {
+			provider.meta[id] = *show("Returning Series", 2)
+		}
+		for _, id := range []int{105, 106} {
+			provider.meta[id] = *withNext(show("Returning Series", 1), 1, 2, 3650)
+		}
+		// The waiting series have the newest activity.
+		for id := 101; id <= 106; id++ {
+			exec(t, db, `insert into episode_progress(user_id,tmdb_id,season_number,episode_number,watched,watched_at) values($1,$2,1,1,true,now()+make_interval(secs=>$2::int-200))`, d, id)
+		}
+		items, err := NewService(db, provider).Continue(ctx, d)
+		must(t, err)
+		got := []int{}
+		for _, item := range items {
+			got = append(got, item.TMDBID)
+		}
+		if want := []int{104, 103, 102, 101, 106, 105}; !slices.Equal(got, want) {
+			t.Fatalf("order = %v, want %v", got, want)
+		}
+	})
+
 	t.Run("user B neither sees nor changes A", func(t *testing.T) {
 		before := dump(t, db, "series_tracking")
 		if len(list(t, s, b)) != 0 {

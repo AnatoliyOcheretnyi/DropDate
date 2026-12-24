@@ -1,6 +1,7 @@
 package episodes
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -109,7 +110,26 @@ type Tracking struct {
 
 const placeholderTitle = "Серіал без назви"
 
-// Continue returns every in-progress series, newest activity first. TMDB
+// sortContinue puts series whose next episode has not aired after all others,
+// newest activity first within each group. Released mobile apps show only the
+// first four items. An unknown availability is not a reason to move a series back.
+func sortContinue(items []ContinueItem) {
+	waiting := func(item ContinueItem) int {
+		if item.Availability == availabilityUpcoming {
+			return 1
+		}
+		return 0
+	}
+	slices.SortFunc(items, func(a, b ContinueItem) int {
+		return cmp.Or(
+			waiting(a)-waiting(b),
+			b.UpdatedAt.Compare(a.UpdatedAt),
+			a.TMDBID-b.TMDBID,
+		)
+	})
+}
+
+// Continue returns every in-progress series in the order of sortContinue. TMDB
 // failures degrade items, never remove them or fail the call.
 func (s *Service) Continue(ctx context.Context, userID string) ([]ContinueItem, error) {
 	series, err := s.loadAll(ctx, userID)
@@ -146,12 +166,7 @@ func (s *Service) Continue(ctx context.Context, userID string) ([]ContinueItem, 
 		}()
 	}
 	wg.Wait()
-	slices.SortFunc(out, func(a, b ContinueItem) int {
-		if c := b.UpdatedAt.Compare(a.UpdatedAt); c != 0 {
-			return c
-		}
-		return a.TMDBID - b.TMDBID
-	})
+	sortContinue(out)
 	s.cacheSnapshots(ctx, userID, changed)
 	return out, nil
 }

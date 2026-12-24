@@ -3,6 +3,7 @@ package episodes
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -270,5 +271,27 @@ func TestCompletedHasNoPosition(t *testing.T) {
 	got := tracking(resolve(span(1, 1, 1, 8), trackRow{}, show("Ended", 8), testToday))
 	if !got.Completed || got.SeasonNumber != nil || got.EpisodeNumber != nil || got.Availability != "" {
 		t.Fatalf("completed: %+v", got)
+	}
+}
+
+func TestContinueOrder(t *testing.T) {
+	item := func(id, n int, availability string) ContinueItem {
+		return ContinueItem{TMDBID: id, UpdatedAt: at(n), Availability: availability}
+	}
+	items := []ContinueItem{
+		item(1, 9, availabilityUpcoming),
+		item(2, 1, availabilityAired),
+		item(3, 8, availabilityUpcoming),
+		item(4, 3, availabilityAired),
+		item(6, 2, availabilityUnknown),
+		item(5, 2, availabilityAired),
+	}
+	sortContinue(items)
+	got := []int{}
+	for _, i := range items {
+		got = append(got, i.TMDBID)
+	}
+	if want := []int{4, 5, 6, 2, 1, 3}; !slices.Equal(got, want) {
+		t.Fatalf("order = %v, want %v", got, want)
 	}
 }
