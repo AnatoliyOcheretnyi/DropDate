@@ -14,7 +14,8 @@ import { canMarkEpisode, episodeNote, type ContinueItem } from "../../../shared/
 const text = copy.tracking;
 
 /**
- * Every series the user has in progress, newest activity first.
+ * Every series the user has in progress, in the order of the API: watchable
+ * ones first, then those waiting for a release.
  *
  * Each card leads with the still and a play affordance rather than a poster:
  * the question this row answers is "where was I", not "what is this", so the
@@ -81,7 +82,8 @@ function ContinueRail({ userId, ready }: { userId: string; ready: boolean }) {
         ? text.announceMarked(title, marked.seasonNumber, marked.episodeNumber)
         : text.announceCompleted(title),
     );
-    if (rowRef.current) rowRef.current.scrollLeft = 0;
+    // A series that now waits for a release moves back; focus has scrolled to it.
+    if (rowRef.current && fresh?.[0]?.tmdbId === marked.tmdbId) rowRef.current.scrollLeft = 0;
   }
 
   const failed =

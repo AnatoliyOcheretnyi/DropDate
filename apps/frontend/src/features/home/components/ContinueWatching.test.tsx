@@ -141,6 +141,21 @@ describe("continue watching visibility", () => {
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["episodes", "u1", 2] });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["continue-watching", "u1"] });
   });
+  it("keeps a marked series in view when it moves behind the watchable ones", async () => {
+    mocks.fetch
+      .mockResolvedValueOnce(json({ items: [series(1), series(2)] }))
+      .mockResolvedValueOnce(json({ status: "updated" }))
+      .mockResolvedValue(json({ items: [series(2), series(1, { episodeNumber: 4, availability: "upcoming" })] }));
+    const { container } = mount();
+    const button = await screen.findByRole("button", { name: /^Позначити переглянутою: Series 1/ });
+    const row = container.querySelector(".continue-watching__row")!;
+    row.scrollLeft = 120;
+    button.focus();
+    fireEvent.click(button);
+    expect(await screen.findByText("Series 1: серію S1 E3 позначено переглянутою")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Series 1" })).toHaveFocus();
+    expect(row.scrollLeft).toBe(120);
+  });
   it("removes a completed series, announces it and moves focus to the next card", async () => {
     mocks.fetch
       .mockResolvedValueOnce(json({ items: [series(1), series(2)] }))

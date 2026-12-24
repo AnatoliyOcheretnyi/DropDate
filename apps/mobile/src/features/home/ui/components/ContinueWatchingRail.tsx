@@ -27,7 +27,7 @@ import { getContinueWatching, type ContinueItem } from "../../api/personalHome";
 
 const text = copy.tracking;
 
-/** Every series the user has in progress, newest activity first. */
+/** Every series the user has in progress; the API puts watchable ones first. */
 export function ContinueWatchingRail({ userId }: { userId: string }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);

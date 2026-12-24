@@ -1655,4 +1655,5 @@
 .tracking-panel__button[aria-disabled="true"] { cursor: default; opacity: .55; }
 .episode-tracker__grid article.is-current { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .episode-tracker__here { font-size: .75rem; font-weight: 800; }
+.episode-tracker summary > .episode-tracker__here { margin: 0 .75rem; }
 .episode-tracker__error { margin: 0 1rem .8rem; color: var(--text-muted); }
