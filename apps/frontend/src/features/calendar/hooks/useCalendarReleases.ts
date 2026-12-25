@@ -258,7 +258,12 @@ export function useCalendarReleases() {
       return weekDays.reduce((sum, day) => sum + day.events.length, 0);
     }
     const monthRef = anchor.getMonth();
-    return events.filter((event) => event.date.getMonth() === monthRef).length;
+    const yearRef = anchor.getFullYear();
+    return events.filter(
+      (event) =>
+        event.date.getMonth() === monthRef &&
+        event.date.getFullYear() === yearRef
+    ).length;
   }, [mode, weekDays, events, anchor]);
 
   const upcomingCount = useMemo(

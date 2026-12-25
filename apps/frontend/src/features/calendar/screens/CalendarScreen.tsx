@@ -7,6 +7,22 @@ import { useCalendarReleases } from "../hooks/useCalendarReleases";
 import { CalendarMonthView } from "../components/CalendarMonthView";
 import { CalendarWeekView } from "../components/CalendarWeekView";
 
+export function getReleaseCountLabel(count: number): string {
+  const absCount = Math.abs(Math.trunc(count));
+  const mod100 = absCount % 100;
+  if (mod100 >= 11 && mod100 <= 14) {
+    return "релізів";
+  }
+  const mod10 = absCount % 10;
+  if (mod10 === 1) {
+    return "реліз";
+  }
+  if (mod10 >= 2 && mod10 <= 4) {
+    return "релізи";
+  }
+  return "релізів";
+}
+
 export function CalendarScreen() {
   const router = useRouter();
   const { savedCount } = useSavedReleases();
@@ -28,12 +44,7 @@ export function CalendarScreen() {
     focusDay,
   } = useCalendarReleases();
 
-  const periodNoun =
-    periodEventCount === 1
-      ? "реліз"
-      : periodEventCount >= 2 && periodEventCount <= 4
-        ? "релізи"
-        : "релізів";
+  const periodNoun = getReleaseCountLabel(periodEventCount);
 
   return (
     <main className="page page--calendar">
