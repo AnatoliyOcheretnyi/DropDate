@@ -160,4 +160,49 @@ describe("useCalendarReleases monthly periodEventCount", () => {
 
     expect(result.current.periodEventCount).toBe(1);
   });
+
+  it.each(["month", "week"] as const)("jumps repeatedly in %s mode", (mode) => {
+    mocks.saved = [28, 14, 15, 15].map((day, index) =>
+      makeRelease({
+        id: String(index),
+        title: String(index),
+        nextRelease: `2027-01-${day}T12:00:00`,
+      })
+    );
+    const { result } = renderCalendar();
+    act(() => result.current.setMode(mode));
+    for (const move of [result.current.goPrev, result.current.goNext]) {
+      act(() => {
+        for (let step = 0; step < 12; step++) move();
+      });
+      expect(result.current.periodEventCount).toBe(0);
+      expect(result.current.nextReleaseDate).toEqual(new Date(2027, 0, 15));
+      act(() => result.current.goToNextRelease());
+      expect(result.current.mode).toBe(mode);
+      // January 14 still counts in the destination period even though it is past.
+      expect(result.current.periodEventCount).toBe(mode === "month" ? 4 : 3);
+    }
+  });
+
+  it("finds a future release in a neighboring month cell", () => {
+    mocks.saved = [
+      makeRelease({ id: "1", title: "April", nextRelease: "2027-04-01T12:00:00" }),
+    ];
+    const { result } = renderCalendar();
+    act(() => {
+      result.current.goNext();
+      result.current.goNext();
+    });
+    expect(result.current.periodEventCount).toBe(0);
+    expect(result.current.nextReleaseDate).toEqual(new Date(2027, 3, 1));
+    act(() => result.current.goToNextRelease());
+    expect(result.current.periodEventCount).toBe(1);
+  });
+
+  it("has no upcoming date with only past releases", () => {
+    mocks.saved = [
+      makeRelease({ id: "1", title: "Past", nextRelease: "2027-01-14T12:00:00" }),
+    ];
+    expect(renderCalendar().result.current.nextReleaseDate).toBeNull();
+  });
 });

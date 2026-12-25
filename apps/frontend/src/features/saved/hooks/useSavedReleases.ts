@@ -470,6 +470,11 @@ export function useSavedReleases() {
     saved,
     savedCount: saved.length,
     isReady,
+    // The server list has loaded once and reached the store. Stays true during
+    // background refetches and after a failed one: the loaded list is kept.
+    isRemoteReady:
+      savedRemoteQuery.data !== undefined &&
+      (saved.length > 0 || savedRemoteQuery.data.length === 0),
     addRelease,
     removeRelease,
     isReleaseSaved,

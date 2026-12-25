@@ -34,9 +34,12 @@ export function CalendarScreen() {
     weekdayLabels,
     periodLabel,
     periodEventCount,
+    nextReleaseDate,
+    goToNextRelease,
     upcomingCount,
     totalCount,
     isReady,
+    canShowHint,
     isTodayInView,
     goPrev,
     goNext,
@@ -133,6 +136,32 @@ export function CalendarScreen() {
         <p className="calendar-summary">
           {periodEventCount} {periodNoun} у цьому періоді
         </p>
+
+        {canShowHint && (
+          <div className="calendar-release-hint">
+            {nextReleaseDate ? (
+              <>
+                <span>
+                  Найближчий реліз:{" "}
+                  {nextReleaseDate.toLocaleDateString("uk-UA", {
+                    day: "numeric",
+                    month: "long",
+                    year: "numeric",
+                  }).replace(/\s*р\.$/, "")}
+                </span>
+                <button
+                  type="button"
+                  className="calendar-today-btn"
+                  onClick={goToNextRelease}
+                >
+                  Перейти
+                </button>
+              </>
+            ) : (
+              "Попереду релізів поки немає"
+            )}
+          </div>
+        )}
 
         {!isReady ? (
           <div className="calendar-empty">

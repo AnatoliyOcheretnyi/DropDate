@@ -1,10 +1,14 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CalendarScreen, getReleaseCountLabel } from "./CalendarScreen";
 
 const mocks = vi.hoisted(() => ({
   mode: "month" as "week" | "month",
   periodEventCount: 0,
+  totalCount: 1,
+  isReady: true,
+  nextReleaseDate: null as Date | null,
+  goToNextRelease: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -20,11 +24,11 @@ vi.mock("../../saved/hooks/useSavedReleases", () => ({
 }));
 
 vi.mock("../components/CalendarMonthView", () => ({
-  CalendarMonthView: () => null,
+  CalendarMonthView: () => <div>Grid</div>,
 }));
 
 vi.mock("../components/CalendarWeekView", () => ({
-  CalendarWeekView: () => null,
+  CalendarWeekView: () => <div>Grid</div>,
 }));
 
 vi.mock("../hooks/useCalendarReleases", () => ({
@@ -37,8 +41,12 @@ vi.mock("../hooks/useCalendarReleases", () => ({
     periodLabel: "Січень 2027",
     periodEventCount: mocks.periodEventCount,
     upcomingCount: 0,
-    totalCount: 0,
-    isReady: true,
+    totalCount: mocks.totalCount,
+    nextReleaseDate: mocks.nextReleaseDate,
+    goToNextRelease: mocks.goToNextRelease,
+    isReady: mocks.isReady,
+    canShowHint:
+      mocks.isReady && mocks.totalCount > 0 && mocks.periodEventCount === 0,
     isTodayInView: true,
     goPrev: vi.fn(),
     goNext: vi.fn(),
@@ -86,5 +94,50 @@ describe("CalendarScreen period summary", () => {
     render(<CalendarScreen />);
 
     expect(screen.getByText("22 релізи у цьому періоді")).toBeInTheDocument();
+  });
+});
+
+describe("CalendarScreen empty period", () => {
+  beforeEach(() => {
+    mocks.mode = "month";
+    mocks.isReady = true;
+    mocks.totalCount = 1;
+    mocks.periodEventCount = 0;
+    mocks.nextReleaseDate = new Date(2027, 8, 30);
+    mocks.goToNextRelease.mockClear();
+  });
+
+  it.each(["month", "week"] as const)("keeps the %s grid visible", (mode) => {
+    mocks.mode = mode;
+    render(<CalendarScreen />);
+    expect(screen.getByText("Найближчий реліз: 30 вересня 2027")).toBeInTheDocument();
+    expect(screen.getByText("Grid")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Перейти" }));
+    expect(mocks.goToNextRelease).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the fallback for past events", () => {
+    mocks.nextReleaseDate = null;
+    render(<CalendarScreen />);
+    expect(screen.getByText("Попереду релізів поки немає")).toBeInTheDocument();
+    expect(screen.queryByText(/Найближчий реліз|Перейти/)).toBeNull();
+    expect(screen.getByText("Grid")).toBeInTheDocument();
+  });
+
+  it("hides hints while loading, globally empty or populated", () => {
+    mocks.isReady = false;
+    const { rerender } = render(<CalendarScreen />);
+    const hint = /Найближчий реліз|Перейти|Попереду релізів/;
+    expect(screen.getByText("Завантажуємо твій список…")).toBeInTheDocument();
+    expect(screen.queryByText(hint)).toBeNull();
+    mocks.isReady = true;
+    mocks.totalCount = 0;
+    mocks.nextReleaseDate = null;
+    rerender(<CalendarScreen />);
+    expect(screen.getByText("Календар поки порожній")).toBeInTheDocument();
+    expect(screen.queryByText(hint)).toBeNull();
+    mocks.totalCount = mocks.periodEventCount = 1;
+    rerender(<CalendarScreen />);
+    expect(screen.queryByText(hint)).toBeNull();
   });
 });

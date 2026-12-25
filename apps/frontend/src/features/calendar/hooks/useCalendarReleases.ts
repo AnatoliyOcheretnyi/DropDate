@@ -82,8 +82,8 @@ const capitalize = (value: string) =>
   value.length === 0 ? value : value[0].toUpperCase() + value.slice(1);
 
 export function useCalendarReleases() {
-  const { saved, savedCount, isReady } = useSavedReleases();
-  const { user, accessToken } = useAuth();
+  const { saved, savedCount, isReady, isRemoteReady } = useSavedReleases();
+  const { user, accessToken, isLoading } = useAuth();
   const [mode, setMode] = useState<CalendarMode>("month");
   const [anchor, setAnchor] = useState<Date>(() => startOfToday());
 
@@ -104,7 +104,8 @@ export function useCalendarReleases() {
         signal,
       });
       if (!response.ok) {
-        return [] as NotificationsResponse["items"];
+        // Throwing keeps the history that is already loaded on a failed refetch.
+        throw new Error("Failed to load release history");
       }
       return response.payload?.items ?? [];
     },
@@ -112,6 +113,12 @@ export function useCalendarReleases() {
   });
 
   const historyItems = historyQuery.data;
+  const canShowHint =
+    !isLoading &&
+    Boolean(user && accessToken) &&
+    isReady &&
+    isRemoteReady &&
+    historyItems !== undefined;
 
   const subscriptionEvents = useMemo<CalendarEvent[]>(() => {
     const collected: CalendarEvent[] = [];
@@ -271,6 +278,22 @@ export function useCalendarReleases() {
     [events, today]
   );
 
+  const nextReleaseDate = useMemo(() => {
+    let nearest: Date | null = null;
+    for (const { date } of events) {
+      if (date >= today && (!nearest || date < nearest)) {
+        nearest = date;
+      }
+    }
+    return nearest;
+  }, [events, today]);
+
+  const goToNextRelease = useCallback(() => {
+    if (nextReleaseDate) {
+      setAnchor(nextReleaseDate);
+    }
+  }, [nextReleaseDate]);
+
   const periodLabel = useMemo(() => {
     if (mode === "month") {
       return capitalize(MONTH_FMT.format(anchor));
@@ -324,10 +347,13 @@ export function useCalendarReleases() {
     weekdayLabels,
     periodLabel,
     periodEventCount,
+    nextReleaseDate,
+    goToNextRelease,
     upcomingCount,
     totalCount: events.length,
     savedCount,
     isReady,
+    canShowHint: canShowHint && events.length > 0 && periodEventCount === 0,
     isTodayInView,
     goPrev,
     goNext,
