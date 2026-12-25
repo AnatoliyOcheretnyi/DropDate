@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatEpisodeLabel, formatNotificationTitle } from "./presentation";
+import { formatEpisodeLabel, formatNotificationTitle, notificationRoute } from "./presentation";
 import type { NotificationItem } from "../types/notifications";
 
 const episode = {
@@ -20,5 +20,20 @@ describe("notification presentation", () => {
       eventType: "friend_request",
       title: "Оля",
     } as NotificationItem)).toContain("Оля");
+  });
+});
+
+describe("notification routes", () => {
+  const route = (item: Partial<NotificationItem>) => notificationRoute(item as NotificationItem);
+
+  it("opens the duels for a game challenge and friends for friendship", () => {
+    expect(route({ eventType: "game_challenge", mediaType: "social" })).toBe("/games#duels");
+    expect(route({ eventType: "friend_request", mediaType: "social" })).toBe("/friends");
+    expect(route({ eventType: "friend_accepted", mediaType: "social" })).toBe("/friends");
+  });
+
+  it("opens the title, or nothing without one", () => {
+    expect(route({ eventType: "movie_release", mediaType: "movie", tmdbId: 5 })).toBe("/title/movie/5");
+    expect(route({ eventType: "movie_release", mediaType: "movie", tmdbId: 0 })).toBeNull();
   });
 });

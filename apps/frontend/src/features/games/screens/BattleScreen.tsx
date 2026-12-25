@@ -16,6 +16,10 @@ import { GameHud } from "../components/GameHud";
 import { GameStage } from "../components/GameStage";
 import { gameTitles } from "../gameTitles";
 import { GameSummary } from "../components/GameSummary";
+import { DuelGate, type PlayableDuel } from "../components/DuelGate";
+import { DuelScoreStatus } from "../components/DuelScoreStatus";
+import { DUELS_HREF } from "../api/challenges";
+import { useSubmitDuelScore } from "../hooks/useGameChallenges";
 import type { GameMode, GameTitleCard } from "../api/games";
 
 const SESSION_LENGTH = 10;
@@ -46,6 +50,19 @@ const squares = (results: boolean[]) =>
   results.map((ok) => (ok ? "🟩" : "🟥")).join("");
 
 export function BattleScreen() {
+  const challengeId = useSearchParams().get("challenge");
+
+  if (!challengeId) return <BattleRound />;
+
+  return (
+    <DuelGate key={challengeId} challengeId={challengeId}>
+      {(duel) => <BattleRound duel={duel} />}
+    </DuelGate>
+  );
+}
+
+/** A duel takes its game and seed from the server record, never from the URL. */
+function BattleRound({ duel }: { duel?: PlayableDuel }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { user, accessToken } = useAuth();
@@ -54,14 +71,13 @@ export function BattleScreen() {
   const [results, setResults] = useState<boolean[]>([]);
   const recordedRef = useRef(false);
 
-  const modeParam = searchParams.get("mode");
+  const modeParam = duel ? duel.gameId : searchParams.get("mode");
   const mode: GameMode = modeParam === "rating" ? "rating" : "release_date";
-  const format = searchParams.get("format");
-  const endless = format === "survival" || searchParams.get("endless") === "1";
-  const daily = searchParams.get("daily") === "1";
-  const seed = searchParams.get("seed") ?? undefined;
-  const challengeId = searchParams.get("challenge");
-  const needsSetup = !daily && !challengeId && format !== "rounds" && format !== "survival" && searchParams.get("endless") !== "1";
+  const format = duel ? null : searchParams.get("format");
+  const endless = !duel && (format === "survival" || searchParams.get("endless") === "1");
+  const daily = !duel && searchParams.get("daily") === "1";
+  const seed = duel ? String(duel.seed) : searchParams.get("seed") ?? undefined;
+  const needsSetup = !daily && !duel && format !== "rounds" && format !== "survival" && searchParams.get("endless") !== "1";
   const statsKey = endless ? `survival_${mode}` : `battle_${mode}`;
   const { record } = useGameStats(statsKey);
 
@@ -85,6 +101,10 @@ export function BattleScreen() {
     reset,
   } = useGameSession();
 
+  const submitScore = useSubmitDuelScore(duel?.id ?? "");
+  const sendScore = submitScore.mutate;
+  const exitRef = useRef<HTMLButtonElement | null>(null);
+
   useEffect(() => {
     if (needsSetup) return reset;
     recordedRef.current = false;
@@ -107,9 +127,9 @@ export function BattleScreen() {
     if (status === "finished" && !recordedRef.current) {
       recordedRef.current = true;
       record(endless ? { streak: bestStreak } : { score, streak: bestStreak });
-      if (challengeId && accessToken) void fetch("/api/games/challenges",{method:"POST",headers:{authorization:`Bearer ${accessToken}`,"content-type":"application/json"},body:JSON.stringify({challengeId,score})});
+      if (duel) sendScore({ userId: duel.userId, challengeId: duel.id, score });
     }
-  }, [accessToken, challengeId, status, record, endless, bestStreak, score]);
+  }, [duel, sendScore, status, record, endless, bestStreak, score]);
 
   const isAuthed = Boolean(user && accessToken);
 
@@ -161,7 +181,7 @@ export function BattleScreen() {
 
   const won = endless ? bestStreak >= 10 : results.length > 0 && score / results.length >= 0.7;
 
-  if (searchParams.get("choose") === "time") return <GameShell>
+  if (!duel && searchParams.get("choose") === "time") return <GameShell>
     <section className="games-setup"><p className="eyebrow">Кіночас</p><h1>Відчуй історію кіно</h1><p>Три режими — від простого порівняння до цілої хронології.</p>
       <div className="games-mode-links">
         <Link href="/games/battle?mode=release_date"><strong>Що вийшло раніше?</strong><span>Два фільми — обери старший.</span></Link>
@@ -288,12 +308,27 @@ export function BattleScreen() {
           squares={endless ? undefined : results}
           shareText={shareText}
           celebrate={won}
-          onReplay={() => {
-            recordedRef.current = false;
-            setResults([]);
-            lastTrackedRef.current = null;
-            void start(mode, { count: SESSION_LENGTH, endless, daily });
-          }}
+          onReplay={
+            duel
+              ? undefined
+              : () => {
+                  recordedRef.current = false;
+                  setResults([]);
+                  lastTrackedRef.current = null;
+                  void start(mode, { count: SESSION_LENGTH, endless, daily });
+                }
+          }
+          exit={duel ? { label: "До дуелей", href: DUELS_HREF } : undefined}
+          exitRef={exitRef}
+          extra={
+            duel ? (
+              <DuelScoreStatus
+                submit={submitScore}
+                challengeId={duel.id}
+                focusAfterRetry={exitRef}
+              />
+            ) : undefined
+          }
         />
       )}
 

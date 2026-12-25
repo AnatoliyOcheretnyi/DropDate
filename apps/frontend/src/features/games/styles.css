@@ -827,6 +827,8 @@
 
 .games-setup { max-width: 880px; margin: clamp(2rem,7vh,5rem) auto; text-align: center; animation: games-round-enter .35s ease both; }
 .games-setup h1 { margin: .25rem 0 .5rem; font-family: var(--font-display); font-size: clamp(2rem,5vw,3.5rem); }
+/* Focused by script only, so that it is announced; a ring would read as a field. */
+.games-setup h1[tabindex="-1"]:focus { outline: none; }
 .games-setup > p:not(.eyebrow) { margin: 0 auto 1.5rem; color: var(--text-muted); }
 .games-setup__modes { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1rem; }
 .games-setup__modes button { display: grid; justify-items: start; gap: .55rem; min-height: 230px; padding: 1.35rem; text-align: left; border: 1px solid var(--border); border-radius: 1.3rem; color: var(--text); background: radial-gradient(circle at 100% 0,rgba(115,240,193,.14),transparent 44%),var(--surface-2); cursor: pointer; transition: transform .22s ease,border-color .22s ease,box-shadow .22s ease; }
@@ -2070,10 +2072,11 @@
 
 /* ── Duel ── */
 .duel {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 24rem;
+  display: flex;
+  flex-direction: column;
   gap: 1.25rem;
   margin: 2rem 0 0;
+  scroll-margin-top: 6rem;
 }
 
 .duel__builder,
@@ -2187,8 +2190,46 @@
   color: var(--dd-faint);
 }
 
+.duel__empty {
+  color: var(--dd-muted);
+}
+
+.duel__incoming .games-loading {
+  padding: 1rem 0;
+}
+
+.duel__incoming .games-error {
+  margin: 0;
+}
+
+.duel__retry,
+.duel__more {
+  min-height: 44px;
+}
+
+.duel__retry {
+  align-self: flex-start;
+}
+
+.duel__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.duel__list li {
+  display: flex;
+  min-width: 0;
+}
+
 .duel__challenge {
   display: flex;
+  width: 100%;
+  min-height: 4.75rem;
+  font: inherit;
   align-items: center;
   gap: 0.75rem;
   padding: 0.75rem;
@@ -2197,10 +2238,13 @@
   background: var(--dd-surface-2);
   color: inherit;
   text-align: left;
+}
+
+button.duel__challenge {
   cursor: pointer;
 }
 
-.duel__challenge:hover {
+button.duel__challenge:hover {
   border-color: var(--dd-border-strong);
 }
 
@@ -2213,13 +2257,66 @@
 }
 
 .duel__challenge-text strong {
+  overflow: hidden;
   font-size: 0.8rem;
   color: var(--dd-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .duel__challenge-text span {
   font-size: 0.72rem;
-  color: var(--dd-faint);
+  color: var(--dd-muted);
+  overflow-wrap: anywhere;
+}
+
+.duel__challenge-text .duel__state {
+  font-weight: 700;
+  color: var(--dd-text);
+}
+
+.duel__challenge-text .duel__state.is-turn {
+  color: var(--dd-accent);
+}
+
+.duel__challenge-text .duel__state.is-waiting {
+  color: var(--dd-muted);
+}
+
+.duel__score {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: flex-end;
+  white-space: nowrap;
+  font-size: 0.68rem;
+  color: var(--dd-muted);
+}
+
+.duel__score strong {
+  font-size: 0.95rem;
+  color: var(--dd-text);
+}
+
+.duel-send {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.duel-send p {
+  margin: 0;
+}
+
+.duel-send__hint {
+  font-size: 0.8rem;
+  color: var(--dd-muted);
+}
+
+.duel-send button,
+.games-setup .game-summary__actions button {
+  min-height: 44px;
 }
 
 .duel__challenge-cta {
@@ -2227,6 +2324,25 @@
   font-size: 0.75rem;
   font-weight: 700;
   color: var(--dd-accent);
+}
+
+/* On a phone the right slot would squeeze the rival's name to a few letters. */
+@media (max-width: 480px) {
+  .duel__incoming {
+    padding: 0.9rem;
+  }
+
+  .duel__challenge {
+    gap: 0.5rem;
+    padding: 0.6rem;
+  }
+
+  .duel__challenge .friend-avatar {
+    width: 2.25rem;
+    height: 2.25rem;
+    flex: 0 0 auto;
+    font-size: 0.75rem;
+  }
 }
 
 /* ── Leaderboard ── */
@@ -2850,10 +2966,6 @@
 
   .daily-banner {
     min-height: 200px;
-  }
-
-  .duel {
-    grid-template-columns: minmax(0, 1fr);
   }
 }
 

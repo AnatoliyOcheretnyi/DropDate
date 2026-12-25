@@ -22,6 +22,7 @@ export const webQueryKeys = {
   personFollows: (userId: string) => ["person-follows", userId] as const,
   achievements: (userId: string) => ["achievements", userId] as const,
   friends: (userId: string) => ["friends", userId] as const,
+  gameChallenges: (userId: string) => ["game-challenges", userId] as const,
   friendSaved: (friendId: string, listType: string) =>
     ["friend-saved", friendId, listType] as const,
   friendAchievements: (friendId: string) =>

@@ -1,134 +1,281 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FriendAvatar } from "../../friends/components/FriendAvatar";
+import { useAuth } from "../../../shared/state/auth";
 import type { Friendship } from "../../../shared/types/friends";
+import {
+  DUEL_GAMES,
+  duelRoundHref,
+  myDuelScore,
+  theirDuelScore,
+  type GameChallenge,
+} from "../api/challenges";
+import { useGameChallenges } from "../hooks/useGameChallenges";
 
-export type IncomingChallenge = {
-  id: string;
-  gameId: string;
-  seed: number;
-  fromLabel: string;
-};
-
-const GAMES: { id: string; label: string }[] = [
-  { id: "release_date", label: "Дати релізу" },
-  { id: "rating", label: "Рейтинги" },
-];
+const COLLAPSED = 6;
 
 type Props = {
   friends: Friendship[];
-  incoming: IncomingChallenge[];
+  friendsLoading: boolean;
   isCreating: boolean;
-  createdLink: string | null;
+  /** Text for screen readers after a duel has been created. */
+  announcement: string;
   onCreate: (opponentId: string, gameId: string) => void;
   onOpen: (href: string) => void;
 };
 
 /**
- * Two bare `<select>`s and an unstyled button became a two-step picker: who,
- * then which game. The incoming challenges sit beside it instead of being
- * rendered with the daily challenge's own class.
+ * The challenge builder (who, then which game) and, under it, every duel of the
+ * signed-in user with whose turn it is or who won.
  */
 export function DuelPanel({
   friends,
-  incoming,
+  friendsLoading,
   isCreating,
-  createdLink,
+  announcement,
   onCreate,
   onOpen,
 }: Props) {
   const [opponent, setOpponent] = useState("");
-  const [gameId, setGameId] = useState(GAMES[0].id);
+  const [gameId, setGameId] = useState(DUEL_GAMES[0].id);
+  const sectionRef = useRef<HTMLElement | null>(null);
+  const hasFriends = friends.length > 0;
+
+  useEffect(() => {
+    if (window.location.hash === "#duels") {
+      sectionRef.current?.scrollIntoView?.({ block: "start", behavior: "instant" });
+    }
+  }, []);
 
   return (
-    <section className="duel">
-      <div className="duel__builder">
-        <div className="duel__head">
-          <p className="eyebrow">Дуель із другом</p>
-          <h2>Однакові питання. Різні результати.</h2>
-        </div>
+    <section className="duel" id="duels" ref={sectionRef}>
+      {hasFriends ? (
+        <div className="duel__builder">
+          <div className="duel__head">
+            <p className="eyebrow">Дуель із другом</p>
+            <h2>Однакові питання. Різні результати.</h2>
+          </div>
 
-        <p className="duel__step">1 · Обери суперника</p>
-        <div className="duel__friends">
-          {friends.map((entry) => {
-            const label = entry.user.username || entry.user.email;
-            const isActive = opponent === entry.user.id;
-            return (
+          <p className="duel__step">1 · Обери суперника</p>
+          <div className="duel__friends">
+            {friends.map((entry) => {
+              const label = entry.user.username || entry.user.email;
+              const isActive = opponent === entry.user.id;
+              return (
+                <button
+                  key={entry.user.id}
+                  type="button"
+                  className={`duel__friend${isActive ? " is-active" : ""}`}
+                  aria-pressed={isActive}
+                  onClick={() => setOpponent(entry.user.id)}
+                >
+                  <FriendAvatar label={label} />
+                  <span>@{entry.user.username || "без юзернейму"}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <p className="duel__step">2 · Обери гру</p>
+          <div className="duel__games">
+            {DUEL_GAMES.map((game) => (
               <button
-                key={entry.user.id}
+                key={game.id}
                 type="button"
-                className={`duel__friend${isActive ? " is-active" : ""}`}
-                aria-pressed={isActive}
-                onClick={() => setOpponent(entry.user.id)}
+                className={`duel__chip${gameId === game.id ? " is-active" : ""}`}
+                aria-pressed={gameId === game.id}
+                onClick={() => setGameId(game.id)}
               >
-                <FriendAvatar label={label} />
-                <span>@{entry.user.username || "без юзернейму"}</span>
+                {game.label}
               </button>
-            );
-          })}
-        </div>
+            ))}
+          </div>
 
-        <p className="duel__step">2 · Обери гру</p>
-        <div className="duel__games">
-          {GAMES.map((game) => (
+          <div className="duel__actions">
             <button
-              key={game.id}
               type="button"
-              className={`duel__chip${gameId === game.id ? " is-active" : ""}`}
-              aria-pressed={gameId === game.id}
-              onClick={() => setGameId(game.id)}
+              className="primary"
+              disabled={!opponent || isCreating}
+              onClick={() => onCreate(opponent, gameId)}
             >
-              {game.label}
+              {isCreating ? "Створюю…" : "Створити виклик →"}
             </button>
-          ))}
+          </div>
         </div>
+      ) : null}
+      <p className="visually-hidden" role="status">
+        {announcement}
+      </p>
+      <DuelList friends={friends} friendsLoading={friendsLoading} onOpen={onOpen} />
+    </section>
+  );
+}
 
-        <div className="duel__actions">
+function DuelList({
+  friends,
+  friendsLoading,
+  onOpen,
+}: Pick<Props, "friends" | "friendsLoading" | "onOpen">) {
+  const { user } = useAuth();
+  const { data, isError, isPending, refetch } = useGameChallenges();
+  const [retrying, setRetrying] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const headingRef = useRef<HTMLHeadingElement | null>(null);
+  const focusHeading = useRef(false);
+  const userId = user?.id ?? "";
+
+  // Also with a cached list: it may be out of date, and an empty one must not
+  // read as "no duels". A refetch without data goes back to "pending", so the
+  // retry is tracked here.
+  const failed = isError || retrying;
+  const duels = data ?? [];
+  // A failed refresh with cached duels keeps them, so it waits for friends too.
+  const loading = failed ? duels.length > 0 && friendsLoading : isPending || friendsLoading;
+
+  useEffect(() => {
+    if (focusHeading.current && !failed && !loading) {
+      focusHeading.current = false;
+      headingRef.current?.focus();
+    }
+  }, [failed, loading]);
+
+  const retry = async () => {
+    if (retrying) return;
+    setRetrying(true);
+    const result = await refetch();
+    focusHeading.current = result.isSuccess;
+    setRetrying(false);
+  };
+
+  const visible = expanded ? duels : duels.slice(0, COLLAPSED);
+  const hidden = duels.slice(COLLAPSED);
+  const hiddenTurns = hidden.filter((duel) => myDuelScore(duel, userId) === null).length;
+
+  return (
+    <div className="duel__incoming">
+      {friends.length === 0 ? <p className="eyebrow">Дуель із другом</p> : null}
+      <h3 id="duels-title" ref={headingRef} tabIndex={-1}>
+        Твої дуелі
+      </h3>
+      {failed ? (
+        <>
+          <p className="games-error">Не вдалося завантажити дуелі.</p>
           <button
             type="button"
-            className="primary"
-            disabled={!opponent || isCreating}
-            onClick={() => onCreate(opponent, gameId)}
+            className="duel__chip duel__retry"
+            aria-disabled={retrying}
+            onClick={() => void retry()}
           >
-            {isCreating ? "Створюю…" : "Створити виклик →"}
+            {retrying ? "Пробуємо…" : "Спробувати ще раз"}
           </button>
-          {createdLink ? (
-            <button type="button" onClick={() => onOpen(createdLink)}>
-              Грати свій раунд →
+        </>
+      ) : null}
+      {loading ? (
+        <div className="games-loading">
+          <span className="games-loading__reel" aria-hidden="true" />
+          Завантажуємо дуелі…
+        </div>
+      ) : duels.length === 0 ? (
+        failed ? null : <p className="duel__empty">Дуелей ще немає — створи першу.</p>
+      ) : (
+        <>
+          <ul className="duel__list" aria-labelledby="duels-title">
+            {visible.map((duel) => (
+              <li key={duel.id}>
+                <DuelRow duel={duel} userId={userId} friends={friends} onOpen={onOpen} />
+              </li>
+            ))}
+          </ul>
+          {hidden.length > 0 ? (
+            <button
+              type="button"
+              className="duel__chip duel__more"
+              aria-expanded={expanded}
+              onClick={() => setExpanded((value) => !value)}
+            >
+              {expanded
+                ? "Згорнути"
+                : `Показати ще ${hidden.length}${hiddenTurns ? ` · твій хід: ${hiddenTurns}` : ""}`}
             </button>
           ) : null}
-        </div>
-      </div>
+        </>
+      )}
+    </div>
+  );
+}
 
-      <div className="duel__incoming">
-        <h3>Тебе викликали</h3>
-        {incoming.length === 0 ? (
-          <p className="duel__empty">Викликів немає — створи перший.</p>
-        ) : (
-          incoming.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              className="duel__challenge"
-              onClick={() =>
-                onOpen(
-                  `/games/battle?mode=${item.gameId}&challenge=${item.id}&seed=${item.seed}`
-                )
-              }
-            >
-              <FriendAvatar label={item.fromLabel} />
-              <span className="duel__challenge-text">
-                <strong>@{item.fromLabel} чекає на твій раунд</strong>
-                <span>
-                  {GAMES.find((game) => game.id === item.gameId)?.label ?? item.gameId}
-                </span>
-              </span>
-              <span className="duel__challenge-cta">Зіграти →</span>
-            </button>
-          ))
-        )}
-      </div>
-    </section>
+function DuelRow({
+  duel,
+  userId,
+  friends,
+  onOpen,
+}: {
+  duel: GameChallenge;
+  userId: string;
+  friends: Friendship[];
+  onOpen: (href: string) => void;
+}) {
+  const rivalId = duel.creatorId === userId ? duel.opponentId : duel.creatorId;
+  const username = friends.find((entry) => entry.user.id === rivalId)?.user.username;
+  const name = username ? `@${username}` : "друг";
+  const game = DUEL_GAMES.find((item) => item.id === duel.gameId)?.label ?? duel.gameId;
+  const mine = myDuelScore(duel, userId);
+  const theirs = theirDuelScore(duel, userId);
+
+  const state =
+    mine === null
+      ? "Твій хід"
+      : theirs === null
+        ? "Чекаємо на друга"
+        : mine > theirs
+          ? "Ти переміг(-ла)"
+          : mine < theirs
+            ? `Переміг(-ла) ${name}`
+            : "Нічия";
+
+  const content = (
+    <>
+      <FriendAvatar label={username || "друг"} />
+      <span className="duel__challenge-text">
+        <strong>{name}</strong>
+        <span>{game}</span>
+        <span
+          className={`duel__state${mine === null ? " is-turn" : theirs === null ? " is-waiting" : ""}`}
+        >
+          {state}
+        </span>
+      </span>
+    </>
+  );
+
+  if (mine === null) {
+    return (
+      <button
+        type="button"
+        className="duel__challenge"
+        onClick={() => onOpen(duelRoundHref(duel))}
+      >
+        {content}
+        <span className="duel__challenge-cta">
+          Зіграти <span aria-hidden="true">→</span>
+        </span>
+      </button>
+    );
+  }
+
+  return (
+    <div className="duel__challenge">
+      {content}
+      <span className="duel__score">
+        <strong aria-hidden="true">{theirs === null ? `${mine}/10` : `${mine} : ${theirs}`}</strong>
+        <span aria-hidden="true">{theirs === null ? "твій" : "ти : друг"}</span>
+        <span className="visually-hidden">
+          {theirs === null
+            ? `Твій рахунок ${mine} із 10`
+            : `Рахунок: твій ${mine}, суперника ${theirs}`}
+        </span>
+      </span>
+    </div>
   );
 }

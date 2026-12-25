@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import { useRouter } from "next/navigation";
 import { Confetti } from "./Confetti";
 import { ShareResultButton } from "./ShareResultButton";
@@ -21,7 +21,11 @@ type Props = {
   /** Per-question outcomes, drawn as the shareable square row. */
   squares?: boolean[];
   shareText?: string;
-  onReplay: () => void;
+  /** Omitted when the round cannot be played again. */
+  onReplay?: () => void;
+  /** Where the leaving button goes; it becomes primary without `onReplay`. */
+  exit?: { label: string; href: string };
+  exitRef?: Ref<HTMLButtonElement>;
   replayLabel?: string;
   celebrate?: boolean;
   extra?: ReactNode;
@@ -50,6 +54,8 @@ export function GameSummary({
   shareText,
   onReplay,
   replayLabel = "Зіграти ще",
+  exit = { label: "До ігор", href: "/games" },
+  exitRef,
   celebrate = false,
   extra,
   titles,
@@ -81,13 +87,26 @@ export function GameSummary({
       {extra}
 
       <div className="game-summary__actions">
-        <button type="button" className="primary" onClick={onReplay}>
-          {replayLabel}
-        </button>
+        {onReplay ? (
+          <button type="button" className="primary" onClick={onReplay}>
+            {replayLabel}
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="primary"
+            ref={exitRef}
+            onClick={() => router.push(exit.href)}
+          >
+            {exit.label}
+          </button>
+        )}
         {shareText ? <ShareResultButton text={shareText} /> : null}
-        <button type="button" onClick={() => router.push("/games")}>
-          До ігор
-        </button>
+        {onReplay ? (
+          <button type="button" onClick={() => router.push(exit.href)}>
+            {exit.label}
+          </button>
+        ) : null}
       </div>
       {titles?.length ? <GameFinds titles={titles} /> : null}
     </div>

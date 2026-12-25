@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
+import { webQueryKeys } from "../shared/api/queryKeys";
 import { copy } from "../shared/lib/strings";
 import { useAuth } from "../shared/state/auth";
 import { useNotifications } from "../features/notifications/hooks/useNotifications";
@@ -10,6 +12,7 @@ import type { NotificationItem } from "../features/notifications/types/notificat
 import {
   formatNotificationDate,
   formatNotificationTitle,
+  notificationRoute,
 } from "../features/notifications/lib/presentation";
 import { BrandMark } from "../shared/ui/BrandMark";
 import { CoverImage } from "../shared/ui/CoverImage";
@@ -52,6 +55,8 @@ export function Header({
   const profileRef = useRef<HTMLDivElement | null>(null);
   const profileButtonRef = useRef<HTMLButtonElement | null>(null);
   const router = useRouter();
+  const pathname = usePathname();
+  const queryClient = useQueryClient();
 
   useEffect(() => {
     if (!isNotificationsOpen) {
@@ -126,18 +131,23 @@ export function Header({
 
   const handleNotificationClick = useCallback(
     (item: NotificationItem) => {
-      if (item.mediaType === "social") {
-        setIsNotificationsOpen(false);
-        router.push("/friends");
-        return;
-      }
-      if (!item.tmdbId) {
+      const route = notificationRoute(item);
+      if (!route) {
         return;
       }
       setIsNotificationsOpen(false);
-      router.push(`/title/${item.mediaType}/${item.tmdbId}`);
+      router.push(route);
+      if (item.eventType === "game_challenge") {
+        void queryClient.invalidateQueries({
+          queryKey: webQueryKeys.gameChallenges(user?.id ?? "guest"),
+        });
+        // Already on the hub: nothing mounts, so scroll to the block here.
+        if (pathname === "/games") {
+          document.getElementById("duels")?.scrollIntoView({ block: "start" });
+        }
+      }
     },
-    [router]
+    [router, pathname, queryClient, user?.id]
   );
 
   return (

@@ -4,6 +4,7 @@ import { useCallback, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Reveal } from "../../../shared/ui/Reveal";
+import { webQueryKeys } from "../../../shared/api/queryKeys";
 import { useAuth } from "../../../shared/state/auth";
 import { useFriends } from "../../friends/hooks/useFriends";
 import { useSavedReleases } from "../../saved/hooks/useSavedReleases";
@@ -11,7 +12,7 @@ import { StatRow } from "../../profile/components/StatRow";
 import { GameShell } from "../components/GameShell";
 import { GameHubCard } from "../components/GameHubCard";
 import { DailyBanner } from "../components/DailyBanner";
-import { DuelPanel, type IncomingChallenge } from "../components/DuelPanel";
+import { DuelPanel } from "../components/DuelPanel";
 import { GameLeaderboard, type LeaderRow } from "../components/GameLeaderboard";
 import { useAllGameStats } from "../hooks/useGameStats";
 import { useGamePosters } from "../hooks/useGamePosters";
@@ -126,35 +127,13 @@ export function GamesHubScreen() {
   const queryClient = useQueryClient();
   const stats = useAllGameStats();
   const { accessToken, user } = useAuth();
-  const { friends } = useFriends();
+  const { friends, isLoading: friendsLoading } = useFriends();
   const { saved } = useSavedReleases();
   const { backdrop, sliceFor } = useGamePosters();
-  const [challengeLink, setChallengeLink] = useState<string | null>(null);
+  const [announcement, setAnnouncement] = useState("");
   const [isCreating, setIsCreating] = useState(false);
 
   const isAuthed = Boolean(user && accessToken);
-
-  const challenges = useQuery({
-    queryKey: ["game-challenges", user?.id],
-    enabled: isAuthed,
-    queryFn: async () => {
-      const response = await fetch("/api/games/challenges", {
-        headers: { authorization: `Bearer ${accessToken}` },
-      });
-      const payload = (await response.json()) as {
-        items?: Array<{
-          id: string;
-          creatorId: string;
-          creatorName?: string;
-          opponentId: string;
-          gameId: string;
-          seed: number;
-          opponentScore?: number | null;
-        }> | null;
-      };
-      return Array.isArray(payload.items) ? payload.items : [];
-    },
-  });
 
   const progress = useQuery({
     queryKey: ["game-progress-summary", user?.id],
@@ -209,28 +188,13 @@ export function GamesHubScreen() {
     return index >= 0 ? `№${index + 1}` : "—";
   }, [leaders.data, user?.id]);
 
-  const incoming: IncomingChallenge[] = useMemo(
-    () =>
-      (challenges.data ?? [])
-        .filter((item) => item.opponentId === user?.id && item.opponentScore == null)
-        .map((item) => ({
-          id: item.id,
-          gameId: item.gameId,
-          seed: item.seed,
-          fromLabel:
-            item.creatorName ||
-            friends.find((entry) => entry.user.id === item.creatorId)?.user.username ||
-            "друг",
-        })),
-    [challenges.data, friends, user?.id]
-  );
-
   const handleCreateChallenge = useCallback(
     async (opponentId: string, gameId: string) => {
       if (!accessToken) {
         return;
       }
       setIsCreating(true);
+      setAnnouncement("");
       try {
         const response = await fetch("/api/games/challenges", {
           method: "POST",
@@ -240,12 +204,12 @@ export function GamesHubScreen() {
           },
           body: JSON.stringify({ opponentId, gameId }),
         });
-        const payload = (await response.json()) as { id?: string; seed?: number };
+        const payload = (await response.json()) as { id?: string };
         if (response.ok && payload.id) {
-          setChallengeLink(
-            `/games/battle?mode=${gameId}&challenge=${payload.id}&seed=${payload.seed}`
-          );
-          void queryClient.invalidateQueries({ queryKey: ["game-challenges", user?.id] });
+          await queryClient.invalidateQueries({
+            queryKey: webQueryKeys.gameChallenges(user?.id ?? "guest"),
+          });
+          setAnnouncement("Виклик створено. Твій хід.");
         }
       } finally {
         setIsCreating(false);
@@ -335,13 +299,13 @@ export function GamesHubScreen() {
         })}
       </div>
 
-      {isAuthed && friends.length > 0 ? (
+      {isAuthed ? (
         <Reveal>
           <DuelPanel
             friends={friends}
-            incoming={incoming}
+            friendsLoading={friendsLoading}
             isCreating={isCreating}
-            createdLink={challengeLink}
+            announcement={announcement}
             onCreate={(opponentId, gameId) => void handleCreateChallenge(opponentId, gameId)}
             onOpen={(href) => router.push(href)}
           />

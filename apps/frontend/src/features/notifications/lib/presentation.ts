@@ -31,3 +31,10 @@ export function formatNotificationTitle(item: NotificationItem) {
   }
   return "Вийшов фільм";
 }
+
+export function notificationRoute(item: NotificationItem): string | null {
+  // Checked first: a challenge is also a "social" item, but it leads to the duels.
+  if (item.eventType === "game_challenge") return "/games#duels";
+  if (item.mediaType === "social") return "/friends";
+  return item.tmdbId ? `/title/${item.mediaType}/${item.tmdbId}` : null;
+}
