@@ -19,6 +19,8 @@ export function useGameChallenges() {
     queryFn: ({ signal }) => fetchGameChallenges(user!.id, signal),
     // The other player changes this list, so a cached copy is never enough.
     refetchOnMount: "always",
+    // The same after a sign-in on the open page: there nothing mounts anew.
+    staleTime: 0,
     // Offline must end in the error state, not in an endless "loading".
     networkMode: "always",
   });

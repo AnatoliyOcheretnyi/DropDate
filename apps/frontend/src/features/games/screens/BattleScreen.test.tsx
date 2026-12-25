@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { webQueryKeys } from "../../../shared/api/queryKeys";
 import { BattleScreen } from "./BattleScreen";
 
 const nav = vi.hoisted(() => ({ params: "", push: vi.fn() }));
@@ -141,6 +142,25 @@ describe("duel round", () => {
     expect(screen.getByText("auth modal")).toBeInTheDocument();
     expect(api.fetchWithAuth).not.toHaveBeenCalled();
     expect(api.questions).not.toHaveBeenCalled();
+  });
+
+  it("checks the duel after a guest signs in, even with a recent cached list", async () => {
+    nav.params = "challenge=c1";
+    session.user = null;
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 60_000 } } });
+    client.setQueryData(webQueryKeys.gameChallenges("me"), [duel()]);
+    const tree = () => (
+      <QueryClientProvider client={client}>
+        <BattleScreen />
+      </QueryClientProvider>
+    );
+    const view = render(tree());
+    expect(screen.getByRole("button", { name: "Увійти" })).toBeInTheDocument();
+
+    session.user = { id: "me" };
+    view.rerender(tree());
+
+    expect(await screen.findByRole("button", { name: "Left 1" })).toBeInTheDocument();
   });
 
   it("starts only after a retry when the list fails to load", async () => {
