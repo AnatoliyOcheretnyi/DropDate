@@ -1,2 +1,59 @@
-"use client";import{useQuery}from"@tanstack/react-query";import{useState}from"react";import type{Details}from"../../../shared/lib/release";import{useAuth}from"../../../shared/state/auth";
-type List={ID:string;Name:string};export function AddToSharedList({details}:{details:Details}){const{user,accessToken}=useAuth();const[state,setState]=useState("");const q=useQuery({queryKey:["shared-lists",user?.id],enabled:Boolean(user&&accessToken),queryFn:async()=>{const r=await fetch("/api/social/lists",{headers:{authorization:`Bearer ${accessToken}`}});return(await r.json()).items as List[]}});if(!user||!q.data?.length)return null;const add=async(id:string)=>{setState("loading");const r=await fetch(`/api/social/lists/items?listId=${id}`,{method:"POST",headers:{authorization:`Bearer ${accessToken}`,"content-type":"application/json"},body:JSON.stringify({tmdbId:details.id,mediaType:details.mediaType,title:details.title,posterUrl:details.posterUrl})});setState(r.ok?"added":"error")};return <div className="shared-list-action"><select defaultValue="" onChange={e=>e.target.value&&void add(e.target.value)}><option value="">+ До спільного списку</option>{q.data.map(x=><option key={x.ID} value={x.ID}>{x.Name}</option>)}</select>{state==="added"?<span>Додано ✓</span>:state==="error"?<span>Помилка</span>:null}</div>}
+"use client";
+
+import { useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import type { Details } from "../../../shared/lib/release";
+import { fetchWithAuth, useAuth } from "../../../shared/state/auth";
+import { useSharedLists } from "../../friends/hooks/useSharedLists";
+
+export function AddToSharedList({ details }: { details: Details }) {
+  const { user } = useAuth();
+  const client = useQueryClient();
+  const [state, setState] = useState("");
+  const lists = useSharedLists();
+  if (!user || !lists.data?.length) return null;
+
+  const add = async (id: string) => {
+    setState("loading");
+    try {
+      const response = await fetchWithAuth(
+        `/api/social/lists/items?listId=${encodeURIComponent(id)}`,
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            tmdbId: details.id,
+            mediaType: details.mediaType,
+            title: details.title,
+            posterUrl: details.posterUrl,
+          }),
+        },
+        user.id,
+      );
+      if (!response.ok) {
+        setState("error");
+        return;
+      }
+      setState("added");
+      void client.invalidateQueries({ queryKey: ["shared-list-items", user.id, id] });
+      void client.invalidateQueries({ queryKey: ["shared-lists", user.id] });
+    } catch {
+      setState("error");
+    }
+  };
+
+  return (
+    <div className="shared-list-action">
+      <select
+        defaultValue=""
+        onChange={(event) => event.target.value && void add(event.target.value)}
+      >
+        <option value="">+ До спільного списку</option>
+        {lists.data.map((list) => (
+          <option key={list.ID} value={list.ID}>{list.Name}</option>
+        ))}
+      </select>
+      {state === "added" ? <span>Додано ✓</span> : state === "error" ? <span>Помилка</span> : null}
+    </div>
+  );
+}

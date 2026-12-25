@@ -13,22 +13,21 @@ import { fetchWithAuth, useAuth } from "../../../shared/state/auth";
 import { useSavedReleases } from "../../saved/hooks/useSavedReleases";
 import { useFriends } from "../hooks/useFriends";
 
-type SharedList = {
-  ID: string;
-  Name: string;
-  Visibility: string;
-  ItemCount: number;
-  MemberCount: number;
-  ShareToken: string;
+import { useSharedLists } from "../hooks/useSharedLists";
+
+const visibilityLabels: Record<string, string> = {
+  private: "Приватний",
+  friends: "Для друзів",
+  public: "Публічний",
 };
 
-export function FriendsActivityScreen() {
+export function FriendsActivityScreen({ initialTab = "activity" }: { initialTab?: "activity" | "lists" }) {
   const router = useRouter();
   const { user, accessToken } = useAuth();
   const { savedCount } = useSavedReleases();
   const { friends } = useFriends();
   const client = useQueryClient();
-  const [tab, setTab] = useState<"activity" | "lists">("activity");
+  const [tab, setTab] = useState<"activity" | "lists">(initialTab);
   const [name, setName] = useState("");
   const [visibility, setVisibility] = useState("friends");
   const [invite, setInvite] = useState("");
@@ -49,18 +48,7 @@ export function FriendsActivityScreen() {
     staleTime: 30_000,
     retry: 2,
   });
-  const lists = useQuery({
-    queryKey: ["shared-lists", user?.id],
-    enabled: Boolean(user && accessToken),
-    queryFn: async () => {
-      const r = await fetch("/api/social/lists", {
-        headers: { authorization: `Bearer ${accessToken}` },
-      });
-      const p = await r.json();
-      if (!r.ok) throw new Error(p.message);
-      return p.items as SharedList[];
-    },
-  });
+  const lists = useSharedLists();
   const create = useMutation({
     mutationFn: async () => {
       const r = await fetch("/api/social/lists", {
@@ -170,8 +158,12 @@ export function FriendsActivityScreen() {
               <div className="social-list-grid">
                 {(lists.data ?? []).map((list) => (
                   <article key={list.ID}>
-                    <p className="eyebrow">{list.Visibility}</p>
-                    <h3>{list.Name}</h3>
+                    <p className="eyebrow">{visibilityLabels[list.Visibility]}</p>
+                    <h3>
+                      <Link className="social-list-open" href={`/friends/lists/${encodeURIComponent(list.ID)}`}>
+                        {list.Name}
+                      </Link>
+                    </h3>
                     <span>
                       {list.ItemCount} тайтлів · {list.MemberCount} учасників
                     </span>
