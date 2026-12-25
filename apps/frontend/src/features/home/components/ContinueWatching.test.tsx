@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ContinueWatching } from "./ContinueWatching";
 
 const mocks = vi.hoisted(() => ({ fetch: vi.fn(), push: vi.fn(), userId: "u1" }));
@@ -291,5 +291,74 @@ describe("continue watching visibility", () => {
     expect(screen.queryByRole("button", { name: "Series 1" })).not.toBeInTheDocument();
     await waitFor(() => expect(client.isFetching()).toBe(0));
     expect(screen.queryByRole("heading")).not.toBeInTheDocument();
+  });
+
+  // Two windows side by side: the document stays visible, so only `focus` fires.
+  describe("coming back to a window that stayed visible", () => {
+    let now = 0;
+    beforeEach(() => {
+      now = 10_000;
+      vi.spyOn(performance, "now").mockImplementation(() => now);
+    });
+    afterEach(() => vi.restoreAllMocks());
+    const finished = series(1, { finished: true, title: "Тиха гавань" });
+    const settle = (client: QueryClient) => waitFor(() => expect(client.isFetching()).toBe(0));
+
+    it("drops a finished card whose status was set in the other window", async () => {
+      mocks.fetch.mockResolvedValueOnce(json({ items: [finished] })).mockResolvedValue(json({ items: [] }));
+      mount();
+      await screen.findByRole("button", { name: "Тиха гавань" });
+      now += 5_000;
+      fireEvent.focus(window);
+      await waitFor(() => expect(screen.queryByRole("button", { name: "Тиха гавань" })).not.toBeInTheDocument());
+      expect(mocks.fetch).toHaveBeenCalledTimes(2);
+    });
+    it.each([
+      ["visibilitychange", "focus"],
+      ["focus", "visibilitychange"],
+    ])("asks once when a tab is shown again (%s, then %s)", async (first, second) => {
+      mocks.fetch.mockImplementation(async () => json({ items: [finished] }));
+      const { client } = mount();
+      await screen.findByRole("button", { name: "Тиха гавань" });
+      now += 5_000;
+      act(() => {
+        window.dispatchEvent(new Event(first));
+        window.dispatchEvent(new Event(second));
+      });
+      await settle(client);
+      expect(mocks.fetch).toHaveBeenCalledTimes(2);
+    });
+    it("does not ask again right after the row was loaded", async () => {
+      mocks.fetch.mockImplementation(async () => json({ items: [finished] }));
+      const { client } = mount();
+      await screen.findByRole("button", { name: "Тиха гавань" });
+      now += 500;
+      fireEvent.focus(window);
+      await settle(client);
+      expect(mocks.fetch).toHaveBeenCalledTimes(1);
+    });
+    it("replaces a slow request that began before the person left", async () => {
+      mocks.fetch
+        .mockResolvedValueOnce(json({ items: [finished] }))
+        .mockReturnValueOnce(new Promise<Response>(() => {}))
+        .mockResolvedValue(json({ items: [] }));
+      mount();
+      await screen.findByRole("button", { name: "Тиха гавань" });
+      now += 5_000;
+      fireEvent.focus(window);
+      await waitFor(() => expect(mocks.fetch).toHaveBeenCalledTimes(2));
+      now += 5_000;
+      fireEvent.focus(window);
+      await waitFor(() => expect(screen.queryByRole("button", { name: "Тиха гавань" })).not.toBeInTheDocument());
+    });
+    it("stops listening when the row is gone", async () => {
+      mocks.fetch.mockImplementation(async () => json({ items: [finished] }));
+      const { unmount } = mount();
+      await screen.findByRole("button", { name: "Тиха гавань" });
+      unmount();
+      now += 5_000;
+      fireEvent.focus(window);
+      expect(mocks.fetch).toHaveBeenCalledTimes(1);
+    });
   });
 });

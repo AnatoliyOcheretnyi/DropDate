@@ -124,3 +124,16 @@ test("a status set elsewhere is seen when the window gets focus again", async ({
   await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
   await expect(finishedCard(page)).toHaveCount(0);
 });
+
+test("a status set in a second visible window is seen on focus alone", async ({ page }) => {
+  const state = await stub(page);
+  await page.goto("/");
+  await markDocument(page);
+  await expect(finishedCard(page)).toHaveCount(1);
+  state.lists = ["watched"];
+  // Focus right after a request is ignored, so let the first load become old.
+  await page.waitForTimeout(1_200);
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(finishedCard(page)).toHaveCount(0);
+  expect(await sameDocument(page)).toBe(true);
+});

@@ -2,7 +2,7 @@
 import { MovieCardSurface } from "../../../shared/ui/MovieCardSurface";
 
 import Link from "next/link";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { CoverImage } from "../../../shared/ui/CoverImage";
@@ -12,6 +12,9 @@ import { copy } from "../../../shared/lib/strings";
 import { canMarkEpisode, episodeNote, type ContinueItem } from "../../../shared/lib/tracking";
 
 const text = copy.tracking;
+
+/** A window focus this soon after a request belongs to the same return. */
+const FOCUS_REFETCH_GAP_MS = 1000;
 
 /**
  * Every series the user has in progress, in the order of the API: watchable
@@ -33,6 +36,7 @@ function ContinueRail({ userId, ready }: { userId: string; ready: boolean }) {
   const [announcement, setAnnouncement] = useState("");
   const rowRef = useRef<HTMLDivElement>(null);
   const focusRef = useRef<{ tmdbId: number; nextId?: number } | null>(null);
+  const requestedAtRef = useRef(-Infinity);
   const client = useQueryClient();
   const queryKey = ["continue-watching", userId];
 
@@ -40,6 +44,7 @@ function ContinueRail({ userId, ready }: { userId: string; ready: boolean }) {
     queryKey,
     enabled: ready,
     queryFn: async ({ signal }) => {
+      requestedAtRef.current = performance.now();
       const response = await fetchWithAuth("/api/episodes/continue?finished=1", { signal }, userId);
       if (!response.ok) throw new Error(text.loadListError);
       const payload = await response.json();
@@ -50,6 +55,19 @@ function ContinueRail({ userId, ready }: { userId: string; ready: boolean }) {
     refetchOnWindowFocus: "always",
   });
   const items = query.data ?? [];
+
+  // Query refetches on `visibilitychange` only, which never fires when two
+  // windows are visible side by side. A tab switch fires both events, so a
+  // focus right after a request is skipped.
+  const { refetch } = query;
+  useEffect(() => {
+    if (!ready) return;
+    const onFocus = () => {
+      if (performance.now() - requestedAtRef.current >= FOCUS_REFETCH_GAP_MS) void refetch();
+    };
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, [ready, refetch]);
 
   // A mark reorders or removes cards, which drops keyboard focus. Put it back,
   // unless the person has already moved somewhere else.
