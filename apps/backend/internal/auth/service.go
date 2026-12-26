@@ -352,7 +352,7 @@ func (s *Service) SearchUsers(ctx context.Context, callerID, query string, limit
 	if limit <= 0 || limit > 20 {
 		limit = 8
 	}
-	return s.users.SearchUsers(ctx, escapeLikePattern(query), callerID, limit)
+	return s.users.SearchUsers(ctx, escapeLikePattern(query), query, callerID, limit)
 }
 
 // UpdateUsername lets a user pick their own public handle, replacing the

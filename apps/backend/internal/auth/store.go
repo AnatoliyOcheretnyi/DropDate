@@ -108,18 +108,19 @@ func (s *UserStore) FindByUsernameOrEmail(ctx context.Context, query string) (Us
 // SearchUsers finds candidates for the friend-search typeahead: usernames
 // prefix-matching query, plus an exact email match (email stays exact-only
 // so a partial query can't be used to enumerate other users' addresses).
-func (s *UserStore) SearchUsers(ctx context.Context, query string, excludeID string, limit int) ([]User, error) {
+// usernamePrefix is escaped for ILIKE; email is compared as typed.
+func (s *UserStore) SearchUsers(ctx context.Context, usernamePrefix, email, excludeID string, limit int) ([]User, error) {
 	rows, err := s.db.QueryContext(ctx, `
 		select id, email, username, created_at, email_verified_at
 		from users
 		where id <> $1
 		  and (
 		    (username is not null and username ilike $2 || '%')
-		    or lower(email) = lower($2)
+		    or lower(email) = lower($3)
 		  )
-		order by (lower(email) = lower($2)) desc, username asc
-		limit $3
-	`, excludeID, query, limit)
+		order by (lower(email) = lower($3)) desc, username asc
+		limit $4
+	`, excludeID, usernamePrefix, email, limit)
 	if err != nil {
 		return nil, err
 	}
