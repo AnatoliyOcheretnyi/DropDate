@@ -43,6 +43,7 @@ describe("track", () => {
       method: "POST",
       keepalive: true,
       credentials: "omit",
+      referrerPolicy: "no-referrer",
       headers: { "Content-Type": "application/json" },
       body: expect.any(String),
     });

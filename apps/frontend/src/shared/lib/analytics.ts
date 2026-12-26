@@ -87,6 +87,8 @@ function send(event: AnalyticsEvent, properties: AnalyticsProperties) {
       method: "POST",
       keepalive: true,
       credentials: "omit",
+      // The page address may hold search text or a token.
+      referrerPolicy: "no-referrer",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ event, properties: sent }),
     }).catch(() => undefined);
