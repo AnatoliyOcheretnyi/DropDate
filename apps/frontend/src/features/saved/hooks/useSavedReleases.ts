@@ -27,6 +27,33 @@ import {
   type SavedRelease,
 } from "../../../shared/types/releases";
 import { hasPendingSavedWrites, useSavedWrites } from "../store/savedWrites";
+import { queueGuestSave } from "../store/guestSaves";
+
+/** "queued" and "full": nothing was saved, so do not tell the person it was. */
+export type SaveOutcome = "ok" | "queued" | "full";
+
+// A guest's additions wait for sign-in; nothing is shown as saved meanwhile.
+function queueForGuest(
+  release: ReleaseInfo | null | undefined,
+  meta: { tmdbId?: number; mediaType?: Suggestion["mediaType"] } | undefined,
+  listTypes: ListType[],
+): SaveOutcome {
+  if (!release || !meta?.tmdbId || !meta.mediaType || !listTypes.length) {
+    return "queued";
+  }
+  return queueGuestSave(
+    {
+      tmdbId: meta.tmdbId,
+      mediaType: meta.mediaType,
+      title: release.title,
+      status: release.status ?? "",
+      nextRelease: release.nextRelease ?? "",
+      posterUrl: release.posterUrl,
+      backdropUrl: release.backdropUrl,
+    },
+    listTypes,
+  );
+}
 
 function useSavedSyncEvents() {
   const { clear } = useSavedStoreSnapshot();
@@ -153,7 +180,11 @@ export function useSavedReleases() {
       release: ReleaseInfo,
       meta?: { tmdbId?: number; mediaType?: Suggestion["mediaType"] },
       listTypes: ListType[] = ["follow"],
-    ) => {
+    ): SaveOutcome => {
+      if (!isAuthed) {
+        return queueForGuest(release, meta, listTypes);
+      }
+
       const id = savedIdentifier({
         title: release.title,
         type: release.type,
@@ -178,7 +209,7 @@ export function useSavedReleases() {
         return [...prev, { ...release, id, ...meta, listTypes: nextListTypes }];
       });
 
-      if (isAuthed && meta?.tmdbId && meta?.mediaType) {
+      if (meta?.tmdbId && meta?.mediaType) {
         nextListTypes.forEach((listType) => {
           addRemoteMutation.mutate({
             tmdbId: meta.tmdbId!,
@@ -192,6 +223,7 @@ export function useSavedReleases() {
           });
         });
       }
+      return "ok";
     },
     [addRemoteMutation, isAuthed, persist],
   );
@@ -311,7 +343,16 @@ export function useSavedReleases() {
       suggestion: Suggestion,
       listTypes: ListType[],
       release?: ReleaseInfo | null,
-    ) => {
+    ): SaveOutcome => {
+      if (!isAuthed) {
+        // Not normalized: the latest click must win, not the higher priority.
+        return queueForGuest(
+          release,
+          { tmdbId: suggestion.id, mediaType: suggestion.mediaType },
+          listTypes,
+        );
+      }
+
       const id = getSuggestionId(suggestion);
       const normalized = normalizeListTypes(listTypes);
       const existing = saved.find((item) => item.id === id);
@@ -342,8 +383,8 @@ export function useSavedReleases() {
         ];
       });
 
-      if (!isAuthed || !suggestion.id || !suggestion.mediaType) {
-        return;
+      if (!suggestion.id || !suggestion.mediaType) {
+        return "ok";
       }
 
       const payloadRelease =
@@ -386,6 +427,7 @@ export function useSavedReleases() {
           listType,
         });
       });
+      return "ok";
     },
     [addRemoteMutation, isAuthed, persist, removeRemoteMutation, saved],
   );
@@ -400,7 +442,7 @@ export function useSavedReleases() {
       const next = current.includes(listType)
         ? current.filter((entry) => entry !== listType)
         : [...current, listType];
-      setSuggestionLists(suggestion, next, release);
+      return setSuggestionLists(suggestion, next, release);
     },
     [savedById, setSuggestionLists],
   );

@@ -1168,7 +1168,25 @@
 .saved-sync-notice button:hover { border-color: var(--accent); }
 .saved-sync-notice button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .saved-sync-notice > button { margin-top: .75rem; }
-@media (max-width: 600px) { .saved-sync-notice { bottom: calc(76px + env(safe-area-inset-bottom)); } }
+/* One fixed corner for both notices, so that neither covers the other. */
+.saved-notices {
+  position: fixed;
+  z-index: 205;
+  right: max(1rem, env(safe-area-inset-right));
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  width: min(440px, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  display: flex;
+  flex-direction: column;
+  gap: .75rem;
+  pointer-events: none;
+}
+.saved-notices .saved-sync-notice { position: static; width: auto; min-height: 0; pointer-events: auto; }
+.saved-sync-notice__titles { flex: none; max-height: min(30dvh, 220px); overflow-y: auto; margin: .6rem 0 0; padding-left: 1.2rem; font-size: .8rem; line-height: 1.5; overflow-wrap: anywhere; }
+.saved-sync-notice__actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
+.saved-sync-notice__titles:focus-visible,
+.saved-sync-notice:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+@media (max-width: 600px) { .saved-notices { bottom: calc(76px + env(safe-area-inset-bottom)); max-height: calc(100dvh - 140px); } }
 
 /* Keep the original footprint while only the compact bar stays visible. */
 .saved-panel-slot {

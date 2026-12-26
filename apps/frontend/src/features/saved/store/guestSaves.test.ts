@@ -1,0 +1,123 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  clearGuestSaves,
+  GUEST_SAVES_KEY,
+  queueGuestSave,
+  readGuestSaves,
+  removeGuestLists,
+  useGuestSaves,
+} from "./guestSaves";
+
+const film = (tmdbId: number) => ({
+  tmdbId,
+  mediaType: "movie" as const,
+  title: `Фільм ${tmdbId}`,
+  status: "released",
+  nextRelease: "",
+});
+const reload = () =>
+  useGuestSaves.setState({
+    items: [],
+    limitReached: false,
+    storageUnavailable: false,
+  });
+
+beforeEach(() => {
+  localStorage.clear();
+  reload();
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
+
+describe("guest save queue", () => {
+  it("survives a reload, one item per title, without anything about a person", () => {
+    queueGuestSave(film(1), ["follow"]);
+    queueGuestSave(film(1), ["watchlist"]);
+    reload();
+    expect(readGuestSaves()).toMatchObject([
+      { tmdbId: 1, listTypes: ["follow", "watchlist"] },
+    ]);
+    const stored = JSON.parse(localStorage.getItem(GUEST_SAVES_KEY)!);
+    expect(stored.v).toBe(1);
+    expect(Object.keys(stored.items[0]).sort()).toEqual([
+      "at",
+      "listTypes",
+      "mediaType",
+      "nextRelease",
+      "status",
+      "title",
+      "tmdbId",
+    ]);
+  });
+
+  it("lets the latest verdict win, whatever its priority", () => {
+    queueGuestSave(film(1), ["favorite"]);
+    queueGuestSave(film(1), ["disliked"]);
+    expect(readGuestSaves()[0].listTypes).toEqual(["disliked"]);
+  });
+
+  it("refuses the 21st title and keeps the old ones", () => {
+    for (let id = 1; id <= 20; id += 1) queueGuestSave(film(id), ["follow"]);
+    expect(queueGuestSave(film(21), ["follow"])).toBe("full");
+    expect(queueGuestSave(film(1), ["watchlist"])).toBe("queued");
+    expect(readGuestSaves().map((item) => item.tmdbId)).toEqual(
+      Array.from({ length: 20 }, (_, index) => index + 1),
+    );
+    expect(useGuestSaves.getState().limitReached).toBe(true);
+    removeGuestLists(film(1));
+    expect(useGuestSaves.getState().limitReached).toBe(false);
+  });
+
+  it("drops items older than 7 days", () => {
+    vi.useFakeTimers({ now: 0 });
+    queueGuestSave(film(1), ["follow"]);
+    vi.setSystemTime(8 * 24 * 60 * 60 * 1000);
+    expect(readGuestSaves()).toEqual([]);
+  });
+
+  it.each(["{oops", "null", "7", '{"v":2,"items":[]}', '{"v":1,"items":{}}'])(
+    "reads damaged storage %s as empty and can write over it",
+    (raw) => {
+      localStorage.setItem(GUEST_SAVES_KEY, raw);
+      expect(readGuestSaves()).toEqual([]);
+      // Damaged is not the same as unavailable: nothing is claimed about the browser.
+      expect(useGuestSaves.getState().storageUnavailable).toBe(false);
+      expect(queueGuestSave(film(1), ["follow"])).toBe("queued");
+      expect(readGuestSaves()).toHaveLength(1);
+    },
+  );
+
+  it("keeps the valid items among bad ones", () => {
+    const good = { ...film(1), listTypes: ["follow"], at: Date.now() };
+    localStorage.setItem(
+      GUEST_SAVES_KEY,
+      JSON.stringify({
+        v: 1,
+        items: [
+          null,
+          { ...good, tmdbId: -1 },
+          { ...good, tmdbId: 2, listTypes: "follow" },
+          { ...good, tmdbId: 3, listTypes: ["nonsense"] },
+          { ...good, tmdbId: 4, title: 5 },
+          good,
+        ],
+      }),
+    );
+    expect(readGuestSaves()).toEqual([good]);
+  });
+
+  it("keeps the queue in memory when storage is unavailable", () => {
+    for (const method of ["getItem", "setItem", "removeItem"] as const)
+      vi.spyOn(Storage.prototype, method).mockImplementation(() => {
+        throw new Error("denied");
+      });
+    queueGuestSave(film(1), ["follow"]);
+    queueGuestSave(film(2), ["follow"]);
+    expect(readGuestSaves()).toHaveLength(2);
+    expect(useGuestSaves.getState().storageUnavailable).toBe(true);
+    clearGuestSaves();
+    expect(readGuestSaves()).toEqual([]);
+  });
+});

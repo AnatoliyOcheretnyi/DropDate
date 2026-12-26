@@ -1,0 +1,590 @@
+import { QueryClientProvider } from "@tanstack/react-query";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import type { ReactNode } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { GuestSaveNotice } from "./GuestSaveNotice";
+import { useSavedReleases } from "../hooks/useSavedReleases";
+import { retrySavedWrite, removeSavedRemote, createSavedRemote } from "../api/savedApi";
+import {
+  GUEST_SAVES_KEY,
+  queueGuestSave,
+  readGuestSaves,
+  useGuestSaves,
+} from "../store/guestSaves";
+import { useSavedWrites } from "../store/savedWrites";
+import { useSavedStore } from "../store/savedStore";
+import { AuthProvider, useAuth } from "../../../shared/state/auth";
+import { webApi } from "../../../shared/api/http";
+import { webQueryClient } from "../../../shared/api/queryClient";
+import { track } from "../../../shared/lib/analytics";
+import type { ListType } from "../../../shared/types/releases";
+
+vi.mock("../../../shared/lib/analytics", () => ({ track: vi.fn() }));
+vi.mock("next/navigation", () => ({ usePathname: () => "/search" }));
+vi.mock("../../../shared/api/http", () => ({
+  webApi: { post: vi.fn(), request: vi.fn() },
+  requestApi: vi.fn(),
+}));
+vi.mock("../../../widgets/AuthModal", () => ({
+  AuthModal: ({ isOpen }: { isOpen: boolean }) =>
+    isOpen ? <div role="dialog">Вхід</div> : null,
+}));
+
+type Payload = { tmdbId: number; listType: ListType; title: string };
+const DAY = 24 * 60 * 60 * 1000;
+
+// A small account on the other side of `fetch`.
+const server = new Map<number, ListType[]>();
+let posts: Payload[] = [];
+let gets = 0;
+let onGet: (call: number) => Promise<Response | void> | Response | void;
+let onPost: (payload: Payload) => Promise<Response | void> | Response | void;
+
+const json = (body: unknown = {}, status = 200) =>
+  new Response(JSON.stringify(body), { status });
+const list = () =>
+  json({
+    items: [...server].map(([tmdbId, listTypes]) => ({
+      tmdbId,
+      mediaType: "movie",
+      title: `Фільм ${tmdbId}`,
+      listTypes,
+    })),
+  });
+const fetchMock = vi.fn<typeof fetch>(async (_url, init) => {
+  if (init?.method === "GET") {
+    gets += 1;
+    // What the server holds when the request arrives, unless a test says else.
+    const answer = list();
+    return (await onGet(gets)) ?? answer;
+  }
+  if (init?.method === "DELETE") return new Response(null, { status: 204 });
+  const payload = JSON.parse(init!.body as string) as Payload;
+  posts.push(payload);
+  const failure = await onPost(payload);
+  if (failure) return failure;
+  server.set(payload.tmdbId, [
+    ...(server.get(payload.tmdbId) ?? []),
+    payload.listType,
+  ]);
+  return json();
+});
+
+function gate() {
+  let open!: () => void;
+  const wait = new Promise<void>((resolve) => (open = resolve));
+  return { wait, open };
+}
+
+const film = (tmdbId: number) => ({
+  tmdbId,
+  mediaType: "movie" as const,
+  title: `Фільм ${tmdbId}`,
+  status: "released" as const,
+  nextRelease: "",
+});
+const queue = (tmdbId: number, listType: ListType) =>
+  queueGuestSave(film(tmdbId), [listType]);
+const queued = () =>
+  readGuestSaves().map((item) => [item.tmdbId, item.listTypes]);
+const user = (id: string) => ({
+  id,
+  email: `${id}@example.com`,
+  username: id,
+  isSuperuser: false,
+});
+const authHook = () => renderHook(() => useAuth()).result;
+const session = (id: string, accessToken: string) => ({
+  status: 200,
+  data: { user: user(id), accessToken },
+});
+const signedOut = { status: 401, data: {} };
+
+/** A page load: the provider restores the session, as `providers.tsx` does. */
+async function boot(answer: object = signedOut) {
+  vi.mocked(webApi.post).mockResolvedValueOnce(answer);
+  const view = render(<AuthProvider>{null}</AuthProvider>);
+  await waitFor(() => expect(authHook().current.isLoading).toBe(false));
+  view.unmount();
+}
+
+async function signIn(id = "viewer", token = "token") {
+  const auth = authHook();
+  vi.mocked(webApi.post).mockResolvedValueOnce({
+    status: 200,
+    data: { user: user(id), accessToken: token },
+  });
+  await act(() => auth.current.login(`${id}@example.com`, "test-password"));
+}
+async function signOut() {
+  const auth = authHook();
+  vi.mocked(webApi.post).mockResolvedValue({ status: 204, data: {} });
+  await act(() => auth.current.logout());
+}
+const posted = () => posts.map((entry) => [entry.tmdbId, entry.listType]);
+const summary = (count: number) =>
+  screen.findByText(`Дозбережено: ${count}`, { selector: "strong" });
+const retryButton = () =>
+  screen.findByRole("button", { name: "Повторити дозбереження" });
+
+beforeEach(async () => {
+  vi.stubGlobal("fetch", fetchMock);
+  fetchMock.mockClear();
+  vi.mocked(webApi.post).mockReset();
+  localStorage.clear();
+  sessionStorage.clear();
+  server.clear();
+  posts = [];
+  gets = 0;
+  onGet = () => undefined;
+  onPost = () => undefined;
+  useGuestSaves.setState({
+    items: [],
+    limitReached: false,
+    storageUnavailable: false,
+  });
+  useSavedWrites.setState({
+    writes: [],
+    hydrated: false,
+    storageUnavailable: false,
+  });
+  useSavedStore.setState({ saved: [], isReady: false });
+  webQueryClient.clear();
+  await boot();
+});
+afterEach(async () => {
+  cleanup();
+  await signOut();
+  vi.mocked(track).mockClear();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+describe("guest save notice", () => {
+  // First in the file: the prompt event is counted once per page load.
+  it("asks a guest to sign in, counts that once, and replays without a reload", async () => {
+    queue(1, "follow");
+    const view = render(<GuestSaveNotice />);
+    // Nothing is claimed while the session is still being restored.
+    let answer!: (value: object) => void;
+    vi.mocked(webApi.post).mockReturnValueOnce(
+      new Promise<object>((resolve) => (answer = resolve)) as never,
+    );
+    const booting = render(<AuthProvider>{null}</AuthProvider>);
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    await act(async () => answer(signedOut));
+    booting.unmount();
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Увійди, щоб зберегти: 1",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Увійти" }));
+    expect(screen.getByRole("dialog")).toBeVisible();
+    view.unmount();
+    render(<GuestSaveNotice />);
+    expect(
+      vi.mocked(track).mock.calls.filter(([e]) => e === "save_login_prompted"),
+    ).toHaveLength(1);
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    await signIn();
+    await summary(1);
+    expect(screen.getByText("Фільм 1")).toBeVisible();
+    expect(posted()).toEqual([[1, "follow"]]);
+    expect(queued()).toEqual([]);
+    expect(localStorage.getItem(GUEST_SAVES_KEY)).toBeNull();
+    expect(track).toHaveBeenCalledWith("save_replayed", { count: 1 });
+  });
+
+  it("queues what two mounted hooks are given and replays it once", async () => {
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={webQueryClient}>
+        {children}
+        <GuestSaveNotice />
+      </QueryClientProvider>
+    );
+    const { result } = renderHook(
+      () => ({ first: useSavedReleases(), second: useSavedReleases() }),
+      { wrapper },
+    );
+    const release = {
+      title: "Фільм 1",
+      type: "movie" as const,
+      nextRelease: "",
+      source: "tmdb" as const,
+      status: "released" as const,
+    };
+    const suggestion = {
+      id: 2,
+      mediaType: "movie" as const,
+      title: "Фільм 2",
+    };
+    act(() => {
+      expect(
+        result.current.first.addRelease(release, {
+          tmdbId: 1,
+          mediaType: "movie",
+        }),
+      ).toBe("queued");
+      expect(
+        result.current.second.toggleListType(suggestion, "liked", release),
+      ).toBe("queued");
+      // A guest's removals do nothing.
+      result.current.second.setSuggestionLists(suggestion, [], release);
+      result.current.first.removeRelease("tmdb:1:movie");
+    });
+    expect(result.current.first.savedCount).toBe(0);
+    expect(queued()).toEqual([
+      [1, ["follow"]],
+      [2, ["liked"]],
+    ]);
+
+    await signIn();
+    await summary(2);
+    expect(posted()).toEqual([
+      [1, "follow"],
+      [2, "liked"],
+    ]);
+  });
+
+  it("replays after registration with e-mail confirmation and a new page load", async () => {
+    queue(1, "watchlist");
+    const before = render(<GuestSaveNotice />);
+    const auth = authHook();
+    vi.mocked(webApi.post).mockResolvedValueOnce({
+      status: 202,
+      data: { status: "verification_required" },
+    });
+    await act(() => auth.current.register("viewer@example.com", "test-password"));
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(queued()).toEqual([[1, ["watchlist"]]]);
+
+    // The confirmation link loads a new page: only localStorage survives.
+    before.unmount();
+    useGuestSaves.setState({ items: [] });
+    render(<GuestSaveNotice />);
+    await signIn();
+    await summary(1);
+    expect(posted()).toEqual([[1, "watchlist"]]);
+    expect(queued()).toEqual([]);
+  });
+
+  it("works on over damaged storage", async () => {
+    localStorage.setItem(GUEST_SAVES_KEY, "{oops");
+    render(<GuestSaveNotice />);
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    act(() => void queue(1, "follow"));
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Увійди, щоб зберегти: 1",
+    );
+    await signIn();
+    await summary(1);
+    expect(posted()).toEqual([[1, "follow"]]);
+  });
+
+  it("sends nothing more after a sign-out in the middle", async () => {
+    queue(1, "follow");
+    queue(2, "follow");
+    const first = gate();
+    onPost = () => first.wait;
+    render(<GuestSaveNotice />);
+    await signIn();
+    await waitFor(() => expect(posts).toHaveLength(1));
+    await signOut();
+    await act(async () => first.open());
+    await act(async () => undefined);
+    expect(posts).toHaveLength(1);
+    expect(queued()).toEqual([]);
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("leaves a signed-in person's saves as they were: sent at once, not queued", async () => {
+    render(<GuestSaveNotice />);
+    await signIn();
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={webQueryClient}>
+        {children}
+      </QueryClientProvider>
+    );
+    const { result } = renderHook(() => useSavedReleases(), { wrapper });
+    await waitFor(() => expect(result.current.isReady).toBe(true));
+    act(() => {
+      expect(
+        result.current.addRelease(
+          {
+            title: "Фільм 1",
+            type: "movie",
+            nextRelease: "",
+            source: "tmdb",
+            status: "released",
+          },
+          { tmdbId: 1, mediaType: "movie" },
+        ),
+      ).toBe("ok");
+    });
+    await waitFor(() => expect(posted()).toEqual([[1, "follow"]]));
+    expect(localStorage.getItem(GUEST_SAVES_KEY)).toBeNull();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("replays at boot, and not again after a token refresh", async () => {
+    queue(1, "follow");
+    render(<GuestSaveNotice />);
+    await boot(session("viewer", "booted"));
+    await summary(1);
+
+    const auth = authHook();
+    queue(2, "follow");
+    vi.mocked(webApi.post).mockResolvedValueOnce(session("viewer", "rotated"));
+    await act(() => auth.current.refresh());
+    await act(async () => undefined);
+    expect(posted()).toEqual([[1, "follow"]]);
+  });
+
+  it("asks before replaying a queue older than a day", async () => {
+    vi.useFakeTimers({ now: Date.now() - 25 * 60 * 60 * 1000, toFake: ["Date"] });
+    queue(1, "follow");
+    vi.useRealTimers();
+    render(<GuestSaveNotice />);
+    await signIn();
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Додати 1 тайтл у цей акаунт?",
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Додати" }));
+    await summary(1);
+    expect(posted()).toEqual([[1, "follow"]]);
+  });
+
+  it("sends nothing for a follow or a verdict the account already has", async () => {
+    server.set(1, ["follow"]);
+    server.set(2, ["liked"]);
+    queue(1, "follow");
+    queue(2, "watched");
+    render(<GuestSaveNotice />);
+    await signIn();
+    await waitFor(() => expect(queued()).toEqual([]));
+    expect(posts).toEqual([]);
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(track).not.toHaveBeenCalledWith("save_replayed", expect.anything());
+  });
+
+  it("sends nothing when the list cannot be loaded, and offers a retry", async () => {
+    queue(1, "follow");
+    onGet = (call) => (call === 1 ? json({}, 503) : undefined);
+    render(<GuestSaveNotice />);
+    await signIn();
+    const retry = await retryButton();
+    expect(posts).toEqual([]);
+    expect(queued()).toEqual([[1, ["follow"]]]);
+    fireEvent.click(retry);
+    await summary(1);
+    expect(queued()).toEqual([]);
+  });
+
+  it("keeps only the one title of three that failed", async () => {
+    queue(1, "follow");
+    queue(2, "follow");
+    queue(3, "follow");
+    onPost = (payload) => (payload.tmdbId === 2 ? json({}, 503) : undefined);
+    render(<GuestSaveNotice />);
+    await signIn();
+    await summary(2);
+    expect(queued()).toEqual([[2, ["follow"]]]);
+    // The journal offers this retry, so the notice does not offer a second one.
+    expect(
+      screen.queryByRole("button", { name: "Повторити дозбереження" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("empties the queue on sign-out, but not when the session just expires", async () => {
+    render(<GuestSaveNotice />);
+    await signIn();
+    queue(1, "follow");
+    const auth = authHook();
+    vi.mocked(webApi.post).mockResolvedValueOnce({ status: 401, data: {} });
+    await act(() => auth.current.refresh());
+    expect(queued()).toHaveLength(1);
+    await signOut();
+    expect(queued()).toEqual([]);
+  });
+
+  it("stops when the account changes in the middle", async () => {
+    queue(1, "follow");
+    queue(2, "follow");
+    const first = gate();
+    onPost = () => first.wait;
+    render(<GuestSaveNotice />);
+    await signIn();
+    await waitFor(() => expect(posts).toHaveLength(1));
+    // Another account takes over without a sign-out, as after an expired session.
+    await signIn("other", "other-token");
+    await act(async () => first.open());
+    await act(async () => undefined);
+    const firstAccount = fetchMock.mock.calls.filter(
+      ([, init]) =>
+        init?.method === "POST" &&
+        new Headers(init.headers).get("authorization") === "Bearer token",
+    );
+    expect(firstAccount).toHaveLength(1);
+    // The old run does not even start a write for the account that left.
+    expect(
+      useSavedWrites
+        .getState()
+        .writes.filter((entry) => entry.userId === "viewer"),
+    ).toEqual([]);
+  });
+
+  it("drops a queued verdict the person overrules while an earlier item is sent", async () => {
+    queue(1, "follow");
+    queue(2, "watched");
+    const first = gate();
+    onPost = (payload) => (payload.tmdbId === 1 ? first.wait : undefined);
+    render(<GuestSaveNotice />);
+    await signIn();
+    await waitFor(() => expect(posts).toHaveLength(1));
+    let own!: Promise<void>;
+    act(() => {
+      own = createSavedRemote("viewer", { ...film(2), listType: "favorite" });
+    });
+    expect(queued()).toEqual([[1, ["follow"]]]);
+    await act(async () => first.open());
+    await act(() => own);
+    await summary(1);
+    expect(posted()).toEqual([
+      [1, "follow"],
+      [2, "favorite"],
+    ]);
+  });
+
+  it("does the same when the click comes while the fresh list is loading", async () => {
+    queue(2, "watched");
+    const fresh = gate();
+    onGet = (call) => (call === 2 ? fresh.wait : undefined);
+    render(<GuestSaveNotice />);
+    await signIn();
+    await waitFor(() => expect(gets).toBe(2));
+    await act(() =>
+      createSavedRemote("viewer", { ...film(2), listType: "favorite" }),
+    );
+    await act(async () => fresh.open());
+    expect(posted()).toEqual([[2, "favorite"]]);
+    expect(queued()).toEqual([]);
+  });
+
+  it("trusts the fresh list over the first one", async () => {
+    queue(2, "watched");
+    onGet = (call) => {
+      if (call !== 2) return;
+      server.set(2, ["disliked"]); // saved on another device
+      return list();
+    };
+    render(<GuestSaveNotice />);
+    await signIn();
+    await waitFor(() => expect(queued()).toEqual([]));
+    expect(posts).toEqual([]);
+  });
+
+  it("does not send a verdict when its fresh list fails", async () => {
+    queue(2, "watched");
+    onGet = (call) => (call === 2 ? json({}, 500) : undefined);
+    render(<GuestSaveNotice />);
+    await signIn();
+    await retryButton();
+    expect(posts).toEqual([]);
+    expect(queued()).toEqual([[2, ["watched"]]]);
+  });
+
+  it("forgets a list once the journal retry is confirmed, and never brings it back", async () => {
+    queue(1, "follow");
+    onPost = () => (posts.length === 1 ? json({}, 503) : undefined);
+    const view = render(<GuestSaveNotice />);
+    await signIn();
+    await waitFor(() =>
+      expect(useSavedWrites.getState().writes[0]?.status).toBe("error"),
+    );
+    await act(() => retrySavedWrite(useSavedWrites.getState().writes[0].id));
+    expect(queued()).toEqual([]);
+
+    await act(() => removeSavedRemote("viewer", film(1), "Фільм 1"));
+    server.delete(1);
+    view.unmount();
+    render(<GuestSaveNotice />);
+    await act(async () => undefined);
+    expect(posts).toHaveLength(2);
+  });
+
+  it("keeps the entry when the retry fails again", async () => {
+    queue(1, "follow");
+    onPost = () => json({}, 503);
+    render(<GuestSaveNotice />);
+    await signIn();
+    await waitFor(() =>
+      expect(useSavedWrites.getState().writes[0]?.status).toBe("error"),
+    );
+    await act(() =>
+      expect(
+        retrySavedWrite(useSavedWrites.getState().writes[0].id),
+      ).rejects.toThrow(),
+    );
+    expect(queued()).toEqual([[1, ["follow"]]]);
+  });
+
+  it("does not take a superseded journal entry for a success", async () => {
+    queue(1, "follow");
+    onPost = () => json({}, 503);
+    render(<GuestSaveNotice />);
+    await signIn();
+    await waitFor(() =>
+      expect(useSavedWrites.getState().writes[0]?.status).toBe("error"),
+    );
+    // The same key again: the old entry leaves and a new one takes its place.
+    await act(() =>
+      expect(
+        createSavedRemote("viewer", { ...film(1), listType: "follow" }),
+      ).rejects.toThrow(),
+    );
+    expect(queued()).toEqual([[1, ["follow"]]]);
+  });
+
+  it("drops a failed title the person removes without retrying", async () => {
+    queue(1, "follow");
+    onPost = () => json({}, 503);
+    render(<GuestSaveNotice />);
+    await signIn();
+    await waitFor(() =>
+      expect(useSavedWrites.getState().writes[0]?.status).toBe("error"),
+    );
+    await act(() => removeSavedRemote("viewer", film(1), "Фільм 1"));
+    expect(queued()).toEqual([]);
+  });
+
+  it("leaves the journal's unconfirmed verdict alone", async () => {
+    onPost = () => json({}, 503);
+    render(<GuestSaveNotice />);
+    await signIn();
+    await act(() =>
+      expect(
+        createSavedRemote("viewer", { ...film(2), listType: "favorite" }),
+      ).rejects.toThrow(),
+    );
+    await signOut();
+    queue(2, "watched");
+    posts = [];
+    await signIn();
+    await waitFor(() => expect(gets).toBe(2));
+    await act(async () => undefined);
+    expect(posts).toEqual([]);
+    expect(queued()).toEqual([[2, ["watched"]]]);
+    expect(useSavedWrites.getState().writes).toMatchObject([
+      { status: "error", operation: { payload: { listType: "favorite" } } },
+    ]);
+  });
+});

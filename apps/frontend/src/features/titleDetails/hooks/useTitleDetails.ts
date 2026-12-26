@@ -251,7 +251,12 @@ export function useTitleDetails() {
         return;
       }
 
-      setSuggestionLists(currentSuggestion, next, currentRelease);
+      // A guest's click is only queued: the notice says so, not a toast.
+      if (
+        setSuggestionLists(currentSuggestion, next, currentRelease) !== "ok"
+      ) {
+        return;
+      }
 
       const message =
         added.length > 0

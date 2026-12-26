@@ -8,6 +8,7 @@ import { ColdStartOverlay } from "../src/widgets/ColdStartOverlay";
 import { AchievementUnlockOverlay } from "../src/widgets/AchievementUnlockOverlay";
 import { AnalyticsReporter } from "../src/shared/ui/AnalyticsReporter";
 import { SavedSyncNotice } from "../src/features/saved/components/SavedSyncNotice";
+import { GuestSaveNotice } from "../src/features/saved/components/GuestSaveNotice";
 import { BackToTop } from "../src/shared/ui/BackToTop";
 import { OfflineNotice } from "../src/shared/ui/OfflineNotice";
 
@@ -21,7 +22,10 @@ export function Providers({ children }: { children: React.ReactNode }) {
       <BackToTop />
       <AuthProvider>
         {children}
-        <SavedSyncNotice />
+        <div className="saved-notices">
+          <SavedSyncNotice />
+          <GuestSaveNotice />
+        </div>
       </AuthProvider>
       <ColdStartOverlay />
       <AchievementUnlockOverlay />
