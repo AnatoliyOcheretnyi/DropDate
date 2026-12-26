@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -10,6 +11,12 @@ import (
 	"github.com/AnatoliyOcheretnyi/dropdate/internal/auth"
 	"github.com/AnatoliyOcheretnyi/dropdate/internal/friends"
 	"github.com/AnatoliyOcheretnyi/dropdate/internal/notifications"
+)
+
+// Names shown, and stored in notifications, for a person without a username.
+const (
+	anonymousUserName   = "Користувач"
+	anonymousFriendName = "Друг"
 )
 
 type friendUserResponse struct {
@@ -29,6 +36,15 @@ type friendshipResponse struct {
 	RecentPosters []string           `json:"recentPosters,omitempty"`
 }
 
+// newFriendUserResponse is the only place another user's e-mail enters a
+// friend response: it is shared with accepted friends and nobody else.
+func newFriendUserResponse(id, username, email string, accepted bool) friendUserResponse {
+	if !accepted {
+		email = ""
+	}
+	return friendUserResponse{ID: id, Username: username, Email: email}
+}
+
 func mapFriendshipResponse(fs friends.Friendship, user friendUserResponse) friendshipResponse {
 	return friendshipResponse{
 		ID:          fs.ID,
@@ -41,15 +57,11 @@ func mapFriendshipResponse(fs friends.Friendship, user friendUserResponse) frien
 
 func mapSummaryResponse(sm friends.Summary) friendshipResponse {
 	return friendshipResponse{
-		ID:          sm.ID,
-		Status:      string(sm.Status),
-		CreatedAt:   sm.CreatedAt,
-		RespondedAt: sm.RespondedAt,
-		User: friendUserResponse{
-			ID:       sm.FriendUserID,
-			Username: sm.Username,
-			Email:    sm.Email,
-		},
+		ID:            sm.ID,
+		Status:        string(sm.Status),
+		CreatedAt:     sm.CreatedAt,
+		RespondedAt:   sm.RespondedAt,
+		User:          newFriendUserResponse(sm.FriendUserID, sm.Username, sm.Email, sm.Status == friends.StatusAccepted),
 		SavedTitles:   sm.SavedCount,
 		MutualTitles:  sm.MutualCount,
 		RecentPosters: sm.RecentPosters,
@@ -109,7 +121,7 @@ func (s *Server) friendSearchHandler(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		results = append(results, friendSearchResult{
-			User:   friendUserResponse{ID: candidate.ID, Username: candidate.Username, Email: candidate.Email},
+			User:   newFriendUserResponse(candidate.ID, candidate.Username, candidate.Email, status == "accepted"),
 			Status: status,
 		})
 	}
@@ -119,6 +131,9 @@ func (s *Server) friendSearchHandler(w http.ResponseWriter, r *http.Request) {
 
 type sendFriendRequestBody struct {
 	Query string `json:"query"`
+	// UserID picks one of the search results for Query. It is never resolved on
+	// its own: ids are public (shared list links), usernames are not.
+	UserID string `json:"userId"`
 }
 
 // friendRequestsHandler sends a new friend request — POST /friends/requests
@@ -148,7 +163,12 @@ func (s *Server) friendRequestsHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	target, err := s.auth.FindByUsernameOrEmail(r.Context(), query)
+	if payload.UserID != "" && len(query) < 3 {
+		writeError(w, http.StatusBadRequest, "query must be at least 3 characters")
+		return
+	}
+
+	target, err := s.findFriendTarget(r.Context(), userID, query, payload.UserID)
 	if err != nil {
 		if errors.Is(err, auth.ErrUserNotFound) {
 			writeError(w, http.StatusNotFound, "user not found")
@@ -176,9 +196,24 @@ func (s *Server) friendRequestsHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	s.createSocialNotification(r, target.ID, fs.ID, "friend_request", userID)
 
-	writeJSON(w, http.StatusOK, mapFriendshipResponse(fs, friendUserResponse{
-		ID: target.ID, Username: target.Username, Email: target.Email,
-	}))
+	writeJSON(w, http.StatusOK, mapFriendshipResponse(fs,
+		newFriendUserResponse(target.ID, target.Username, target.Email, fs.Status == friends.StatusAccepted)))
+}
+
+func (s *Server) findFriendTarget(ctx context.Context, callerID, query, targetID string) (auth.User, error) {
+	if targetID == "" {
+		return s.auth.FindByUsernameOrEmail(ctx, query)
+	}
+	candidates, err := s.auth.SearchUsers(ctx, callerID, query, 8)
+	if err != nil {
+		return auth.User{}, err
+	}
+	for _, candidate := range candidates {
+		if candidate.ID == targetID {
+			return candidate, nil
+		}
+	}
+	return auth.User{}, auth.ErrUserNotFound
 }
 
 type respondFriendRequestBody struct {
@@ -244,7 +279,7 @@ func (s *Server) createSocialNotification(r *http.Request, recipientID, friendsh
 	}
 	name := actor.Username
 	if name == "" {
-		name = actor.Email
+		name = anonymousUserName
 	}
 	_, err = s.notifications.CreateIfMissing(r.Context(), notifications.CreateInput{
 		UserID: recipientID, TMDBID: 0, MediaType: "social", Title: name,

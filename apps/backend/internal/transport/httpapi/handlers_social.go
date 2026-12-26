@@ -48,12 +48,12 @@ func (s *Server) socialRecommendationsHandler(w http.ResponseWriter, r *http.Req
 		return
 	}
 	if s.notifications != nil {
-		senderName := "Друг"
+		// The note outlives the friendship, so it never carries the e-mail.
+		senderName := anonymousFriendName
 		if s.auth != nil {
 			if sender, userErr := s.auth.GetByID(r.Context(), userID); userErr == nil {
-				senderName = strings.TrimSpace(sender.Username)
-				if senderName == "" {
-					senderName = sender.Email
+				if username := strings.TrimSpace(sender.Username); username != "" {
+					senderName = username
 				}
 			}
 		}

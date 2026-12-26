@@ -129,20 +129,43 @@ func mapNotification(item notifications.Notification) notificationItem {
 	if item.ReadAt != nil {
 		readAt = item.ReadAt.Format(time.RFC3339)
 	}
+	title, note := maskStoredEmail(item.EventType, item.Title, strings.TrimSpace(item.EpisodeName))
 	return notificationItem{
 		ID:            item.ID,
 		TMDBID:        item.TMDBID,
 		MediaType:     item.MediaType,
-		Title:         item.Title,
+		Title:         title,
 		EventType:     item.EventType,
 		EventKey:      item.EventKey,
 		SeasonNumber:  item.SeasonNumber,
 		EpisodeNumber: item.EpisodeNumber,
-		EpisodeName:   strings.TrimSpace(item.EpisodeName),
+		EpisodeName:   note,
 		ReleaseDate:   releaseDate,
 		PosterURL:     item.PosterURL,
 		BackdropURL:   item.BackdropURL,
 		ReadAt:        readAt,
 		CreatedAt:     item.CreatedAt.Format(time.RFC3339),
 	}
+}
+
+// maskStoredEmail hides the e-mail that older social notifications stored as
+// the sender's name. A username cannot contain "@", so only addresses match.
+// The rows themselves are left as they are.
+func maskStoredEmail(eventType, title, note string) (string, string) {
+	switch eventType {
+	case "friend_request", "friend_accepted":
+		if strings.Contains(title, "@") {
+			title = anonymousUserName
+		}
+	case "friend_recommendation":
+		// The note is "<sender>\n<message>"; the message is the sender's own text.
+		sender, message, hasMessage := strings.Cut(note, "\n")
+		if strings.Contains(sender, "@") {
+			note = anonymousFriendName
+			if hasMessage {
+				note += "\n" + message
+			}
+		}
+	}
+	return title, note
 }

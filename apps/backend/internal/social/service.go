@@ -198,7 +198,8 @@ with friend_ids as (
     '', 0, 'social', null, f.responded_at, ''
   from friendships f where f.status='accepted' and (f.requester_id=$1 or f.addressee_id=$1)
 )
-select e.type, e.actor_id, coalesce(u.username,u.email), e.title, e.tmdb_id,
+select e.type, e.actor_id,
+  coalesce(u.username, case when u.id in (select id from friend_ids) then u.email end, 'Користувач'), e.title, e.tmdb_id,
   e.media_type, e.rating, e.created_at, e.poster_url
 from events e join users u on u.id=e.actor_id
 order by e.created_at desc limit $2`, userID, limit)
