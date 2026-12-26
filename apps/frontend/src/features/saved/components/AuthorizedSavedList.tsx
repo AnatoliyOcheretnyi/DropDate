@@ -19,6 +19,7 @@ type Props = {
   /** A friend's library: every mutating control is replaced by "Додати собі". */
   readOnly?: boolean;
   onAdd?: (item: SavedRelease) => void;
+  addWaiting?: boolean;
   isAdded?: (item: SavedRelease) => boolean;
 };
 
@@ -74,6 +75,7 @@ export function AuthorizedSavedList({
   view = "grid",
   readOnly = false,
   onAdd,
+  addWaiting,
   isAdded,
 }: Props) {
   const renderItem = (item: SavedRelease) =>
@@ -87,6 +89,7 @@ export function AuthorizedSavedList({
         actionsDisabled={actionsDisabled}
         readOnly={readOnly}
         onAdd={onAdd}
+        addWaiting={addWaiting}
         isAdded={isAdded?.(item)}
       />
     ) : (
@@ -100,6 +103,7 @@ export function AuthorizedSavedList({
         actionsDisabled={actionsDisabled}
         readOnly={readOnly}
         onAdd={onAdd}
+        addWaiting={addWaiting}
         isAdded={isAdded?.(item)}
       />
     );

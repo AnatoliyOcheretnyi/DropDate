@@ -102,7 +102,7 @@ export function DiscoverySection({
 }: Props) {
   const router = useRouter();
   const { user } = useAuth();
-  const { getListTypes, toggleListType } = useSavedReleases();
+  const { getListTypes, toggleListType, isSavedLoaded } = useSavedReleases();
   const [authOpen, setAuthOpen] = useState(false);
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
@@ -130,6 +130,7 @@ export function DiscoverySection({
       setAuthOpen(true);
       return;
     }
+    if (!isSavedLoaded) return;
     if (kind !== "watched" || !getListTypes(item).includes("watched"))
       toggleListType(item, kind, {
         title: item.title,
@@ -378,12 +379,12 @@ export function DiscoverySection({
                     }}
                   />
                   <div className="discovery-pick__actions">
-                    <button onClick={() => void save(item, "watchlist")}>
+                    <button disabled={!isSavedLoaded} data-saved-wait={!isSavedLoaded || undefined} onClick={() => void save(item, "watchlist")}>
                       {getListTypes(item).includes("watchlist")
                         ? "Збережено ✓"
                         : "+ Зберегти"}
                     </button>
-                    <button onClick={() => void save(item, "watched")}>
+                    <button disabled={!isSavedLoaded} data-saved-wait={!isSavedLoaded || undefined} onClick={() => void save(item, "watched")}>
                       Вже бачив
                     </button>
                   </div>

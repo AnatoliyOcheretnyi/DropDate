@@ -17,7 +17,7 @@ type BridgeItem = {
 export function BridgeScreen() {
   const router = useRouter();
   const { user, accessToken } = useAuth();
-  const { saved, getListTypes, toggleListType } = useSavedReleases();
+  const { saved, getListTypes, toggleListType, isSavedLoaded } = useSavedReleases();
   const [isAuthOpen, setIsAuthOpen] = useState(false);
   const [adventure, setAdventure] = useState(2);
   const [mediaType, setMediaType] = useState<"movie" | "tv">("movie");
@@ -63,7 +63,7 @@ export function BridgeScreen() {
           {(query.data ?? []).map((item) => {
             const suggestion = { id: item.tmdbId, mediaType: item.mediaType, title: item.title, year: item.year, posterUrl: item.posterUrl };
             const savedItem = getListTypes(suggestion).includes("watchlist");
-            return <PickCard key={`${item.mediaType}-${item.tmdbId}`} item={item} onDetails={() => router.push(`/title/${item.mediaType}/${item.tmdbId}`)} meta={<><span>{item.country}</span><span className="bridge-reason">{item.reason}</span></>} secondaryAction={<button className={`mood-card-action${savedItem ? " saved" : ""}`} onClick={() => toggleListType(suggestion, "watchlist", { title: item.title, type: item.mediaType === "movie" ? "movie" : "series", nextRelease: "", source: "tmdb", posterUrl: item.posterUrl, status: "released" })}>{savedItem ? "Збережено ✓" : "+ Зберегти"}</button>} />;
+            return <PickCard key={`${item.mediaType}-${item.tmdbId}`} item={item} onDetails={() => router.push(`/title/${item.mediaType}/${item.tmdbId}`)} meta={<><span>{item.country}</span><span className="bridge-reason">{item.reason}</span></>} secondaryAction={<button className={`mood-card-action${savedItem ? " saved" : ""}`} disabled={!isSavedLoaded} data-saved-wait={!isSavedLoaded || undefined} onClick={() => toggleListType(suggestion, "watchlist", { title: item.title, type: item.mediaType === "movie" ? "movie" : "series", nextRelease: "", source: "tmdb", posterUrl: item.posterUrl, status: "released" })}>{savedItem ? "Збережено ✓" : "+ Зберегти"}</button>} />;
           })}
         </div>
       </section>

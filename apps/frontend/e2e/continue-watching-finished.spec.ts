@@ -91,17 +91,18 @@ test("a status set on home removes the card in place, and a failed save keeps it
   await page.goto("/");
   await markDocument(page);
   await finishedCard(page).getByRole("button", { name: `Опис: ${TITLE}` }).click();
-  // Wait for the saved list: a move out of it is two writes, one that adds and one that removes.
+  // Wait for the saved list: only then is it known that this is a move out of it.
   await expect(page.locator('.list-status[data-list="watchlist"]').first()).toHaveAttribute("aria-pressed", "true");
   await watched(page).click();
-  await expect.poll(() => state.saves).toBe(2);
+  await expect.poll(() => state.saves).toBe(1);
   await expect(page.getByLabel("Стан збереження")).toContainText("Не збережено");
 
   state.failSave = false;
   // After the failed write the button goes back to what the server has.
   await expect(watched(page)).toHaveAttribute("aria-pressed", "false");
   await expect(finishedCard(page)).toHaveCount(1);
-  expect(state.saves).toBe(2);
+  // The old list is not left when the add has failed: no removal was sent.
+  expect(state.saves).toBe(1);
   await watched(page).click();
   await expect(finishedCard(page)).toHaveCount(0);
   expect(await sameDocument(page)).toBe(true);

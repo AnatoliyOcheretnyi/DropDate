@@ -959,3 +959,9 @@ dd.date span:last-child {
 .game-card { position: relative; }
 .taste-card-wrap, .timeline__slot { position: relative; min-width: 0; }
 .taste-card-wrap > .taste-card { width: 100%; }
+
+/* A save button waiting for the saved lists keeps its usual look. */
+button[data-saved-wait][data-saved-wait]:disabled {
+  opacity: 1;
+  cursor: default;
+}

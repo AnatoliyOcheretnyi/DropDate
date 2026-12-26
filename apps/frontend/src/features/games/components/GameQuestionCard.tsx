@@ -16,6 +16,7 @@ type Props = {
   onSelect: () => void;
   onDetails: () => void;
   onSave: () => void;
+  savedLoaded?: boolean;
 };
 
 const dateFormatter = new Intl.DateTimeFormat("uk-UA", {
@@ -52,6 +53,7 @@ export function GameQuestionCard({
   onSelect,
   onDetails,
   onSave,
+  savedLoaded = true,
 }: Props) {
   return (
     <div className={`game-card game-card--${state}`}>
@@ -94,6 +96,7 @@ export function GameQuestionCard({
             type="button"
             className={`game-card__action${isSaved ? " is-saved" : ""}`}
             onClick={onSave}
+            disabled={!savedLoaded} data-saved-wait={!savedLoaded || undefined}
           >
             {isSaved ? "У списку" : "Зберегти"}
           </button>

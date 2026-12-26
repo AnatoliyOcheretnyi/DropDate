@@ -7,9 +7,10 @@ type Props = {
   selected: ListType[];
   onChange: (next: ListType[]) => void;
   variant?: "full" | "compact";
+  disabled?: boolean;
 };
 
-export function ListStatusBar({ selected, onChange, variant = "full" }: Props) {
+export function ListStatusBar({ selected, onChange, variant = "full", disabled }: Props) {
   return (
     <div
       className={`list-status-bar list-status-bar--${variant}`}
@@ -26,6 +27,8 @@ export function ListStatusBar({ selected, onChange, variant = "full" }: Props) {
             className={`list-status${active ? " is-active" : ""}`}
             aria-pressed={active}
             title={item.label}
+            disabled={disabled}
+            data-saved-wait={disabled || undefined}
             onClick={() => onChange(toggleListType(selected, item.type))}
           >
             <span className="list-status__icon">{item.icon}</span>

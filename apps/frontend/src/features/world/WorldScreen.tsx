@@ -55,7 +55,7 @@ export function WorldScreen() {
   const router = useRouter(),
     params = useSearchParams();
   const { user, accessToken } = useAuth();
-  const { saved, getListTypes, toggleListType } = useSavedReleases();
+  const { saved, getListTypes, toggleListType, isSavedLoaded } = useSavedReleases();
   const [authOpen, setAuthOpen] = useState(false);
   const [globeAvailable, setGlobeAvailable] = useState(true);
   const [countrySearch, setCountrySearch] = useState("");
@@ -289,6 +289,7 @@ export function WorldScreen() {
       setAuthOpen(true);
       return;
     }
+    if (!isSavedLoaded) return;
     const suggestion = {
       id: item.tmdbId,
       mediaType: item.mediaType,
@@ -945,6 +946,7 @@ export function WorldScreen() {
                               ? "Прибрати зі списку"
                               : "Зберегти у список"
                           }
+                          disabled={!isSavedLoaded} data-saved-wait={!isSavedLoaded || undefined}
                           onClick={() => void mark(item, "watchlist")}
                         >
                           {active.includes("watchlist")
@@ -954,6 +956,7 @@ export function WorldScreen() {
                         <button
                           aria-label="Вже бачив"
                           aria-pressed={active.includes("watched")}
+                          disabled={!isSavedLoaded} data-saved-wait={!isSavedLoaded || undefined}
                           onClick={() => void mark(item, "watched")}
                         >
                           {active.includes("watched") ? "Бачив ✓" : "Бачив"}

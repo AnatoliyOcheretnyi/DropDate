@@ -5,7 +5,7 @@ import type { ListType } from "../../../shared/types/releases";
 import { copy } from "../../../shared/lib/strings";
 import { RatingScale } from "./RatingScale";
 import { WatchStepper } from "./WatchStepper";
-import { ListStatusBar } from "../../../shared/ui/ListStatusBar";
+import { SavedListStatusBar } from "../../../shared/ui/SavedListStatusBar";
 
 type MetaRow = {
   label: string;
@@ -104,7 +104,7 @@ export function TitleDetailsInfoPanels({
             <p className="details-personal-copy">
               Збережи тайтл, щоб стежити за релізом і вести власний прогрес.
             </p>
-            <ListStatusBar
+            <SavedListStatusBar
               selected={currentListTypes}
               onChange={onListChange}
               variant="compact"

@@ -6,7 +6,7 @@ import { placeBeside } from "../lib/anchorPlacement";
 import type { Details } from "../lib/release";
 import type { ListType } from "../types/releases";
 import { CoverImage } from "./CoverImage";
-import { ListStatusBar } from "./ListStatusBar";
+import { SavedListStatusBar } from "./SavedListStatusBar";
 import Link from "next/link";
 import { useSavedReleases } from "../../features/saved/hooks/useSavedReleases";
 
@@ -155,7 +155,7 @@ export function MoviePreviewPortal({
           </Link>
           {details ? (
             <div className="movie-preview-lists">
-              {onChangeLists ? <ListStatusBar
+              {onChangeLists ? <SavedListStatusBar
                 selected={activeLists ?? []}
                 onChange={onChangeLists}
                 variant="compact"
@@ -172,7 +172,7 @@ export function MoviePreviewPortal({
 // Mount the saved-list subscription only while a loaded preview is open.
 function PreviewSavedLists({ details }: { details: Details }) {
   const { getListTypes, setSuggestionLists } = useSavedReleases();
-  return <ListStatusBar
+  return <SavedListStatusBar
     selected={getListTypes(details)}
     variant="compact"
     onChange={(next) => setSuggestionLists(details, next, {

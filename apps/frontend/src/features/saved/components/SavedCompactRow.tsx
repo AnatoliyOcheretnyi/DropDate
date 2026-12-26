@@ -17,6 +17,7 @@ type Props = {
   /** Someone else's row: no list changes and no removal. */
   readOnly?: boolean;
   onAdd?: (item: SavedRelease) => void;
+  addWaiting?: boolean;
   isAdded?: boolean;
 };
 
@@ -32,6 +33,7 @@ export function SavedCompactRow({
   actionsDisabled,
   readOnly = false,
   onAdd,
+  addWaiting,
   isAdded = false,
 }: Props) {
   const router = useRouter();
@@ -94,7 +96,8 @@ export function SavedCompactRow({
               type="button"
               className={`saved-row-add${isAdded ? " is-added" : ""}`}
               onClick={() => onAdd(item)}
-              disabled={isAdded}
+              disabled={isAdded || addWaiting}
+              data-saved-wait={(!isAdded && addWaiting) || undefined}
             >
               {isAdded ? "✓ Уже в тебе" : "+ Додати собі"}
             </button>

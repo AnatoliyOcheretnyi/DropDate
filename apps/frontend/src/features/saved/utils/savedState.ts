@@ -31,6 +31,24 @@ export const normalizeListTypes = (listTypes?: ListType[]) => {
   return unique;
 };
 
+const EXCLUSIVE: ListType[] = ["watchlist", ...STATUS_LISTS];
+
+export const isExclusiveList = (listType: ListType) =>
+  EXCLUSIVE.includes(listType);
+
+// A newly chosen verdict (the last, if several) pushes out the watchlist and the
+// other verdicts. The watchlist pushes nothing out by itself: a one-tap "save"
+// must not erase a verdict with its rating, only the status bar asks for that.
+// Takes the raw choice, before normalizeListTypes ranks verdicts.
+export const keepNewestChoice = (previous: ListType[], next: ListType[]) => {
+  const chosen = next
+    .filter((entry) => STATUS_LISTS.includes(entry) && !previous.includes(entry))
+    .pop();
+  return chosen
+    ? next.filter((entry) => entry === chosen || !isExclusiveList(entry))
+    : next;
+};
+
 export const normalizeSavedRelease = (
   item: SavedRelease & { listType?: string }
 ): SavedRelease => ({

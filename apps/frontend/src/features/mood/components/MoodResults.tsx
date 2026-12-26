@@ -7,6 +7,7 @@ import { PickCard } from "../../../shared/ui/PickCard";
 import { ListPickerModal } from "../../../widgets/ListPickerModal";
 
 type Props = {
+  savedLoaded?: boolean;
   picks: MoodPick[];
   onMore: () => void;
   onReset: () => void;
@@ -26,6 +27,7 @@ export function MoodResults({
   onListChange,
   onDismiss,
   onLike,
+  savedLoaded = true,
 }: Props) {
   const [openPickerId, setOpenPickerId] = useState<number | null>(null);
 
@@ -68,6 +70,7 @@ export function MoodResults({
                     className={`list-picker__button list-picker__button--compact${
                       lists.length > 0 ? " is-active" : ""
                     }`}
+                    disabled={!savedLoaded} data-saved-wait={!savedLoaded || undefined}
                     onClick={() =>
                       setOpenPickerId((current) =>
                         current === pick.tmdbId ? null : pick.tmdbId

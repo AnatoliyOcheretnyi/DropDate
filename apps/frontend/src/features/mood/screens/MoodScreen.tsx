@@ -59,7 +59,7 @@ export function MoodScreen() {
     : "";
   const started = useRef(false);
   const { accessToken } = useAuth();
-  const { saved, getListTypes, setSuggestionLists } = useSavedReleases();
+  const { saved, getListTypes, setSuggestionLists, isSavedLoaded } = useSavedReleases();
 
   const {
     status,
@@ -168,6 +168,7 @@ export function MoodScreen() {
             onDetails={handleDetails}
             getListTypes={getPickLists}
             onListChange={handleListChange}
+            savedLoaded={isSavedLoaded}
             onDismiss={(pick) => dismissPick(pick.tmdbId)}
             onLike={likePick}
           />

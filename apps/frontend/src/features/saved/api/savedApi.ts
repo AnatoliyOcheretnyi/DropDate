@@ -8,12 +8,14 @@ import { publishUnlocks } from "../../../shared/lib/achievementBus";
 import { track } from "../../../shared/lib/analytics";
 import type { ReleaseInfo } from "../../../shared/lib/release";
 import type { UnlockedAchievement } from "../../../shared/lib/achievements";
-import type { SavedRelease } from "../../../shared/types/releases";
+import type { ListType, SavedRelease } from "../../../shared/types/releases";
 import {
   beginSavedWrite,
   completeSavedWrite,
+  confirmSavedWrite,
   failSavedWrite,
   hasPendingSavedWrites,
+  isSavedWriteCurrent,
   useSavedWrites,
   type SavedOperation,
   type SavedWrite,
@@ -133,58 +135,98 @@ function performSavedWrite(
   title: string,
   operation: SavedOperation,
   replay?: boolean,
+  keep?: ListType[],
 ): Promise<void> {
   // Journal before scheduling, including requests waiting behind another write.
-  const write = beginSavedWrite(userId, title, operation, replay);
+  const write = beginSavedWrite(userId, title, operation, { replay, keep });
   void webQueryClient.cancelQueries({ queryKey: webQueryKeys.saved(userId) });
   const key = `${userId}:${operation.payload.mediaType}:${operation.payload.tmdbId}`;
+  const send = async (entry: SavedWrite) => {
+    try {
+      return await sendOperation(entry);
+    } catch (error) {
+      const message =
+        error instanceof SavedRequestError || error instanceof AuthError
+          ? error.message
+          : "Не вдалося підтвердити збереження. Перевір з’єднання та повтори.";
+      failSavedWrite(entry.id, message);
+      // A journal retry would not look at the account's lists first. Failed,
+      // then dropped, so that its removal is not read as a confirmation.
+      if (replay) completeSavedWrite(entry.id);
+      throw error;
+    }
+  };
   return enqueueSavedWrite(
     key,
     async () => {
-      try {
-        const response = await sendOperation(write);
-        completeSavedWrite(write.id);
-        if (response?.unlockedAchievements)
-          publishUnlocks(response.unlockedAchievements);
-      } catch (error) {
-        const message =
-          error instanceof SavedRequestError || error instanceof AuthError
-            ? error.message
-            : "Не вдалося підтвердити збереження. Перевір з’єднання та повтори.";
-        failSavedWrite(write.id, message);
-        // A journal retry would not look at the account's lists first. Failed,
-        // then dropped, so that its removal is not read as a confirmation.
-        if (replay) completeSavedWrite(write.id);
-        throw error;
-      }
+      const response = await send(write);
+      // Only now, with the new list confirmed, may the old ones be left.
+      const removals = confirmSavedWrite(write.id);
+      if (response?.unlockedAchievements)
+        publishUnlocks(response.unlockedAchievements);
       // Here, not in createSavedRemote, so that a confirmed retry counts too.
-      if (operation.kind === "save") {
-        const { mediaType, listType } = operation.payload;
+      if (write.operation.kind === "save") {
+        const { mediaType, listType } = write.operation.payload;
         track("title_saved", { mediaType, listType });
       }
+      let failure: unknown;
+      for (const removal of removals) {
+        // A newer choice may have taken this removal over meanwhile.
+        if (!isSavedWriteCurrent(removal.id)) continue;
+        try {
+          await send(removal);
+          completeSavedWrite(removal.id);
+        } catch (error) {
+          failure = error;
+        }
+      }
+      if (failure) throw failure;
     },
     () => refreshSavedQueries(userId),
   );
 }
 
 export function retrySavedWrite(id: string): Promise<void> {
-  const write = useSavedWrites
-    .getState()
-    .writes.find((entry) => entry.id === id && entry.status === "error");
+  const { writes } = useSavedWrites.getState();
+  const write = writes.find(
+    (entry) => entry.id === id && entry.status === "error",
+  );
   if (!write) return Promise.resolve();
-  return performSavedWrite(write.userId, write.title, write.operation);
+  const { userId, title, operation } = write;
+  // A new choice forgets the saves it contradicts, so another unfinished save
+  // of this title is still wanted: the retry must not supersede it.
+  const keep = writes.flatMap(({ id: other, userId: owner, operation: op }) =>
+    other !== id &&
+    owner === userId &&
+    op.kind === "save" &&
+    op.payload.tmdbId === operation.payload.tmdbId &&
+    op.payload.mediaType === operation.payload.mediaType
+      ? [op.payload.listType]
+      : [],
+  );
+  return performSavedWrite(userId, title, operation, undefined, keep);
 }
 
 export function createSavedRemote(
   userId: string,
   payload: Extract<SavedOperation, { kind: "save" }>["payload"],
-  { replay }: { replay?: boolean } = {},
+  {
+    replay,
+    alsoRemove,
+    keep,
+  }: {
+    replay?: boolean;
+    alsoRemove?: ListType[];
+    /** Lists the title stays in: their unfinished saves are not superseded. */
+    keep?: ListType[];
+  } = {},
 ) {
   return performSavedWrite(
     userId,
     payload.title,
-    { kind: "save", payload },
+    { kind: "save", payload, alsoRemove },
     replay,
+    keep,
   );
 }
 

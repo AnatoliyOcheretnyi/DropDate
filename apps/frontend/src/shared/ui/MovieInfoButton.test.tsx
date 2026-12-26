@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MovieInfoButton } from "./MovieInfoButton";
 import { MovieCardSurface } from "./MovieCardSurface";
 const request = vi.hoisted(() => vi.fn());
-const savedLists = vi.hoisted(() => ({ getListTypes: vi.fn(() => ["watchlist"]), setSuggestionLists: vi.fn() }));
+const savedLists = vi.hoisted(() => ({ getListTypes: vi.fn(() => ["watchlist"]), setSuggestionLists: vi.fn(), isSavedLoaded: true }));
 vi.mock("../api/http", () => ({ requestApi: request }));
 vi.mock("../../features/saved/hooks/useSavedReleases", () => ({ useSavedReleases: () => savedLists }));
 beforeEach(() => {
@@ -58,6 +58,21 @@ describe("shared movie previews", () => {
     fireEvent.focus(screen.getByRole("button", { name: "Опис: Failure" }));
     expect(await screen.findByText(/Не вдалося завантажити опис/)).toBeInTheDocument();
     expect(screen.queryByText("Завантажуємо…")).not.toBeInTheDocument();
+  });
+  it("keeps the list buttons waiting until the saved lists have loaded", async () => {
+    savedLists.isSavedLoaded = false;
+    try {
+      render(<MovieInfoButton tmdbId={81009} mediaType="movie" title="Waiting" />);
+      fireEvent.click(screen.getByRole("button", { name: "Опис: Waiting" }));
+      const dialog = await screen.findByRole("dialog", { name: "movie detail" });
+      const lists = within(dialog).getByRole("group", { name: "Списки" });
+      const favorite = within(lists).getByRole("button", { name: /Улюблене/ });
+      expect(favorite).toBeDisabled();
+      fireEvent.click(favorite);
+      expect(savedLists.setSuggestionLists).not.toHaveBeenCalled();
+    } finally {
+      savedLists.isSavedLoaded = true;
+    }
   });
   it("makes the preview content a details link and restores shared quick list actions", async () => {
     const activate = vi.fn();

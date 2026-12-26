@@ -94,7 +94,7 @@ export function HomeScreen({ sections }: Props) {
     setSelectedSuggestion(null);
   }, []);
 
-  const { saved, isSuggestionSaved, getListTypes, setSuggestionLists } =
+  const { saved, isSuggestionSaved, getListTypes, setSuggestionLists, isSavedLoaded } =
     useSavedReleases();
   const { user } = useAuth();
   const isSignedIn = Boolean(user);
@@ -240,6 +240,7 @@ export function HomeScreen({ sections }: Props) {
           <TasteOnboarding emphasis="overlay" />
         </Suspense>
         <HomeHero
+          savedLoaded={isSavedLoaded}
           spotlight={spotlight}
           getListTypes={getListTypes}
           onChangeLists={handleChangeLists}
@@ -272,6 +273,7 @@ export function HomeScreen({ sections }: Props) {
         {dailyPick ? (
           <Reveal>
             <DailyPickCard
+              savedLoaded={isSavedLoaded}
               pick={dailyPick}
               saved={getListTypes({
                 id: dailyPick.tmdbId,
@@ -341,6 +343,7 @@ export function HomeScreen({ sections }: Props) {
 
         <Reveal>
           <UpcomingRail
+            savedLoaded={isSavedLoaded}
             items={sectionState.upcoming}
             isLoading={isTrendingRefreshing}
             getListTypes={getListTypes}

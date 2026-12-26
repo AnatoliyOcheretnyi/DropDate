@@ -14,7 +14,7 @@ export function GameFinds({ titles, heading = "Твої знахідки цьо�
   const router = useRouter();
   const { user } = useAuth();
   const [authOpen, setAuthOpen] = useState(false);
-  const { getListTypes, setSuggestionLists } = useSavedReleases();
+  const { getListTypes, setSuggestionLists, isSavedLoaded } = useSavedReleases();
   const unique = useMemo(() => [...new Map(titles.map(item => [`${item.mediaType}:${item.tmdbId}`, item])).values()], [titles]);
   const items = unique.map(item => ({ ...item, id: item.tmdbId })).filter(item => !getListTypes(item).some(list => ["watched", "liked", "favorite", "disliked"].includes(list)));
   const change = (item: Suggestion, next: ListType[]) => {
@@ -30,7 +30,7 @@ export function GameFinds({ titles, heading = "Твої знахідки цьо�
       const wanted = lists.includes("watchlist");
       return <div key={`${item.mediaType}:${item.id}`}>
         <PosterCard item={item} listTypes={lists} imageSizes="180px" onSelect={title => router.push(`/title/${title.mediaType}/${title.id}`)} onChangeLists={change} />
-        <button type="button" className="game-finds__save" aria-pressed={wanted} onClick={() => change(item, wanted ? lists.filter(list => list !== "watchlist") : [...lists, "watchlist"])}>{wanted ? "✓ У «Хочу»" : "+ Хочу подивитись"}</button>
+        <button type="button" className="game-finds__save" disabled={!isSavedLoaded} data-saved-wait={!isSavedLoaded || undefined} aria-pressed={wanted} onClick={() => change(item, wanted ? lists.filter(list => list !== "watchlist") : [...lists, "watchlist"])}>{wanted ? "✓ У «Хочу»" : "+ Хочу подивитись"}</button>
       </div>;
     })}</div>
     <AuthModal isOpen={authOpen} onClose={() => setAuthOpen(false)} />

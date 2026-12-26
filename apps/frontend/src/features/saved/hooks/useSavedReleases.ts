@@ -14,9 +14,11 @@ import {
   createSavedRemote,
   type BulkRefreshResult,
 } from "../api/savedApi";
-import { useSavedStoreSnapshot } from "../store/savedStore";
+import { useSavedStore, useSavedStoreSnapshot } from "../store/savedStore";
 import {
   getSavedListTypes,
+  isExclusiveList,
+  keepNewestChoice,
   normalizeListTypes,
   normalizeSavedRelease,
 } from "../utils/savedState";
@@ -26,11 +28,15 @@ import {
   type ListType,
   type SavedRelease,
 } from "../../../shared/types/releases";
-import { hasPendingSavedWrites, useSavedWrites } from "../store/savedWrites";
+import {
+  hasPendingSavedWrites,
+  useSavedWrites,
+  abandonSavedMoves,
+} from "../store/savedWrites";
 import { queueGuestSave } from "../store/guestSaves";
 
 /** "queued" and "full": nothing was saved, so do not tell the person it was. */
-export type SaveOutcome = "ok" | "queued" | "full";
+export type SaveOutcome = "ok" | "queued" | "full" | "loading";
 
 // A guest's additions wait for sign-in; nothing is shown as saved meanwhile.
 function queueForGuest(
@@ -74,7 +80,7 @@ export function useSavedReleases() {
   useSavedSyncEvents();
 
   const queryClient = useQueryClient();
-  const { user, accessToken } = useAuth();
+  const { user, accessToken, isLoading: isAuthLoading } = useAuth();
   const { saved, isReady, isRefreshing, setSaved, updateSaved, setRefreshing } =
     useSavedStoreSnapshot();
 
@@ -138,9 +144,24 @@ export function useSavedReleases() {
     return index;
   }, [saved]);
 
+  // The server list has loaded once and reached the store. Stays true during
+  // background refetches and after a failed one: the loaded list is kept.
+  const isRemoteReady =
+    savedRemoteQuery.data !== undefined &&
+    (saved.length > 0 || savedRemoteQuery.data.length === 0);
+  // Until the session is restored and the list is here, a click cannot tell
+  // which list the title is leaving, so nothing is written.
+  const isSavedLoaded = isAuthed ? isRemoteReady : !isAuthLoading;
+
   const addRemoteMutation = useMutation({
-    mutationFn: (payload: Parameters<typeof createSavedRemote>[1]) =>
-      createSavedRemote(user!.id, payload),
+    mutationFn: ({
+      alsoRemove,
+      keep,
+      ...payload
+    }: Parameters<typeof createSavedRemote>[1] & {
+      alsoRemove?: ListType[];
+      keep?: ListType[];
+    }) => createSavedRemote(user!.id, payload, { alsoRemove, keep }),
   });
 
   const removeRemoteMutation = useMutation({
@@ -166,7 +187,10 @@ export function useSavedReleases() {
       updateSaved((items) => {
         const next = updater(items);
         if (user?.id) {
-          queryClient.setQueryData(webQueryKeys.saved(user.id), next);
+          queryClient.setQueryData<SavedRelease[]>(
+            webQueryKeys.saved(user.id),
+            (loaded) => loaded && next,
+          );
           lastRemoteRef.current = next;
         }
         return next;
@@ -181,6 +205,7 @@ export function useSavedReleases() {
       meta?: { tmdbId?: number; mediaType?: Suggestion["mediaType"] },
       listTypes: ListType[] = ["follow"],
     ): SaveOutcome => {
+      if (!isSavedLoaded) return "loading";
       if (!isAuthed) {
         return queueForGuest(release, meta, listTypes);
       }
@@ -193,23 +218,41 @@ export function useSavedReleases() {
       });
       const nextListTypes = normalizeListTypes(listTypes);
 
+      // Read now: an "undo" may call this long after the render it came from.
+      const existing = useSavedStore
+        .getState()
+        .saved.find((item) => item.id === id);
+      const previous = existing ? normalizeListTypes(existing.listTypes) : [];
+      const combined = normalizeListTypes(
+        keepNewestChoice(
+          previous,
+          Array.from(new Set([...previous, ...nextListTypes])),
+        ),
+      );
+
       persist((prev) => {
-        const existing = prev.find((item) => item.id === id);
-        if (existing) {
-          const combined = Array.from(
-            new Set([
-              ...normalizeListTypes(existing.listTypes),
-              ...nextListTypes,
-            ]),
-          );
+        if (prev.some((item) => item.id === id)) {
           return prev.map((item) =>
             item.id === id ? { ...item, ...meta, listTypes: combined } : item,
           );
         }
-        return [...prev, { ...release, id, ...meta, listTypes: nextListTypes }];
+        return [...prev, { ...release, id, ...meta, listTypes: combined }];
       });
 
       if (meta?.tmdbId && meta?.mediaType) {
+        const keep = combined.filter(isExclusiveList);
+        const abandoned =
+          user && nextListTypes.some(isExclusiveList)
+            ? abandonSavedMoves(
+                user.id,
+                { tmdbId: meta.tmdbId, mediaType: meta.mediaType },
+                [...keep, "follow"],
+              )
+            : [];
+        const left = [
+          ...previous.filter((entry) => !combined.includes(entry)),
+          ...abandoned,
+        ];
         nextListTypes.forEach((listType) => {
           addRemoteMutation.mutate({
             tmdbId: meta.tmdbId!,
@@ -220,12 +263,14 @@ export function useSavedReleases() {
             posterUrl: release.posterUrl,
             backdropUrl: release.backdropUrl,
             listType,
+            alsoRemove: isExclusiveList(listType) ? left : undefined,
+            keep,
           });
         });
       }
       return "ok";
     },
-    [addRemoteMutation, isAuthed, persist],
+    [addRemoteMutation, isAuthed, isSavedLoaded, persist, user],
   );
 
   const removeRelease = useCallback(
@@ -234,7 +279,16 @@ export function useSavedReleases() {
       persist((prev) => prev.filter((item) => item.id !== id));
 
       if (isAuthed && target?.tmdbId && target.mediaType) {
-        const listTypes = target.listTypes ?? [];
+        const abandoned = user
+          ? abandonSavedMoves(
+              user.id,
+              { tmdbId: target.tmdbId, mediaType: target.mediaType },
+              [],
+            )
+          : [];
+        const listTypes = target.listTypes?.length
+          ? Array.from(new Set([...target.listTypes, ...abandoned]))
+          : [];
         if (listTypes.length > 0) {
           listTypes.forEach((listType) => {
             removeRemoteMutation.mutate({
@@ -253,7 +307,7 @@ export function useSavedReleases() {
         });
       }
     },
-    [isAuthed, persist, removeRemoteMutation, saved],
+    [isAuthed, persist, removeRemoteMutation, saved, user],
   );
 
   const isReleaseSaved = useCallback(
@@ -344,6 +398,7 @@ export function useSavedReleases() {
       listTypes: ListType[],
       release?: ReleaseInfo | null,
     ): SaveOutcome => {
+      if (!isSavedLoaded) return "loading";
       if (!isAuthed) {
         // Not normalized: the latest click must win, not the higher priority.
         return queueForGuest(
@@ -354,9 +409,14 @@ export function useSavedReleases() {
       }
 
       const id = getSuggestionId(suggestion);
-      const normalized = normalizeListTypes(listTypes);
-      const existing = saved.find((item) => item.id === id);
+      // Read now: an "undo" may call this long after the render it came from.
+      const existing = useSavedStore
+        .getState()
+        .saved.find((item) => item.id === id);
       const previous = existing ? normalizeListTypes(existing.listTypes) : [];
+      const normalized = normalizeListTypes(
+        keepNewestChoice(previous, listTypes),
+      );
 
       persist((prev) => {
         const current = prev.find((item) => item.id === id);
@@ -404,6 +464,24 @@ export function useSavedReleases() {
       const toAdd = normalized.filter((entry) => !previous.includes(entry));
       const toRemove = previous.filter((entry) => !normalized.includes(entry));
 
+      // The title is to be in these lists and no others, whatever an unfinished
+      // earlier move was about to do.
+      const keep = normalized.filter(isExclusiveList);
+      const abandoned =
+        user && [...toAdd, ...toRemove].some(isExclusiveList)
+          ? abandonSavedMoves(
+              user.id,
+              { tmdbId: suggestion.id, mediaType: suggestion.mediaType },
+              [...keep, "follow"],
+            )
+          : [];
+      const leaving = Array.from(new Set([...toRemove, ...abandoned]));
+
+      // Leaving the watchlist or a verdict for another one is a single write:
+      // the removal is sent only after the add is confirmed.
+      const carrier = payloadRelease ? toAdd.find(isExclusiveList) : undefined;
+      const moved = carrier ? leaving.filter(isExclusiveList) : [];
+
       if (payloadRelease) {
         toAdd.forEach((listType) => {
           addRemoteMutation.mutate({
@@ -415,21 +493,32 @@ export function useSavedReleases() {
             posterUrl: payloadRelease.posterUrl,
             backdropUrl: payloadRelease.backdropUrl,
             listType,
+            alsoRemove: listType === carrier ? moved : undefined,
+            keep,
           });
         });
       }
 
-      toRemove.forEach((listType) => {
-        removeRemoteMutation.mutate({
-          title: suggestion.title,
-          tmdbId: suggestion.id,
-          mediaType: suggestion.mediaType,
-          listType,
+      leaving
+        .filter((entry) => !moved.includes(entry))
+        .forEach((listType) => {
+          removeRemoteMutation.mutate({
+            title: suggestion.title,
+            tmdbId: suggestion.id,
+            mediaType: suggestion.mediaType,
+            listType,
+          });
         });
-      });
       return "ok";
     },
-    [addRemoteMutation, isAuthed, persist, removeRemoteMutation, saved],
+    [
+      addRemoteMutation,
+      isAuthed,
+      isSavedLoaded,
+      persist,
+      removeRemoteMutation,
+      user,
+    ],
   );
 
   const toggleListType = useCallback(
@@ -512,11 +601,8 @@ export function useSavedReleases() {
     saved,
     savedCount: saved.length,
     isReady,
-    // The server list has loaded once and reached the store. Stays true during
-    // background refetches and after a failed one: the loaded list is kept.
-    isRemoteReady:
-      savedRemoteQuery.data !== undefined &&
-      (saved.length > 0 || savedRemoteQuery.data.length === 0),
+    isRemoteReady,
+    isSavedLoaded,
     addRelease,
     removeRelease,
     isReleaseSaved,

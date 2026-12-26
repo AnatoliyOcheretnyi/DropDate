@@ -5,7 +5,7 @@ import type { Details, ReleaseInfo } from "../../../shared/lib/release";
 import type { ListType } from "../../../shared/types/releases";
 import { copy } from "../../../shared/lib/strings";
 import { useCountUp } from "../hooks/useCountUp";
-import { ListStatusBar } from "../../../shared/ui/ListStatusBar";
+import { SavedListStatusBar } from "../../../shared/ui/SavedListStatusBar";
 import { TitleDetailsPoster } from "./TitleDetailsPoster";
 import { CoverImage } from "../../../shared/ui/CoverImage";
 import { TrackingStatus } from "./TrackingStatus";
@@ -124,7 +124,7 @@ export function TitleDetailsHero({
                 </div>
               ) : null}
 
-              <ListStatusBar
+              <SavedListStatusBar
                 selected={currentListTypes}
                 onChange={onListChange}
               />

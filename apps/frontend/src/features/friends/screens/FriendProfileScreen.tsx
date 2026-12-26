@@ -65,7 +65,7 @@ function FriendProfileScreenContent() {
     saved: mySaved,
     savedCount,
     setSuggestionLists,
-    getListTypes,
+    getListTypes, isSavedLoaded
   } = useSavedReleases();
   const {
     friendship,
@@ -194,6 +194,7 @@ function FriendProfileScreenContent() {
           view={filters.view}
           readOnly
           onAdd={handleAdd}
+          addWaiting={!isSavedLoaded}
           isAdded={(item) =>
             Boolean(item.tmdbId) && getListTypes(toSuggestion(item)).length > 0
           }

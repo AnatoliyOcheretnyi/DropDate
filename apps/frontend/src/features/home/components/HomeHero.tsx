@@ -14,6 +14,7 @@ import { HeroCountdown } from "./HeroCountdown";
 import { HeroDiscoveryBar } from "./HeroDiscoveryBar";
 
 type Props = {
+  savedLoaded?: boolean;
   spotlight: Suggestion | null;
   /** Everything else the home page loaded, for the "surprise me" die. */
   getListTypes: (suggestion: Suggestion) => ListType[];
@@ -21,6 +22,7 @@ type Props = {
 };
 
 export function HomeHero({
+  savedLoaded = true,
   spotlight,
   getListTypes,
   onChangeLists,
@@ -114,6 +116,7 @@ export function HomeHero({
                 type="button"
                 className="home-hero__cta-primary"
                 onClick={handleTrack}
+                disabled={!savedLoaded} data-saved-wait={!savedLoaded || undefined}
               >
                 <Icon name={isTracked ? "bookmark-check" : "bell-plus"} size={18} />
                 <span>{isTracked ? "У твоєму списку" : "Нагадати про реліз"}</span>

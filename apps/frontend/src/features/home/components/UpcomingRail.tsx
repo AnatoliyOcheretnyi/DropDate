@@ -9,6 +9,7 @@ import { CoverImage } from "../../../shared/ui/CoverImage";
 import { Icon } from "../../../shared/ui/Icon";
 
 type Props = {
+  savedLoaded?: boolean;
   items: Suggestion[];
   isLoading: boolean;
   getListTypes: (suggestion: Suggestion) => ListType[];
@@ -27,6 +28,7 @@ const VISIBLE = 8;
  * other half of the same question -- when does it drop.
  */
 export function UpcomingRail({
+  savedLoaded = true,
   items,
   isLoading,
   getListTypes,
@@ -106,6 +108,7 @@ export function UpcomingRail({
                     <button
                       type="button"
                       className={`new-release__save${isTracked ? " is-saved" : ""}`}
+                      disabled={!savedLoaded} data-saved-wait={!savedLoaded || undefined}
                       onClick={() =>
                         onChangeLists(
                           item,

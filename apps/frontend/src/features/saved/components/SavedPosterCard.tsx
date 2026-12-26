@@ -22,6 +22,7 @@ type Props = {
   readOnly?: boolean;
   /** The single action a read-only card offers — copy the title into my list. */
   onAdd?: (item: SavedRelease) => void;
+  addWaiting?: boolean;
   isAdded?: boolean;
 };
 
@@ -39,6 +40,7 @@ export function SavedPosterCard({
   actionsDisabled,
   readOnly = false,
   onAdd,
+  addWaiting,
   isAdded = false,
 }: Props) {
   const router = useRouter();
@@ -159,7 +161,8 @@ export function SavedPosterCard({
           type="button"
           className={`saved-card-add${isAdded ? " is-added" : ""}`}
           onClick={() => onAdd(item)}
-          disabled={isAdded}
+          disabled={isAdded || addWaiting}
+          data-saved-wait={(!isAdded && addWaiting) || undefined}
         >
           {isAdded ? "✓ Уже в тебе" : "+ Додати собі"}
         </button>

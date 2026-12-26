@@ -66,7 +66,7 @@ function BattleRound({ duel }: { duel?: PlayableDuel }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { user, accessToken } = useAuth();
-  const { getListTypes, toggleListType } = useSavedReleases();
+  const { getListTypes, toggleListType, isSavedLoaded } = useSavedReleases();
   const [isAuthOpen, setIsAuthOpen] = useState(false);
   const [results, setResults] = useState<boolean[]>([]);
   const recordedRef = useRef(false);
@@ -257,6 +257,7 @@ function BattleRound({ duel }: { duel?: PlayableDuel }) {
                 onSelect={() => selectAnswer("left")}
                 onDetails={() => handleDetails(question.left!)}
                 onSave={() => handleSave(question.left!)}
+                savedLoaded={isSavedLoaded}
               />
               <div className="games-vs" aria-hidden="true">
                 VS
@@ -271,6 +272,7 @@ function BattleRound({ duel }: { duel?: PlayableDuel }) {
                 onSelect={() => selectAnswer("right")}
                 onDetails={() => handleDetails(question.right!)}
                 onSave={() => handleSave(question.right!)}
+                savedLoaded={isSavedLoaded}
               />
             </GameStage>
           </div>

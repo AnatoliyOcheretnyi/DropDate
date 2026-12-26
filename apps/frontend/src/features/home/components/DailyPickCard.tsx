@@ -47,6 +47,7 @@ export function DailyPickEmpty() {
 }
 
 type Props = {
+  savedLoaded?: boolean;
   pick: DailyPick;
   saved: boolean;
   action: "none" | "saved" | "disliked";
@@ -66,6 +67,7 @@ type Props = {
  * on top of content the user has already read.
  */
 export function DailyPickCard({
+  savedLoaded = true,
   pick,
   saved,
   action,
@@ -222,7 +224,8 @@ export function DailyPickCard({
             type="button"
             className={`pick-day__btn pick-day__btn--save${isSaved ? " is-active" : ""}`}
             onClick={() => onToggleSave(suggestion)}
-            disabled={busy || action === "disliked"}
+            disabled={busy || action === "disliked" || !savedLoaded}
+            data-saved-wait={!savedLoaded || undefined}
           >
             <Icon name={isSaved ? "bookmark-check" : "bookmark-plus"} size={16} />
             <span>{isSaved ? "Збережено" : "Зберегти"}</span>

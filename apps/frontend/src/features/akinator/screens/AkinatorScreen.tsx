@@ -14,7 +14,7 @@ const TOTAL_STEPS = 20;
 export function AkinatorScreen() {
   const router = useRouter();
   const session = useAkinatorSession();
-  const { addRelease } = useSavedReleases();
+  const { addRelease, isSavedLoaded } = useSavedReleases();
   const guess = session.current?.guess;
   const question = session.current?.question;
 
@@ -86,6 +86,7 @@ export function AkinatorScreen() {
             onWrong={() => session.finish(false)}
             onDetails={() => router.push(`/title/movie/${guess.tmdbId}`)}
             onSave={saveGuess}
+            savedLoaded={isSavedLoaded}
             onRestart={session.start}
           />
         </GameStage>
