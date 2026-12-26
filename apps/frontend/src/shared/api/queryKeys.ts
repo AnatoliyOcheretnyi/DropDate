@@ -16,6 +16,8 @@ export const webQueryKeys = {
   notifications: (userId: string) => ["notifications", userId] as const,
   releaseHistory: (userId: string) => ["release-history", userId] as const,
   saved: (userId: string) => ["saved", userId] as const,
+  calendarDates: (userId: string, ids: string[]) =>
+    ["calendar-dates", userId, ids] as const,
   home: () => ["home"] as const,
   person: (id: number) => ["person", id] as const,
   personPick: (id: number, role: string) => ["person-pick", id, role] as const,

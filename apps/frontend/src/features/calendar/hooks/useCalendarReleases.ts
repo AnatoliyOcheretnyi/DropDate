@@ -9,6 +9,7 @@ import { webQueryKeys } from "../../../shared/api/queryKeys";
 import { useAuth } from "../../../shared/state/auth";
 import type { NotificationsResponse } from "../../notifications/types/notifications";
 import { useSavedReleases } from "../../saved/hooks/useSavedReleases";
+import { fetchCalendarDates } from "../api/calendarDates";
 
 export type CalendarMode = "week" | "month";
 
@@ -16,6 +17,18 @@ export type CalendarMode = "week" | "month";
 // "subscriptions" the calendar is built from. Status lists (favorite/watched/
 // disliked) describe already-consumed titles and are intentionally excluded.
 const SUBSCRIPTION_LISTS: ListType[] = ["follow", "watchlist"];
+// How many undated subscriptions get a fresh date looked up at once.
+const DATE_LOOKUP_LIMIT = 20;
+
+const isSubscription = (item: SavedRelease) =>
+  (item.listTypes?.length ? item.listTypes : (["follow"] as ListType[])).some(
+    (list) => SUBSCRIPTION_LISTS.includes(list)
+  );
+
+const parseDate = (value?: string) => {
+  const parsed = value ? new Date(value) : null;
+  return parsed && !Number.isNaN(parsed.getTime()) ? parsed : null;
+};
 
 export type CalendarEvent = {
   id: string;
@@ -112,6 +125,34 @@ export function useCalendarReleases() {
     staleTime: 1000 * 60,
   });
 
+  // Subscriptions saved before the server filled dates have none. A fresh one
+  // is looked up for this screen only and is never written back.
+  const undated = useMemo(
+    () =>
+      saved
+        .filter(
+          (item) =>
+            isSubscription(item) && item.tmdbId && !parseDate(item.nextRelease)
+        )
+        .sort((a, b) => a.id.localeCompare(b.id))
+        .slice(0, DATE_LOOKUP_LIMIT),
+    [saved]
+  );
+  const datesQuery = useQuery({
+    queryKey: webQueryKeys.calendarDates(
+      user?.id ?? "guest",
+      undated.map((item) => item.id)
+    ),
+    enabled: Boolean(
+      user && accessToken && isRemoteReady && undated.length > 0
+    ),
+    queryFn: ({ signal }) => fetchCalendarDates(undated, signal),
+    staleTime: 1000 * 60 * 60 * 6,
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+  const freshDates = datesQuery.data;
+
   const historyItems = historyQuery.data;
   const canShowHint =
     !isLoading &&
@@ -123,19 +164,19 @@ export function useCalendarReleases() {
   const subscriptionEvents = useMemo<CalendarEvent[]>(() => {
     const collected: CalendarEvent[] = [];
     saved.forEach((item) => {
-      const lists =
-        item.listTypes && item.listTypes.length > 0
-          ? item.listTypes
-          : (["follow"] as ListType[]);
-      if (!lists.some((list) => SUBSCRIPTION_LISTS.includes(list))) {
+      if (!isSubscription(item)) {
         return;
       }
-      if (!item.nextRelease) {
-        return;
-      }
-      const parsed = new Date(item.nextRelease);
-      if (Number.isNaN(parsed.getTime())) {
-        return;
+      let parsed = parseDate(item.nextRelease);
+      let status = item.status;
+      if (!parsed) {
+        // A series may answer with an episode that has already aired.
+        const fresh = parseDate(freshDates?.[item.id]);
+        if (!fresh || startOfDay(fresh) < today) {
+          return;
+        }
+        parsed = fresh;
+        status = "upcoming";
       }
       const localDate = startOfDay(parsed);
       collected.push({
@@ -146,13 +187,13 @@ export function useCalendarReleases() {
         posterUrl: item.posterUrl,
         backdropUrl: item.backdropUrl,
         type: item.type,
-        status: item.status,
+        status,
         date: localDate,
         dateKey: toDateKey(localDate),
       });
     });
     return collected;
-  }, [saved]);
+  }, [saved, freshDates, today]);
 
   const historyEvents = useMemo<CalendarEvent[]>(() => {
     if (!historyItems) {
