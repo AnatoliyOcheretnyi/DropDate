@@ -14,7 +14,7 @@ async function stub(page: Page, options: { finished?: boolean } = {}) {
   const state = { finished: options.finished ?? true, lists: ["watchlist"], failSave: false, saves: 0 };
   await page.route(/image\.tmdb\.org/, (route) => route.abort());
   await page.route("**/api/**", async (route) => {
-    const { pathname } = new URL(route.request().url());
+    const { pathname, searchParams } = new URL(route.request().url());
     const method = route.request().method();
     let json: unknown = { items: [], results: [], movies: [], series: [], anime: [] };
     if (pathname === "/api/auth/refresh")
@@ -36,7 +36,10 @@ async function stub(page: Page, options: { finished?: boolean } = {}) {
       if (method !== "GET") {
         state.saves++;
         if (state.failSave) return route.fulfill({ status: 500, json: {} });
-        state.lists = [route.request().postDataJSON()?.listType ?? "watched"];
+        const removed = searchParams.get("listType");
+        state.lists = method === "DELETE"
+          ? state.lists.filter((list) => list !== removed)
+          : [route.request().postDataJSON().listType];
         json = {};
       } else
         json = { items: [{ id: String(ID), tmdbId: ID, mediaType: "tv", type: "series", title: TITLE, source: "tmdb", status: "released", nextRelease: "", listTypes: state.lists }] };
@@ -88,14 +91,17 @@ test("a status set on home removes the card in place, and a failed save keeps it
   await page.goto("/");
   await markDocument(page);
   await finishedCard(page).getByRole("button", { name: `Опис: ${TITLE}` }).click();
+  // Wait for the saved list: a move out of it is two writes, one that adds and one that removes.
+  await expect(page.locator('.list-status[data-list="watchlist"]').first()).toHaveAttribute("aria-pressed", "true");
   await watched(page).click();
-  await expect.poll(() => state.saves).toBe(1);
+  await expect.poll(() => state.saves).toBe(2);
   await expect(page.getByLabel("Стан збереження")).toContainText("Не збережено");
-  await expect(finishedCard(page)).toHaveCount(1);
 
   state.failSave = false;
-  // The failed write left the button on; the next click takes it off, the one after adds it.
-  if ((await watched(page).getAttribute("aria-pressed")) === "true") await watched(page).click();
+  // After the failed write the button goes back to what the server has.
+  await expect(watched(page)).toHaveAttribute("aria-pressed", "false");
+  await expect(finishedCard(page)).toHaveCount(1);
+  expect(state.saves).toBe(2);
   await watched(page).click();
   await expect(finishedCard(page)).toHaveCount(0);
   expect(await sameDocument(page)).toBe(true);
