@@ -1007,6 +1007,7 @@ main.page--friend-profile {
 .social-list-grid h3 { font-family: var(--font-display); font-size: 1.35rem; }
 .social-list-invite{display:flex;gap:.35rem;margin-top:1rem}.social-list-invite select{min-width:0;flex:1;padding:.45rem;border:1px solid var(--border);border-radius:.6rem;background:var(--surface-1);color:var(--text)}.social-list-invite button{width:34px;border:0;border-radius:.6rem;background:var(--accent);font-weight:900}
 @media(max-width:700px){.social-list-grid{grid-template-columns:1fr}}
+.social-list-invite__error { margin: .5rem 0 0; color: var(--error); font-size: .85rem; }
 
 
 /* ---- friend saved grid ----

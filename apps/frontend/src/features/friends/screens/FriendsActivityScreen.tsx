@@ -6,6 +6,7 @@ import {
   FriendActivityFeed,
   type FriendActivity,
 } from "../components/FriendActivityFeed";
+import { SharedListInvite } from "../components/SharedListInvite";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { AppPageShell } from "../../../widgets/AppPageShell";
@@ -30,7 +31,6 @@ export function FriendsActivityScreen({ initialTab = "activity" }: { initialTab?
   const [tab, setTab] = useState<"activity" | "lists">(initialTab);
   const [name, setName] = useState("");
   const [visibility, setVisibility] = useState("friends");
-  const [invite, setInvite] = useState("");
 
   const activity = useQuery({
     queryKey: ["friend-activity", user?.id],
@@ -66,20 +66,6 @@ export function FriendsActivityScreen({ initialTab = "activity" }: { initialTab?
       void client.invalidateQueries({ queryKey: ["shared-lists", user?.id] });
     },
   });
-  const addMember = async (listId: string) => {
-    if (!invite) return;
-    await fetch("/api/social/lists/members", {
-      method: "POST",
-      headers: {
-        authorization: `Bearer ${accessToken}`,
-        "content-type": "application/json",
-      },
-      body: JSON.stringify({ listId, userId: invite, role: "editor" }),
-    });
-    setInvite("");
-    void client.invalidateQueries({ queryKey: ["shared-lists", user?.id] });
-  };
-
   return (
     <main className="page page--friends">
       <AppPageShell
@@ -172,25 +158,13 @@ export function FriendsActivityScreen({ initialTab = "activity" }: { initialTab?
                         Публічне посилання
                       </a>
                     ) : null}
-                    <div className="social-list-invite">
-                      <select
-                        value={invite}
-                        onChange={(event) => setInvite(event.target.value)}
-                      >
-                        <option value="">Додати друга</option>
-                        {friends.map((friend) => (
-                          <option key={friend.user.id} value={friend.user.id}>
-                            {friend.user.username || friend.user.email}
-                          </option>
-                        ))}
-                      </select>
-                      <button
-                        disabled={!invite}
-                        onClick={() => void addMember(list.ID)}
-                      >
-                        +
-                      </button>
-                    </div>
+                    <SharedListInvite
+                      key={user.id}
+                      userId={user.id}
+                      listId={list.ID}
+                      listName={list.Name}
+                      friends={friends}
+                    />
                   </article>
                 ))}
               </div>

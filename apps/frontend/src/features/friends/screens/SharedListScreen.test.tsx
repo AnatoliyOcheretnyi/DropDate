@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import ActivityPage from "../../../../app/friends/activity/page";
@@ -152,17 +152,15 @@ it("opens the lists tab with separate public and invite controls", async () => {
   for (const label of ["Приватний", "Для друзів", "Публічний"]) {
     expect(screen.getAllByText(label)).toHaveLength(2);
   }
-  const invite = vi.fn().mockResolvedValue({ ok: true });
-  vi.stubGlobal("fetch", invite);
   const select = screen.getAllByDisplayValue("Додати друга")[0];
-  const button = screen.getAllByRole("button", { name: "+" })[0];
+  const button = screen.getByRole("button", { name: "Додати друга до списку «Вечір»" });
   expect(select.closest("a")).toBeNull();
   expect(button.closest("a")).toBeNull();
   fireEvent.change(select, { target: { value: "b" } });
   fireEvent.click(button);
-  expect(invite).toHaveBeenCalledWith(
-    "/api/social/lists/members", expect.objectContaining({ method: "POST" }),
-  );
+  await waitFor(() => expect(api.items).toHaveBeenCalledWith(
+    "/api/social/lists/members", expect.objectContaining({ method: "POST" }), "alice",
+  ));
 });
 
 it("refreshes the open list after adding a title", async () => {
