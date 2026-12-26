@@ -1,5 +1,14 @@
 import type { Suggestion } from "../src/shared/lib/release";
 import { HomeScreen } from "../src/features/home/screens/HomeScreen";
+import { siteDescription, siteUrl } from "./site";
+
+const website = {
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  name: "DropDate",
+  url: new URL("/", siteUrl).href,
+  description: siteDescription,
+};
 
 const DEFAULT_BACKEND_URL = "http://localhost:8080";
 
@@ -120,13 +129,21 @@ export default async function HomePage() {
   );
 
   return (
-    <HomeScreen
-      sections={{
-        upcoming,
-        popularMovies,
-        popularSeries,
-        topRated,
-      }}
-    />
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(website).replace(/</g, "\\u003c"),
+        }}
+      />
+      <HomeScreen
+        sections={{
+          upcoming,
+          popularMovies,
+          popularSeries,
+          topRated,
+        }}
+      />
+    </>
   );
 }

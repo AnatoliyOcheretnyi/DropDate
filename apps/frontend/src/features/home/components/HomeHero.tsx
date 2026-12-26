@@ -95,9 +95,9 @@ export function HomeHero({
               <span>ГОЛОВНА ПРЕМʼЄРА СЕЗОНУ</span>
             </p>
 
-            <h1 id="home-hero-title" className="home-hero__title">
+            <h2 id="home-hero-title" className="home-hero__title">
               {spotlight.title}
-            </h1>
+            </h2>
 
             <ul className="home-hero__meta">
               {metaChips.map((chip) => (

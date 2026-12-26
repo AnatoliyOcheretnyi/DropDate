@@ -69,7 +69,18 @@ const uniqueSuggestions = (items: Suggestion[]) => {
   });
 };
 
-function HomeScreenContent({ sections }: Props) {
+function SavedRedirect() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  useEffect(() => {
+    if (searchParams.get("view") === "saved") {
+      router.push("/saved");
+    }
+  }, [searchParams, router]);
+  return null;
+}
+
+export function HomeScreen({ sections }: Props) {
   const [title, setTitle] = useState("");
   const isLoading = false;
   const [selectedSuggestion, setSelectedSuggestion] =
@@ -79,7 +90,6 @@ function HomeScreenContent({ sections }: Props) {
   const blurTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const { toasts, pushToast, dismissToast } = useToasts();
   const router = useRouter();
-  const searchParams = useSearchParams();
   const handleClearSelection = useCallback(() => {
     setSelectedSuggestion(null);
   }, []);
@@ -170,11 +180,6 @@ function HomeScreenContent({ sections }: Props) {
   );
 
   const shouldShowTrending = !selectedSuggestion;
-  useEffect(() => {
-    if (searchParams.get("view") === "saved") {
-      router.push("/saved");
-    }
-  }, [searchParams, router]);
 
   const handleSearchToggle = () => {
     setIsSearchOpen((prev) => !prev);
@@ -199,6 +204,10 @@ function HomeScreenContent({ sections }: Props) {
 
   return (
     <main className="page page--home">
+      <h1 className="visually-hidden">DropDate — дати виходу фільмів і серіалів</h1>
+      <Suspense fallback={null}>
+        <SavedRedirect />
+      </Suspense>
       <AppPageShell
         active="home"
         savedCount={saved.length}
@@ -227,7 +236,9 @@ function HomeScreenContent({ sections }: Props) {
           isSuggestionSaved,
         }}
       >
-        <TasteOnboarding emphasis="overlay" />
+        <Suspense fallback={null}>
+          <TasteOnboarding emphasis="overlay" />
+        </Suspense>
         <HomeHero
           spotlight={spotlight}
           getListTypes={getListTypes}
@@ -366,10 +377,3 @@ function HomeScreenContent({ sections }: Props) {
   );
 }
 
-export function HomeScreen(props: Props) {
-  return (
-    <Suspense fallback={<main className="page" />}>
-      <HomeScreenContent {...props} />
-    </Suspense>
-  );
-}

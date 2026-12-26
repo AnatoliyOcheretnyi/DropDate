@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 import type { ListType } from "../../../shared/types/releases";
 import type { Suggestion } from "../../../shared/lib/release";
 import { useSavedReleases } from "../../saved/hooks/useSavedReleases";
@@ -52,17 +52,28 @@ const toDateKey = (date: Date) =>
 
 const stripDot = (value: string) => value.replace(/\.$/, "");
 
+const noSubscription = () => () => {};
+const currentDayKey = () => toDateKey(new Date());
+const unknownDayKey = () => null;
+
 /**
  * The seven days starting today, filled from the user's tracked titles.
  *
  * This is a rolling window, not the Monday-based calendar week the /calendar
  * screen shows: on the home page "what's coming" should start now, not on a
  * Monday that may already be behind.
+ *
+ * The page HTML is cached, so it can be read on a later day or in another time
+ * zone than the one that built it. The dates stay blank there and appear in the
+ * browser; otherwise React reports a hydration mismatch and redraws the page.
  */
 export function useWeekAhead() {
   const { saved, isReady } = useSavedReleases();
 
+  const dayKey = useSyncExternalStore(noSubscription, currentDayKey, unknownDayKey);
+
   return useMemo(() => {
+    const isDayKnown = dayKey !== null;
     const today = startOfDay(new Date());
     const todayKey = toDateKey(today);
     const horizon = addDays(today, DAYS - 1);
@@ -117,8 +128,11 @@ export function useWeekAhead() {
       return {
         dateKey,
         date,
-        weekdayLabel: stripDot(WEEKDAY_FMT.format(date)).toUpperCase(),
-        dayLabel: DAY_FMT.format(date),
+        // A non-breaking space keeps the line height until the day is known.
+        weekdayLabel: isDayKnown
+          ? stripDot(WEEKDAY_FMT.format(date)).toUpperCase()
+          : "\u00a0",
+        dayLabel: isDayKnown ? DAY_FMT.format(date) : "\u00a0",
         isToday: dateKey === todayKey,
         // Two per day, as designed -- more would make the columns ragged.
         events: (byDay.get(dateKey) ?? []).slice(0, 2),
@@ -126,5 +140,5 @@ export function useWeekAhead() {
     });
 
     return { days, trackedCount, nearestRelease: nearest as Date | null, isReady };
-  }, [saved, isReady]);
+  }, [saved, isReady, dayKey]);
 }
