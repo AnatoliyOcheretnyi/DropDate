@@ -1,10 +1,9 @@
 import { Suspense } from "react";
 import { WorldScreen } from "../../src/features/world/WorldScreen";
-export const metadata = {
-  title: "Світ кіно",
-  description:
-    "Обертай глобус, досліджуй кінематограф країн та знаходь фільми для себе.",
-};
+import { pageMetadata } from "../../src/shared/lib/pageMetadata";
+
+export const metadata = pageMetadata("/world");
+
 export default function WorldPage() {
   return (
     <Suspense

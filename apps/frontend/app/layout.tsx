@@ -36,7 +36,6 @@ export const metadata: Metadata = {
     "серіали",
     "фільми",
     "наступний реліз",
-    "TMDB",
     "коли вийде серія"
   ],
   alternates: {

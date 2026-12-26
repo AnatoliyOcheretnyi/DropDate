@@ -1,0 +1,105 @@
+import type { Metadata } from "next";
+
+const pages = {
+  "/mood": {
+    title: "Фільм за настроєм",
+    description:
+      "Відповідай на кілька запитань про настрій, час і компанію, щоб підібрати фільм.",
+  },
+  "/bridge": {
+    title: "Міст між кінокультурами",
+    description:
+      "Увійди, щоб переглянути добірку фільмів із різних країн і вибрати, з чого почати знайомство з їхнім кіно.",
+  },
+  "/world": {
+    title: "Світ кіно",
+    description:
+      "Обертай глобус, обери країну й досліджуй її кіно.",
+  },
+  "/vibe": {
+    title: "Пошук за асоціацією",
+    description:
+      "Опиши своїми словами, що хочеш подивитись, і знайди фільм або серіал.",
+  },
+  "/changelog": {
+    title: "Що нового на сайті",
+    description:
+      "Переглянь, що змінилося у вебверсії DropDate з кожним оновленням.",
+  },
+  "/calendar": {
+    title: "Календар виходів",
+    description:
+      "Подивись, коли виходять фільми й нові серії серіалів із твоїх підписок.",
+  },
+  "/games": {
+    title: "Зала кіноігор",
+    description:
+      "Обери гру й перевір, як добре ти пам’ятаєш кадри, акторів і дати виходу фільмів.",
+  },
+  "/games/people": {
+    title: "Люди кіно",
+    description:
+      "Поєднуй акторів і режисерів із фільмами, над якими вони працювали.",
+  },
+  "/games/akinator": {
+    title: "Кіноакінатор",
+    description:
+      "Задумай фільм і відповідай на запитання. Гра спробує вгадати його за твоїми відповідями.",
+  },
+  "/games/battle": {
+    title: "Кінодуель",
+    description:
+      "Порівняй два фільми й вгадай, який вийшов раніше або має вищий рейтинг.",
+  },
+  "/games/blitz": {
+    title: "Вгадай за кадром",
+    description:
+      "Переглянь десять кадрів і спробуй впізнати фільм за кожним із них.",
+  },
+  "/games/wheel": {
+    title: "Колесо вечора",
+    description:
+      "Увійди й крутни колесо. Воно обере для тебе щось на вечір зі списку «Хочу подивитись».",
+  },
+  "/games/friend-taste": {
+    title: "Смак друга",
+    description:
+      "Увійди у свій акаунт, обери друга й вгадай, який із двох фільмів він оцінив вище.",
+  },
+  "/games/year": {
+    title: "Вгадай рік",
+    description:
+      "Спробуй вгадати, у якому році вийшов кожен фільм.",
+  },
+  "/games/timeline": {
+    title: "Хронологія кіно",
+    description:
+      "Розстав фільми за датою виходу від найстарішого до найновішого.",
+  },
+};
+
+export function pageMetadata(path: keyof typeof pages): Metadata {
+  const { title, description } = pages[path];
+  const cardTitle = `${title} — DropDate`;
+
+  return {
+    title,
+    description,
+    alternates: { canonical: path },
+    openGraph: {
+      type: "website",
+      locale: "uk_UA",
+      siteName: "DropDate",
+      url: path,
+      title: cardTitle,
+      description,
+      images: ["/opengraph-image"],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: cardTitle,
+      description,
+      images: ["/twitter-image"],
+    },
+  };
+}
