@@ -10,6 +10,7 @@ import {
   searchFriends,
   sendFriendRequest,
 } from "../api/friends";
+import type { Friendship } from "../model/friends";
 
 export type FriendsTab = "friends" | "incoming" | "outgoing";
 
@@ -38,6 +39,9 @@ export function useFriendsScreen() {
       await refresh();
     },
   });
+  // The results belong to the debounced text, which can lag behind the field.
+  const add = (user: Friendship["user"]) =>
+    send.mutateAsync({ query: user.username || debounced, userId: user.id });
   const respond = useMutation({
     mutationFn: ({ id, accept }: { id: string; accept: boolean }) =>
       respondFriendRequest(id, accept),
@@ -64,6 +68,7 @@ export function useFriendsScreen() {
     friends,
     results,
     send,
+    add,
     respond,
     remove,
   };

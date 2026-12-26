@@ -17,11 +17,12 @@ export async function searchFriends(query: string, signal?: AbortSignal) {
   return response.results ?? [];
 }
 
-export const sendFriendRequest = (query: string) =>
+/** `query` is what finds the person, `userId` picks them among the results. */
+export const sendFriendRequest = (target: { query: string; userId: string }) =>
   apiRequest<Friendship>("/friends/requests", {
     method: "POST",
     auth: true,
-    body: { query },
+    body: target,
   });
 export const respondFriendRequest = (friendshipId: string, accept: boolean) =>
   apiRequest<void>("/friends/requests/respond", {

@@ -93,22 +93,22 @@ export function FriendsScreen() {
         <View style={styles.results}>
           {vm.results.data?.map((result) => (
             <View key={result.user.id} style={styles.resultRow}>
-              <Avatar name={result.user.username || result.user.email} />
+              <Avatar name={displayName(result.user)} />
               <View style={styles.grow}>
-                <Text style={styles.name}>
-                  {result.user.username || "Без нікнейму"}
-                </Text>
-                <Text numberOfLines={1} style={styles.meta}>
-                  {result.user.email}
-                </Text>
+                <Text style={styles.name}>{displayName(result.user)}</Text>
+                {result.user.email ? (
+                  <Text numberOfLines={1} style={styles.meta}>
+                    {result.user.email}
+                  </Text>
+                ) : null}
               </View>
               <MotionPressable
                 disabled={result.status !== "none" || vm.send.isPending}
-                accessibilityLabel={`Додати ${result.user.username}`}
+                accessibilityLabel={`Додати ${displayName(result.user)}`}
                 style={styles.smallButton}
                 onPress={() =>
-                  void vm.send
-                    .mutateAsync(result.user.username || result.user.email)
+                  void vm
+                    .add(result.user)
                     .catch((error) =>
                       Alert.alert("Не вдалося надіслати запит", error.message),
                     )
@@ -201,6 +201,10 @@ export function FriendsScreen() {
   );
 }
 
+function displayName(user: Friendship["user"]) {
+  return user.username || user.email || "Користувач";
+}
+
 function Avatar({ name }: { name: string }) {
   const { colors } = useTheme();
   return (
@@ -236,16 +240,16 @@ function FriendRow({
         style={styles.friendIdentity}
         onPress={onOpen}
       >
-        <Avatar name={item.user.username || item.user.email} />
+        <Avatar name={displayName(item.user)} />
         <View style={styles.grow}>
-          <Text style={styles.name}>
-            {item.user.username || "Без нікнейму"}
-          </Text>
-          <Text style={styles.meta}>
-            {tab === "friends"
-              ? `${item.savedTitles ?? 0} у списках · ${item.mutualTitles ?? 0} спільних`
-              : item.user.email}
-          </Text>
+          <Text style={styles.name}>{displayName(item.user)}</Text>
+          {tab === "friends" || item.user.email ? (
+            <Text style={styles.meta}>
+              {tab === "friends"
+                ? `${item.savedTitles ?? 0} у списках · ${item.mutualTitles ?? 0} спільних`
+                : item.user.email}
+            </Text>
+          ) : null}
         </View>
         {tab === "friends" ? (
           <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
