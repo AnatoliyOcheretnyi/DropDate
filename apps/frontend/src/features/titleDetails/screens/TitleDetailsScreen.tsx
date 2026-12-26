@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { AppPageShell } from "../../../widgets/AppPageShell";
 import { SearchResultsGrid } from "../../../widgets/SearchResultsGrid";
@@ -18,7 +19,12 @@ import { RecommendToFriend } from "../components/RecommendToFriend";
 import { EpisodeTracker } from "../components/EpisodeTracker";
 import { AddToSharedList } from "../components/AddToSharedList";
 
-export function TitleDetailsScreen() {
+type Props = {
+  /** Takes the place of the skeleton until the first data arrives. */
+  initialContent?: ReactNode;
+};
+
+export function TitleDetailsScreen({ initialContent }: Props) {
   const router = useRouter();
   const {
     blurTimeoutRef,
@@ -112,38 +118,40 @@ export function TitleDetailsScreen() {
       >
         <div className="details-page-layer">
           {isLoading && !details ? (
-            <>
-              <section className="details-hero details-hero--skeleton">
-                <div className="details-inner">
-                  <div className="details-layout">
-                    <div className="details-main">
-                      <div className="skeleton-line skeleton-line--tiny skeleton-block" />
-                      <div className="skeleton-line skeleton-line--title skeleton-block" />
-                      <div className="skeleton-line skeleton-line--subtitle skeleton-block" />
-                      <div className="skeleton-line skeleton-block" />
-                      <div className="skeleton-line skeleton-block" />
-                      <div className="skeleton-line skeleton-line--short skeleton-block" />
-                      <div className="skeleton-button skeleton-block" />
+            initialContent ?? (
+              <>
+                <section className="details-hero details-hero--skeleton">
+                  <div className="details-inner">
+                    <div className="details-layout">
+                      <div className="details-main">
+                        <div className="skeleton-line skeleton-line--tiny skeleton-block" />
+                        <div className="skeleton-line skeleton-line--title skeleton-block" />
+                        <div className="skeleton-line skeleton-line--subtitle skeleton-block" />
+                        <div className="skeleton-line skeleton-block" />
+                        <div className="skeleton-line skeleton-block" />
+                        <div className="skeleton-line skeleton-line--short skeleton-block" />
+                        <div className="skeleton-button skeleton-block" />
+                      </div>
+                      <div className="details-release-panel skeleton-block" />
                     </div>
-                    <div className="details-release-panel skeleton-block" />
                   </div>
-                </div>
-              </section>
-              <section className="details-body details-section">
-                <div className="details-info-card skeleton-block" />
-                <div className="details-info-card skeleton-block" />
-              </section>
-              <section className="details-cast details-section">
-                <div className="cast-slider">
-                  {Array.from({ length: 8 }).map((_, index) => (
-                    <div key={index} className="cast-card cast-card--skeleton">
-                      <div className="cast-card-photo skeleton-block" />
-                      <div className="skeleton-line skeleton-line--short skeleton-block" />
-                    </div>
-                  ))}
-                </div>
-              </section>
-            </>
+                </section>
+                <section className="details-body details-section">
+                  <div className="details-info-card skeleton-block" />
+                  <div className="details-info-card skeleton-block" />
+                </section>
+                <section className="details-cast details-section">
+                  <div className="cast-slider">
+                    {Array.from({ length: 8 }).map((_, index) => (
+                      <div key={index} className="cast-card cast-card--skeleton">
+                        <div className="cast-card-photo skeleton-block" />
+                        <div className="skeleton-line skeleton-line--short skeleton-block" />
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              </>
+            )
           ) : details ? (
             <>
               <TitleDetailsHero

@@ -41,7 +41,7 @@ export const metadata: Metadata = {
     "коли вийде серія"
   ],
   alternates: {
-    canonical: "/"
+    canonical: "./"
   },
   manifest: "/manifest.webmanifest",
   // The bare mark has a transparent ground, so it cannot serve as a favicon on
@@ -58,7 +58,6 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     locale: "uk_UA",
-    url: "/",
     siteName: "DropDate",
     title: "DropDate — дізнайся дату наступного релізу серіалів і фільмів",
     description:

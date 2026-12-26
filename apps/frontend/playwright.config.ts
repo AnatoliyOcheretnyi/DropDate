@@ -20,6 +20,9 @@ export default defineConfig({
     url: `http://127.0.0.1:${port}`,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
+    // e2e stubs data in the browser only, so server-side requests must fail at
+    // once instead of reaching whatever listens on 8080.
+    env: { BACKEND_URL: "http://127.0.0.1:9" },
   },
   projects: [
     { name: "chromium", use: { ...devices["Desktop Chrome"] } },
