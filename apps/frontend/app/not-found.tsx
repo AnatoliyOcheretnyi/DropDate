@@ -1,4 +1,9 @@
+import type { Metadata } from "next";
 import Link from "next/link";
+
+// Next adds its own noindex to a 404. Without this the root layout's
+// "index, follow" stands next to it.
+export const metadata: Metadata = { robots: null };
 
 export default function NotFound() {
   return (
