@@ -367,7 +367,45 @@ func (s *Store) ListFollowSubscriptions(ctx context.Context) ([]FollowItem, erro
 	return items, nil
 }
 
+// querier is what a write needs: the database itself or a transaction on it.
+type querier interface {
+	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+}
+
 func (s *Store) Upsert(ctx context.Context, input UpsertInput) (Title, error) {
+	return upsert(ctx, s.db, input)
+}
+
+// ReplaceStatus saves a verdict and removes the other ones of the title in one
+// transaction, so that a failed save keeps the old verdict.
+func (s *Store) ReplaceStatus(ctx context.Context, input UpsertInput) (Title, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return Title{}, err
+	}
+	defer tx.Rollback()
+	// Two replacements of one title would each miss the other's new row, so they
+	// take turns until commit.
+	if _, err := tx.ExecContext(ctx, `select pg_advisory_xact_lock(hashtextextended($1, 0))`,
+		fmt.Sprintf("saved:%s:%d:%s", input.UserID, input.TMDBID, strings.TrimSpace(strings.ToLower(input.MediaType))),
+	); err != nil {
+		return Title{}, err
+	}
+	if err := removeStatusLists(ctx, tx, input.UserID, input.TMDBID, input.MediaType, input.ListType); err != nil {
+		return Title{}, err
+	}
+	item, err := upsert(ctx, tx, input)
+	if err != nil {
+		return Title{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return Title{}, err
+	}
+	return item, nil
+}
+
+func upsert(ctx context.Context, db querier, input UpsertInput) (Title, error) {
 	mediaType := strings.TrimSpace(strings.ToLower(input.MediaType))
 	if mediaType != "movie" && mediaType != "tv" {
 		return Title{}, ErrInvalidMediaType
@@ -425,7 +463,7 @@ func (s *Store) Upsert(ctx context.Context, input UpsertInput) (Title, error) {
 
 	var rowListType sql.NullString
 	var genresValue sql.NullString
-	err := s.db.QueryRowContext(ctx, `
+	err := db.QueryRowContext(ctx, `
 		insert into saved_titles (
 			user_id, tmdb_id, media_type, list_type, title, next_release, status,
 			poster_url, backdrop_url, user_rating, watch_count, last_watched_at,
@@ -553,13 +591,13 @@ func (s *Store) Delete(ctx context.Context, userID string, tmdbID int, mediaType
 	return err
 }
 
-func (s *Store) RemoveStatusLists(ctx context.Context, userID string, tmdbID int, mediaType string, keepType string) error {
+func removeStatusLists(ctx context.Context, db querier, userID string, tmdbID int, mediaType string, keepType string) error {
 	mediaType = strings.TrimSpace(strings.ToLower(mediaType))
 	keepType = normalizeListType(keepType)
 	if keepType == "" {
 		return nil
 	}
-	_, err := s.db.ExecContext(ctx, `
+	_, err := db.ExecContext(ctx, `
 		delete from saved_titles
 		where user_id = $1 and tmdb_id = $2 and media_type = $3
 		  and list_type in ('favorite', 'liked', 'watched', 'disliked')

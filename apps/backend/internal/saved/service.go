@@ -47,9 +47,7 @@ func (s *Service) Upsert(ctx context.Context, input UpsertInput) (Title, error) 
 		if input.NextRelease == nil {
 			s.carryDate(ctx, &input)
 		}
-		if err := s.store.RemoveStatusLists(ctx, input.UserID, input.TMDBID, input.MediaType, input.ListType); err != nil {
-			return Title{}, err
-		}
+		return s.store.ReplaceStatus(ctx, input)
 	}
 	return s.store.Upsert(ctx, input)
 }
