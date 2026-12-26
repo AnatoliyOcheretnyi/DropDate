@@ -6,6 +6,7 @@ import { CastSlider } from "../components/CastSlider";
 import { TitleDetailsHero } from "../components/TitleDetailsHero";
 
 vi.mock("../components/TrackingStatus", () => ({ TrackingStatus: () => null }));
+vi.mock("../../../shared/ui/SavedListStatusBar", () => ({ SavedListStatusBar: () => null }));
 
 const recommendations = [
   { id: 8, mediaType: "movie", title: "Маяк".repeat(60) },
