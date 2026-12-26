@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef } from "react";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
 import type { CastMember } from "../../../shared/lib/release";
 import { CoverImage } from "../../../shared/ui/CoverImage";
 
@@ -11,7 +11,6 @@ type Props = {
 
 export function CastSlider({ cast }: Props) {
   const scrollerRef = useRef<HTMLDivElement>(null);
-  const router = useRouter();
 
   if (!cast || cast.length === 0) {
     return null;
@@ -54,14 +53,11 @@ export function CastSlider({ cast }: Props) {
       <div className="cast-viewport">
         <div className="cast-slider" ref={scrollerRef}>
           {cast.map((member, index) => (
-            <button
-              type="button"
+            <Link
+              href={`/person/${member.tmdbId}?role=actor`}
               key={member.tmdbId}
               className="cast-card cast-card--link"
               style={{ ["--card-index" as string]: index }}
-              onClick={() =>
-                router.push(`/person/${member.tmdbId}?role=actor`)
-              }
               title={member.name}
             >
               <div className="cast-card-photo">
@@ -77,7 +73,7 @@ export function CastSlider({ cast }: Props) {
               {member.character ? (
                 <span className="cast-card-character">{member.character}</span>
               ) : null}
-            </button>
+            </Link>
           ))}
         </div>
       </div>

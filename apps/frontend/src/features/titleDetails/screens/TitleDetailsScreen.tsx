@@ -199,9 +199,6 @@ export function TitleDetailsScreen({ initialContent }: Props) {
                 <SearchResultsGrid
                   items={recommendations}
                   isLoading={isLoading}
-                  onSelect={(item) =>
-                    router.push(`/title/${item.mediaType}/${item.id}`)
-                  }
                   getListTypes={getListTypes}
                   onChangeLists={handleRecommendationListChange}
                   title={copy.sections.similarTitles}

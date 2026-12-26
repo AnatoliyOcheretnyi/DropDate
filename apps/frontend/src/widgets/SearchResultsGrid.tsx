@@ -9,7 +9,7 @@ import { PosterCard } from "../shared/ui/PosterCard";
 type Props = {
   items: Suggestion[];
   isLoading: boolean;
-  onSelect: (suggestion: Suggestion) => void;
+  onSelect?: (suggestion: Suggestion) => void;
   getListTypes: (suggestion: Suggestion) => ListType[];
   onChangeLists?: (suggestion: Suggestion, next: ListType[]) => void;
   title?: string;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import Link from "next/link";
 import type { Details, ReleaseInfo } from "../../../shared/lib/release";
 import type { ListType } from "../../../shared/types/releases";
 import { copy } from "../../../shared/lib/strings";
@@ -31,7 +31,6 @@ export function TitleDetailsHero({
   formatDate,
   yearFromDate,
 }: Props) {
-  const router = useRouter();
   const mediaLabel =
     details.mediaType === "movie" ? copy.mediaType.movie : copy.mediaType.series;
   const year = yearFromDate(details.releaseDate || details.firstAirDate);
@@ -195,13 +194,10 @@ export function TitleDetailsHero({
                 </span>
                 <div className="details-director-card__list">
                   {directors.map((person) => (
-                    <button
-                      type="button"
+                    <Link
+                      href={`/person/${person.tmdbId}?role=director`}
                       key={person.tmdbId}
                       className="details-director details-director--link"
-                      onClick={() =>
-                        router.push(`/person/${person.tmdbId}?role=director`)
-                      }
                       title={person.name}
                     >
                       <div className="details-director__photo">
@@ -223,7 +219,7 @@ export function TitleDetailsHero({
                             : "Режисер фільму"}
                         </span>
                       </div>
-                    </button>
+                    </Link>
                   ))}
                 </div>
               </div>

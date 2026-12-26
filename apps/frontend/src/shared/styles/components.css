@@ -260,13 +260,30 @@ dd.date span:last-child {
   contain: layout paint;
 }
 
+.poster-card__link {
+  position: absolute;
+  inset: 0;
+}
+
+.poster-card--linked > :is(.poster-card__content, .list-badges),
+.poster-card--linked::before,
+.poster-card--linked::after {
+  pointer-events: none;
+}
+
+.poster-card__link:focus-visible {
+  outline: none;
+}
+
 .poster-card:hover::after,
-.poster-card:focus-visible::after {
+.poster-card:focus-visible::after,
+.poster-card:has(.poster-card__link:focus-visible)::after {
   border-color: rgba(115, 240, 193, 0.65);
 }
 
 .poster-card:hover img,
-.poster-card:focus-visible img {
+.poster-card:focus-visible img,
+.poster-card:has(.poster-card__link:focus-visible) img {
   transform: scale(1.06);
   filter: saturate(1.08);
 }
@@ -949,7 +966,8 @@ dd.date span:last-child {
 }
 
 .movie-card-surface { position: relative; cursor: pointer; font-family: inherit; }
-.movie-card-surface:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.movie-card-surface:focus-visible,
+.poster-card:has(.poster-card__link:focus-visible) { outline: 2px solid var(--accent); outline-offset: 3px; }
 .movie-card-surface.calendar-event-card,
 .movie-card-surface.calendar-event-pill { padding-right: 42px; }
 .movie-card-surface .card-info-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

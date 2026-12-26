@@ -1677,3 +1677,13 @@
 .episode-tracker__grid p.episode-tracker__current.is-here:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .episode-tracker__shot .episode-tracker__row-error { position: absolute; z-index: 2; left: .65rem; bottom: .65rem; display: flex; align-items: center; box-sizing: border-box; max-width: calc(100% - 66px); min-height: 28px; margin: 0; padding: .3rem .65rem; border: 1px solid var(--border); border-radius: .9rem; background: rgba(7,17,26,.92); color: var(--text); font-size: .72rem; line-height: 1.3; }
 .episode-tracker__error { margin: 0 1rem .8rem; color: var(--text-muted); }
+
+a.cast-card--link,
+a.details-director--link {
+  text-decoration: none;
+}
+
+/* The padding these cards had as buttons, so the row keeps its place. */
+a.cast-card--link {
+  padding: 1px 6px;
+}
