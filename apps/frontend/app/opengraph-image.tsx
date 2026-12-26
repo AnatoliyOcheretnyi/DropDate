@@ -26,7 +26,7 @@ export default function OpenGraphImage() {
           Дізнайся дату наступного релізу серіалів і фільмів.
         </div>
         <div style={{ fontSize: 22, marginTop: 30, color: "#69f0ae" }}>
-          Пошук по TMDB · Підказки · Постери · Збережений список
+          Дати виходу фільмів і серіалів
         </div>
       </div>
     ),

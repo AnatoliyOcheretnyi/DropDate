@@ -1,13 +1,12 @@
 import type { MetadataRoute } from "next";
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://drop-date.com";
+import { siteDescription, siteTitle, siteUrl } from "./site";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "DropDate — дізнайся дату наступного релізу",
+    name: siteTitle,
     short_name: "DropDate",
-    description:
-      "DropDate підказує дату наступного релізу серіалів і фільмів. Пошук по TMDB, постери та збережений список.",
+    description: siteDescription,
     start_url: siteUrl,
     scope: siteUrl,
     display: "standalone",

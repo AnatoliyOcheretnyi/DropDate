@@ -3,6 +3,7 @@ import { Manrope, Rubik } from "next/font/google";
 import "./globals.css";
 import { Footer } from "../src/widgets/Footer";
 import { Providers } from "./providers";
+import { siteDescription, siteTitle, siteUrl } from "./site";
 
 const manrope = Manrope({
   subsets: ["latin", "cyrillic"],
@@ -12,7 +13,6 @@ const rubik = Rubik({
   subsets: ["latin", "cyrillic"],
   variable: "--font-display",
 });
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://drop-date.com";
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -24,11 +24,10 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default: "DropDate — дізнайся дату наступного релізу серіалів і фільмів",
+    default: siteTitle,
     template: "%s — DropDate"
   },
-  description:
-    "DropDate підказує дату наступного релізу серіалу чи фільму. Пошук через TMDB, швидкі підказки, грід постерів і список збережених.",
+  description: siteDescription,
   applicationName: "DropDate",
   category: "entertainment",
   keywords: [
@@ -59,15 +58,13 @@ export const metadata: Metadata = {
     type: "website",
     locale: "uk_UA",
     siteName: "DropDate",
-    title: "DropDate — дізнайся дату наступного релізу серіалів і фільмів",
-    description:
-      "Пошук по TMDB, швидкі підказки, грід постерів і список збережених. Дізнавайся, коли вийде нова серія."
+    title: siteTitle,
+    description: siteDescription
   },
   twitter: {
     card: "summary_large_image",
-    title: "DropDate — дізнайся дату наступного релізу серіалів і фільмів",
-    description:
-      "Пошук по TMDB, швидкі підказки, грід постерів і список збережених. Дізнавайся, коли вийде нова серія."
+    title: siteTitle,
+    description: siteDescription
   },
   robots: {
     index: true,
