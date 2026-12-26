@@ -35,14 +35,17 @@ export async function searchFriends(
   return Array.isArray(response.payload?.results) ? response.payload.results : [];
 }
 
+/** `query` is what finds the person, `userId` picks them among the results. */
+export type FriendRequestTarget = { query: string; userId: string };
+
 export async function sendFriendRequest(
   accessToken: string,
-  query: string
+  target: FriendRequestTarget
 ): Promise<Friendship> {
   const response = await requestApi<Friendship>({
     url: "/api/friends/requests",
     method: "POST",
-    data: { query },
+    data: target,
     headers: { ...authHeader(accessToken), "Content-Type": "application/json" },
   });
 

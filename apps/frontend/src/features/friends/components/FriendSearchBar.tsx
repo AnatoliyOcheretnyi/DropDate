@@ -4,7 +4,10 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { FriendAvatar } from "./FriendAvatar";
 import type { RelationshipStatus } from "../../../shared/types/friends";
-import type { FriendSearchResult } from "../api/friendsApi";
+import type {
+  FriendRequestTarget,
+  FriendSearchResult,
+} from "../api/friendsApi";
 
 type Props = {
   query: string;
@@ -13,7 +16,7 @@ type Props = {
   isSearching: boolean;
   hasSearched: boolean;
   minQueryLength: number;
-  onSendRequest: (query: string) => Promise<unknown>;
+  onSendRequest: (target: FriendRequestTarget) => Promise<unknown>;
   onViewRequests: () => void;
   error?: string;
 };
@@ -27,11 +30,13 @@ const STATUS_LABEL: Record<RelationshipStatus, string> = {
 
 function ResultRow({
   result,
+  query,
   onSendRequest,
   onViewRequests,
 }: {
   result: FriendSearchResult;
-  onSendRequest: (query: string) => Promise<unknown>;
+  query: string;
+  onSendRequest: (target: FriendRequestTarget) => Promise<unknown>;
   onViewRequests: () => void;
 }) {
   const [sent, setSent] = useState(false);
@@ -39,12 +44,14 @@ function ResultRow({
   const [error, setError] = useState<string | null>(null);
   const status = sent ? "pending_outgoing" : result.status;
   const canSend = status === "none";
+  const { id, username, email } = result.user;
+  const name = username || email || "Користувач";
 
   const handleSend = async () => {
     setError(null);
     setIsSending(true);
     try {
-      await onSendRequest(result.user.username || result.user.email);
+      await onSendRequest({ query: username || query, userId: id });
       setSent(true);
     } catch (err) {
       setError(
@@ -57,17 +64,10 @@ function ResultRow({
 
   return (
     <div className="friend-result-row">
-      <FriendAvatar
-        label={result.user.username || result.user.email}
-        size="sm"
-      />
+      <FriendAvatar label={name} size="sm" />
       <div className="friend-result-row__meta">
-        <strong>
-          {result.user.username
-            ? `@${result.user.username}`
-            : result.user.email}
-        </strong>
-        <span>{result.user.email}</span>
+        <strong>{username ? `@${username}` : name}</strong>
+        {email && <span>{email}</span>}
         {error && (
           <span role="alert" className="friend-search__error">
             {error}
@@ -228,6 +228,7 @@ export function FriendSearchBar({
               >
                 <ResultRow
                   result={result}
+                  query={trimmed}
                   onSendRequest={onSendRequest}
                   onViewRequests={() => {
                     setIsOpen(false);

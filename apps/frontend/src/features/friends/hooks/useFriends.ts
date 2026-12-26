@@ -9,6 +9,7 @@ import {
   removeFriendship,
   respondFriendRequest,
   sendFriendRequest,
+  type FriendRequestTarget,
 } from "../api/friendsApi";
 
 export function useFriends() {
@@ -30,7 +31,8 @@ export function useFriends() {
   );
 
   const sendRequest = useMutation({
-    mutationFn: (query: string) => sendFriendRequest(accessToken!, query),
+    mutationFn: (target: FriendRequestTarget) =>
+      sendFriendRequest(accessToken!, target),
     onSuccess: invalidate,
   });
 

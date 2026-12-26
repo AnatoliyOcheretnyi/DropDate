@@ -20,18 +20,15 @@ export function FriendRequestRow({
   onCancel,
   isBusy,
 }: Props) {
-  const label = friendship.user.username || friendship.user.email;
+  const { username, email } = friendship.user;
+  const label = username || email || "Користувач";
 
   return (
     <div className="friend-request-row">
       <FriendAvatar label={label} size="md" />
       <div className="friend-request-row__meta">
-        <strong>
-          {friendship.user.username
-            ? `@${friendship.user.username}`
-            : friendship.user.email}
-        </strong>
-        <span>{friendship.user.email}</span>
+        <strong>{username ? `@${username}` : label}</strong>
+        {email && <span>{email}</span>}
       </div>
       {direction === "incoming" ? (
         <div className="friend-request-row__actions">
