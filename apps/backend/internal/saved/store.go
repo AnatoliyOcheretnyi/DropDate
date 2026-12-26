@@ -606,14 +606,19 @@ func removeStatusLists(ctx context.Context, db querier, userID string, tmdbID in
 	return err
 }
 
-// TitleStats returns the canonical per-title stats (rating + last watched)
+// TitleStats returns the canonical per-title stats (rating, last watched, watch count)
 // across every list membership for a title, preferring a row that actually has
 // a rating. Used to carry a verdict over when a title moves between lists so the
 // user's rating is not reset.
-func (s *Store) TitleStats(ctx context.Context, userID string, tmdbID int, mediaType string) (*int, *time.Time, error) {
+func (s *Store) TitleStats(ctx context.Context, userID string, tmdbID int, mediaType string) (*int, *time.Time, *int, error) {
 	mediaType = strings.TrimSpace(strings.ToLower(mediaType))
 	row := s.db.QueryRowContext(ctx, `
-		select user_rating, last_watched_at
+		select user_rating, last_watched_at, (
+			select watch_count from saved_titles
+			where user_id = $1 and tmdb_id = $2 and media_type = $3 and watch_count > 0
+			order by updated_at desc
+			limit 1
+		)
 		from saved_titles
 		where user_id = $1 and tmdb_id = $2 and media_type = $3
 		order by (user_rating is not null) desc, updated_at desc
@@ -622,11 +627,12 @@ func (s *Store) TitleStats(ctx context.Context, userID string, tmdbID int, media
 
 	var rating sql.NullInt32
 	var lastWatched sql.NullTime
-	if err := row.Scan(&rating, &lastWatched); err != nil {
+	var watchCount sql.NullInt32
+	if err := row.Scan(&rating, &lastWatched, &watchCount); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return nil, nil, nil
+			return nil, nil, nil, nil
 		}
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 
 	var ratingPtr *int
@@ -638,7 +644,12 @@ func (s *Store) TitleStats(ctx context.Context, userID string, tmdbID int, media
 	if lastWatched.Valid {
 		lastWatchedPtr = &lastWatched.Time
 	}
-	return ratingPtr, lastWatchedPtr, nil
+	var watchCountPtr *int
+	if watchCount.Valid {
+		value := int(watchCount.Int32)
+		watchCountPtr = &value
+	}
+	return ratingPtr, lastWatchedPtr, watchCountPtr, nil
 }
 
 func (s *Store) UpdateStats(

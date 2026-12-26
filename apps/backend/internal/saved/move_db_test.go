@@ -52,6 +52,41 @@ func TestFailedMoveKeepsTheOldStatus(t *testing.T) {
 	}
 }
 
+func TestMoveKeepsTheWatchCount(t *testing.T) {
+	db := testDatabase(t)
+	ctx := context.Background()
+	service := NewService(NewStore(db))
+	var userID string
+	if err := db.QueryRow(`insert into users (email, password_hash) values ('count@example.com', 'x') returning id`).Scan(&userID); err != nil {
+		t.Fatal(err)
+	}
+	save := func(tmdbID int, listType string, count *int) int {
+		t.Helper()
+		item, err := service.Upsert(ctx, UpsertInput{UserID: userID, TMDBID: tmdbID, MediaType: "movie", ListType: listType, Title: "Film", WatchCount: count})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return item.WatchCount
+	}
+	five, two := 5, 2
+	save(101, "watched", nil)
+	if err := service.UpdateStats(ctx, userID, 101, "movie", "watched", nil, &five, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got := save(101, "liked", nil); got != 5 {
+		t.Fatalf("watch count after a move between verdicts: %d, want 5", got)
+	}
+	if got := save(101, "watchlist", nil); got != 5 {
+		t.Fatalf("watch count on the watchlist: %d, want 5", got)
+	}
+	if got := save(101, "favorite", &two); got != 2 {
+		t.Fatalf("a count that was sent must win: %d, want 2", got)
+	}
+	if got := save(102, "liked", nil); got != 0 {
+		t.Fatalf("another title: %d, want 0", got)
+	}
+}
+
 func TestParallelMovesLeaveOneStatus(t *testing.T) {
 	db := testDatabase(t)
 	ctx := context.Background()

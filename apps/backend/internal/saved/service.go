@@ -29,16 +29,19 @@ func (s *Service) SeedRows(ctx context.Context, userID string) ([]Title, error) 
 }
 
 func (s *Service) Upsert(ctx context.Context, input UpsertInput) (Title, error) {
-	// Carry an existing rating/verdict over so moving a title between lists keeps
-	// the user's rating instead of resetting it. Captured before any status-list
+	// Carry the rating, the last watch and the watch count over so moving a title
+	// between lists keeps them instead of resetting them. Captured before any status-list
 	// cleanup deletes the previous row.
-	if input.UserRating == nil || input.LastWatched == nil {
-		if rating, lastWatched, err := s.store.TitleStats(ctx, input.UserID, input.TMDBID, input.MediaType); err == nil {
+	if input.UserRating == nil || input.LastWatched == nil || input.WatchCount == nil {
+		if rating, lastWatched, watchCount, err := s.store.TitleStats(ctx, input.UserID, input.TMDBID, input.MediaType); err == nil {
 			if input.UserRating == nil {
 				input.UserRating = rating
 			}
 			if input.LastWatched == nil {
 				input.LastWatched = lastWatched
+			}
+			if input.WatchCount == nil {
+				input.WatchCount = watchCount
 			}
 		}
 	}
