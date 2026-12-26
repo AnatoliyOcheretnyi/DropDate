@@ -164,14 +164,17 @@ func buildNotificationInput(
 		backdrop = item.BackdropURL
 	}
 
+	date := details.LastAirDate
 	if item.MediaType == "movie" {
-		if details.ReleaseDate == "" {
-			return CreateInput{}, false
-		}
-		releaseDate, err := time.Parse("2006-01-02", details.ReleaseDate)
-		if err != nil || releaseDate.After(now) {
-			return CreateInput{}, false
-		}
+		date = details.ReleaseDate
+	}
+	releaseDate, err := time.Parse(time.DateOnly, date)
+	today := now.UTC().Truncate(24 * time.Hour)
+	if err != nil || releaseDate.After(today) || releaseDate.Before(today.AddDate(0, 0, -14)) {
+		return CreateInput{}, false
+	}
+
+	if item.MediaType == "movie" {
 		return CreateInput{
 			UserID:      item.UserID,
 			TMDBID:      item.TMDBID,
@@ -183,14 +186,6 @@ func buildNotificationInput(
 			PosterURL:   poster,
 			BackdropURL: backdrop,
 		}, true
-	}
-
-	if details.LastAirDate == "" {
-		return CreateInput{}, false
-	}
-	releaseDate, err := time.Parse("2006-01-02", details.LastAirDate)
-	if err != nil || releaseDate.After(now) {
-		return CreateInput{}, false
 	}
 
 	var eventKey string
