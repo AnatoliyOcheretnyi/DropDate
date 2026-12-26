@@ -19,11 +19,19 @@
   padding-top: 1.5rem;
 }
 
-/* Phones keep the row left-aligned: the content there is wider than the screen. */
-@media (min-width: 640px) {
-  .mood-intro .tonight-bar {
-    justify-content: center;
+/* Auto margins let the shell shrink to its content, which is wider than a phone. */
+@media (max-width: 639px) {
+  .mood-shell {
+    width: 100%;
   }
+
+  .mood-intro .mood-depths {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.mood-intro .tonight-bar {
+  justify-content: center;
 }
 
 .mood-intro .tonight-bar a:first-of-type {
@@ -337,6 +345,20 @@
 .mood-card-feedback__dismiss { border: 0; background: transparent; color: var(--text-dim); font-size: .72rem; cursor: pointer; }
 .mood-card-feedback__dismiss:hover { color: #ffaaa4; }
 .mood-card-feedback__like{border:0;background:transparent;color:var(--accent-strong);font-size:.72rem;cursor:pointer}
+
+/* The actions do not fit beside each other in half a phone screen. */
+@media (max-width: 639px) {
+  .mood-results .mood-card-actions,
+  .mood-card-feedback {
+    flex-wrap: wrap;
+  }
+
+  .mood-card-feedback,
+  .mood-card-picker {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+}
 
 .mood-card-picker .list-picker__button--compact {
   width: 100%;
