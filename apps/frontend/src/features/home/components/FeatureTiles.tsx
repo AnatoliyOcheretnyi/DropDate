@@ -26,14 +26,6 @@ export function FeatureTiles({ savedCount }: Props) {
       variant: "mood",
     },
     {
-      href: "/match",
-      icon: "🔀",
-      eyebrow: "Кінопідбірник",
-      title: "Звузимо до\nідеального",
-      hint: "Обирай між парами тайтлів",
-      variant: "match",
-    },
-    {
       href: "/bridge",
       icon: "🌍",
       eyebrow: "Нове кіновідкриття",

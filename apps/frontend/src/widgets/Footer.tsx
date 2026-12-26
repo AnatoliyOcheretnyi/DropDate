@@ -26,7 +26,6 @@ const COLUMNS: LinkColumn[] = [
     title: "Каталог",
     links: [
       { href: "/search?query=", label: "Пошук" },
-      { href: "/match", label: "Кінопідбірник" },
       { href: "/games", label: "Ігрова зала" },
       { href: "/bridge", label: "Культурний міст" },
     ],

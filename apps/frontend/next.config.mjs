@@ -25,6 +25,9 @@ const nextConfig = {
     externalDir: true
   },
   poweredByHeader: false,
+  async redirects() {
+    return [{ source: "/match", destination: "/mood", permanent: true }];
+  },
   async headers() {
     const isProduction = process.env.NODE_ENV === "production";
     const contentSecurityPolicy = [

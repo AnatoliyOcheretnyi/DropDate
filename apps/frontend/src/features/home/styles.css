@@ -527,14 +527,6 @@
   );
 }
 
-.feature-tile--match .feature-tile__glow {
-  background: radial-gradient(
-    130% 130% at 0% 0%,
-    rgba(138, 150, 255, 0.32),
-    transparent 62%
-  );
-}
-
 .feature-tile--games .feature-tile__glow {
   background: radial-gradient(
     130% 130% at 0% 0%,

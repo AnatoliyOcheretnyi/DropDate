@@ -1,5 +1,11 @@
 import { expect, test } from "@playwright/test";
 
+test("the old picker permanently redirects to mood", async ({ request }) => {
+  const response = await request.get("/match", { maxRedirects: 0 });
+  expect(response.status()).toBe(308);
+  expect(new URL(response.headers().location, response.url()).pathname).toBe("/mood");
+});
+
 test("home renders the primary experience", async ({ page }) => {
   await page.goto("/");
   await expect(page).toHaveTitle(/DropDate/);

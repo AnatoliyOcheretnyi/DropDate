@@ -20,7 +20,7 @@ import { AuthModal } from "./AuthModal";
 import { HeaderSearch } from "./HeaderSearch";
 import { ProfileMenu } from "./ProfileMenu";
 
-export type ViewKey = "home" | "saved" | "games" | "mood" | "match" | "calendar" | "world";
+export type ViewKey = "home" | "saved" | "games" | "mood" | "calendar" | "world";
 
 type Props = {
   active: ViewKey;
@@ -178,7 +178,7 @@ export function Header({
             >
               Календар
             </Link>
-            <Link href="/mood" className={`header-nav-link${active === "mood" || active === "match" ? " active" : ""}`}>Підібрати фільм</Link>
+            <Link href="/mood" className={`header-nav-link${active === "mood" ? " active" : ""}`}>Підібрати фільм</Link>
             <Link href="/world" className={`header-nav-link${active === "world" ? " active" : ""}`}>Світ кіно</Link>
             <Link
               href="/games"

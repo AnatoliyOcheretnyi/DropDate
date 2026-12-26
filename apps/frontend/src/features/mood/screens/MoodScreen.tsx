@@ -126,7 +126,6 @@ export function MoodScreen() {
             </p>
             <div className="tonight-bar">
               <Link href="/vibe">Описати словами →</Link>
-              <Link href="/match">Точний підбір за вподобаннями →</Link>
               <Link href="/world">Відкрити країну →</Link>
             </div>
             <div className="mood-depths">
