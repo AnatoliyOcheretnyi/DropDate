@@ -248,11 +248,13 @@ func (l *resetLetters) reserve(key [sha256.Size]byte, now time.Time) letterDecis
 	l.mu.Lock()
 	defer l.mu.Unlock()
 
-	if at, ok := l.marks[key]; ok && now.Sub(at) < resetLetterInterval {
-		return letterSuppressed
-	}
+	// First, whatever the address: a mark outlives only some failures, so an
+	// answer that depended on it here would tell whether the account exists.
 	if l.inFlight >= maxResetLetters {
 		return letterDropped
+	}
+	if at, ok := l.marks[key]; ok && now.Sub(at) < resetLetterInterval {
+		return letterSuppressed
 	}
 	if l.marks == nil {
 		l.marks = make(map[[sha256.Size]byte]time.Time)

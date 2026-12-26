@@ -145,14 +145,17 @@ func TestResetLetterLimits(t *testing.T) {
 	if letters.reserve(key(100), now) != letterDropped {
 		t.Fatal("more letters in flight than allowed")
 	}
+	if letters.reserve(key(0), now) != letterDropped {
+		t.Fatal("when busy, an address with a mark is answered differently from one without")
+	}
 	letters.release(key(0), now, true)
 	if letters.reserve(key(100), now) != letterAllowed {
 		t.Fatal("a dropped letter left a mark or the slot was not freed")
 	}
+	letters.release(key(1), now, false)
 	if letters.reserve(key(0), now.Add(resetLetterInterval-time.Second)) != letterSuppressed {
 		t.Fatal("a repeat within the interval was allowed")
 	}
-	letters.release(key(1), now, false)
 	if letters.reserve(key(1), now) != letterAllowed {
 		t.Fatal("a failed letter kept its mark")
 	}
