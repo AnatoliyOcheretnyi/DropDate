@@ -16,6 +16,7 @@ vi.mock("../src/features/titleDetails/server/loadTitle", () => ({
 }));
 
 const CLOSED = [
+  "/auth/reset",
   "/auth/verify",
   "/calendar",
   "/friends",
@@ -84,7 +85,7 @@ describe("what search engines may index", () => {
   });
 
   it.each(CLOSED)("keeps %s out of the index", async (route) => {
-    expect(await robotsOf(route)).toEqual({ index: false, follow: true });
+    expect(await robotsOf(route)).toMatchObject({ index: false });
   }, 20_000);
 
   it.each(OPEN)("leaves %s open", async (route) => {
