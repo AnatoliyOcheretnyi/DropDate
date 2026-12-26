@@ -208,6 +208,15 @@ func (s *Store) ListByUser(ctx context.Context, userID string, listType string) 
 				existing.Genres = item.Genres
 				changed = true
 			}
+			// Each list is its own row, and a newer one without a date must not
+			// hide the date another row has. Rows come freshest first.
+			if existing.NextRelease == nil && item.NextRelease != nil {
+				existing.NextRelease = item.NextRelease
+				if ReleaseAhead(*item.NextRelease, time.Now()) {
+					existing.Status = "upcoming"
+				}
+				changed = true
+			}
 			if changed {
 				items[idx] = existing
 			}
@@ -427,7 +436,7 @@ func (s *Store) Upsert(ctx context.Context, input UpsertInput) (Title, error) {
 		on conflict (user_id, tmdb_id, media_type, list_type)
 		do update set
 			title = excluded.title,
-			next_release = excluded.next_release,
+			next_release = coalesce(excluded.next_release, saved_titles.next_release),
 			status = excluded.status,
 			poster_url = excluded.poster_url,
 			backdrop_url = excluded.backdrop_url,

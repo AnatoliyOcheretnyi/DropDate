@@ -668,6 +668,7 @@ func (s *Server) bulkNextReleaseHandler(w http.ResponseWriter, r *http.Request) 
 			hint = &release.LookupHint{
 				TMDBID:    item.TMDBID,
 				MediaType: item.MediaType,
+				IDOnly:    true,
 			}
 		}
 

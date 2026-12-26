@@ -165,6 +165,9 @@ func (s *Service) LocalizeTitles(ctx context.Context, items []Suggestion) []Sugg
 type LookupHint struct {
 	TMDBID    int
 	MediaType string
+	// IDOnly forbids the search by name when the id has no date: that search
+	// may answer with another title of the same name.
+	IDOnly bool
 }
 
 // TrendingProvider повертає список популярних тайтлів (TMDB).
@@ -411,7 +414,7 @@ func (s *Service) NextRelease(ctx context.Context, title string, hint *LookupHin
 			s.saveCache(key, info)
 			s.logf("tmdb direct hit for %q (took %s)", title, time.Since(start))
 			return info, nil
-		} else if errors.Is(err, ErrNotFound) {
+		} else if errors.Is(err, ErrNotFound) && !hint.IDOnly {
 			s.logf("tmdb direct miss for %q (hint id=%d), falling back to providers", title, hint.TMDBID)
 		} else {
 			return Info{}, err
@@ -881,7 +884,12 @@ func (s *Service) Recommendations(
 func (s *Service) cacheKey(title string, hint *LookupHint) string {
 	base := strings.ToLower(strings.TrimSpace(title))
 	if hint != nil && hint.TMDBID > 0 {
-		return fmt.Sprintf("%s#tmdb:%d:%s#%s", base, hint.TMDBID, hint.MediaType, cacheVersion)
+		key := fmt.Sprintf("%s#tmdb:%d:%s#%s", base, hint.TMDBID, hint.MediaType, cacheVersion)
+		if hint.IDOnly {
+			// The other entry may hold a title found by name.
+			key += "#id-only"
+		}
+		return key
 	}
 	if base == "" {
 		return ""

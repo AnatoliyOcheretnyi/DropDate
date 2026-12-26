@@ -256,12 +256,7 @@ func (s *Server) handleSavedUpsert(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	var nextRelease *time.Time
-	if strings.TrimSpace(payload.NextRelease) != "" {
-		if parsed, err := time.Parse(time.RFC3339, payload.NextRelease); err == nil {
-			nextRelease = &parsed
-		}
-	}
+	nextRelease := parseReleaseDate(payload.NextRelease)
 	var lastWatched *time.Time
 	if strings.TrimSpace(payload.LastWatchedAt) != "" {
 		if parsed, err := time.Parse(time.RFC3339, payload.LastWatchedAt); err == nil {
@@ -302,25 +297,15 @@ func (s *Server) handleSavedUpsert(w http.ResponseWriter, r *http.Request) {
 	// Metadata improves statistics but must never gate the saved-list write.
 	// Enrich the already-persisted row only when the external lookup succeeds.
 	if s.releases != nil {
-		if details, detailsErr := s.releases.Details(r.Context(), payload.TMDBID, payload.MediaType); detailsErr == nil {
-			if details.Runtime > 0 {
-				value := details.Runtime
-				input.RuntimeMinutes = &value
-			}
-			if details.EpisodeCount > 0 {
-				value := details.EpisodeCount
-				input.EpisodeCount = &value
-			}
-			if details.VoteAverage > 0 {
-				value := details.VoteAverage
-				input.TMDBRating = &value
-			}
-			// Genres come from the same lookup the saved list already makes,
-			// so the client-side genre filter costs no extra TMDB request.
-			if len(details.Genres) > 0 {
-				input.Genres = details.Genres
-			}
-			if enriched, enrichErr := s.saved.Upsert(writeContext, input); enrichErr != nil {
+		// TMDB gets its own budget, and the second write a fresh one: a slow
+		// answer must not leave the write an expired context.
+		detailsContext, cancelDetails := context.WithTimeout(r.Context(), 4*time.Second)
+		defer cancelDetails()
+		if details, detailsErr := s.releases.Details(detailsContext, payload.TMDBID, payload.MediaType); detailsErr == nil {
+			input = applySavedDetails(input, details, input.NextRelease != nil, time.Now())
+			enrichContext, cancelEnrich := context.WithTimeout(context.WithoutCancel(r.Context()), 5*time.Second)
+			defer cancelEnrich()
+			if enriched, enrichErr := s.saved.Upsert(enrichContext, input); enrichErr != nil {
 				s.logger.Printf("saved metadata enrichment failed: %v", enrichErr)
 			} else {
 				item = enriched
@@ -344,6 +329,59 @@ func (s *Server) handleSavedUpsert(w http.ResponseWriter, r *http.Request) {
 		savedItem:            mapSavedItem(item),
 		UnlockedAchievements: unlocked,
 	})
+}
+
+// parseReleaseDate accepts RFC3339 or YYYY-MM-DD. Anything else, and years
+// before 1900, count as no date at all.
+func parseReleaseDate(value string) *time.Time {
+	value = strings.TrimSpace(value)
+	for _, layout := range []string{time.RFC3339, time.DateOnly} {
+		if parsed, err := time.Parse(layout, value); err == nil && parsed.Year() >= 1900 {
+			return &parsed
+		}
+	}
+	return nil
+}
+
+// applySavedDetails adds TMDB metadata to a save. The client's date wins;
+// without one a movie takes its release date and a series its next episode.
+// A series never takes a first or last air date: that would show an old episode
+// as a release.
+func applySavedDetails(input saved.UpsertInput, details release.Details, clientHasDate bool, now time.Time) saved.UpsertInput {
+	if details.Runtime > 0 {
+		value := details.Runtime
+		input.RuntimeMinutes = &value
+	}
+	if details.EpisodeCount > 0 {
+		value := details.EpisodeCount
+		input.EpisodeCount = &value
+	}
+	if details.VoteAverage > 0 {
+		value := details.VoteAverage
+		input.TMDBRating = &value
+	}
+	// Genres come from the same lookup the saved list already makes, so the
+	// client-side genre filter costs no extra TMDB request.
+	if len(details.Genres) > 0 {
+		input.Genres = details.Genres
+	}
+	if clientHasDate {
+		return input
+	}
+	var date string
+	switch strings.ToLower(strings.TrimSpace(input.MediaType)) {
+	case "movie":
+		date = details.ReleaseDate
+	case "tv":
+		date = details.NextAirDate
+	}
+	if parsed := parseReleaseDate(date); parsed != nil {
+		input.NextRelease = parsed
+		if saved.ReleaseAhead(*parsed, now) {
+			input.Status = "upcoming"
+		}
+	}
+	return input
 }
 
 type saveResponse struct {

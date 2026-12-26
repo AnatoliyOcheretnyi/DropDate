@@ -2,6 +2,7 @@ package saved
 
 import (
 	"context"
+	"strings"
 	"time"
 )
 
@@ -42,11 +43,39 @@ func (s *Service) Upsert(ctx context.Context, input UpsertInput) (Title, error) 
 		}
 	}
 	if isStatusListType(input.ListType) {
+		// The cleanup may delete the only row that has the date.
+		if input.NextRelease == nil {
+			s.carryDate(ctx, &input)
+		}
 		if err := s.store.RemoveStatusLists(ctx, input.UserID, input.TMDBID, input.MediaType, input.ListType); err != nil {
 			return Title{}, err
 		}
 	}
 	return s.store.Upsert(ctx, input)
+}
+
+// carryDate copies the date the title already has into a save that brings none.
+func (s *Service) carryDate(ctx context.Context, input *UpsertInput) {
+	items, err := s.store.ListByUser(ctx, input.UserID, "")
+	if err != nil {
+		return
+	}
+	mediaType := strings.ToLower(strings.TrimSpace(input.MediaType))
+	for _, item := range items {
+		if item.TMDBID == input.TMDBID && item.MediaType == mediaType && item.NextRelease != nil {
+			input.NextRelease = item.NextRelease
+			if ReleaseAhead(*item.NextRelease, time.Now()) {
+				input.Status = "upcoming"
+			}
+			return
+		}
+	}
+}
+
+// ReleaseAhead reports whether a release date is today (UTC) or later, so the
+// title must not be called released yet.
+func ReleaseAhead(date, now time.Time) bool {
+	return !date.Before(now.UTC().Truncate(24 * time.Hour))
 }
 
 func (s *Service) Remove(ctx context.Context, userID string, tmdbID int, mediaType string, listType string) error {
