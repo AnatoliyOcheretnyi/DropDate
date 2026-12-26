@@ -152,10 +152,6 @@ export const copy = {
   misc: {
     dash: "—",
   },
-  footer: {
-    appStoreAlt: "Download on the App Store",
-    playStoreAlt: "Get it on Google Play",
-  },
   auth: {
     loginTitle: "Вхід",
     registerTitle: "Реєстрація",

@@ -1450,7 +1450,7 @@
 }
 
 /* Footer — design/home-redesign, section 7: brand block plus three link
-   columns, then a divider, copyright and social buttons. */
+   columns, then a divider, copyright. */
 .site-footer-inner {
   width: min(var(--home-max), calc(100vw - (var(--home-padding) * 2)));
   margin: 0 auto;
@@ -1516,34 +1516,8 @@
 }
 
 .footer-bottom {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
   padding: 20px 0 0;
   border-top: 1px solid var(--dd-border);
-}
-
-.footer-socials {
-  display: flex;
-  gap: 10px;
-}
-
-.footer-social {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  border: 1px solid var(--dd-border-strong);
-  border-radius: 10px;
-  color: var(--dd-muted);
-  transition: color 0.16s ease, border-color 0.16s ease;
-}
-
-.footer-social:hover {
-  color: var(--dd-accent);
-  border-color: rgba(115, 240, 193, 0.35);
 }
 
 @media (max-width: 900px) {
@@ -1559,41 +1533,12 @@
   .footer-column {
     flex: 1 1 40%;
   }
-
-  .footer-bottom {
-    flex-direction: column;
-    align-items: flex-start;
-  }
 }
 
 .footer-year {
   font-size: 0.85rem;
   color: var(--dd-faint);
   text-align: left;
-}
-
-.footer-actions {
-  display: flex;
-  gap: 0.75rem;
-  align-items: center;
-  justify-self: center;
-}
-
-.store-badge {
-  display: inline-flex;
-  align-items: center;
-  opacity: 0.92;
-  filter: saturate(0.95);
-}
-
-.store-badge img {
-  height: 36px;
-  width: auto;
-  display: block;
-}
-
-.store-badge img[alt*="Google Play"] {
-  height: 34px;
 }
 
 @keyframes popoverIn {

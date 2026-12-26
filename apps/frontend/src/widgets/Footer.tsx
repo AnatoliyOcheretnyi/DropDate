@@ -1,10 +1,8 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { copy } from "../shared/lib/strings";
 import { BrandMark } from "../shared/ui/BrandMark";
-import { Icon, type IconName } from "../shared/ui/Icon";
 
 type LinkColumn = {
   title: string;
@@ -43,12 +41,6 @@ const COLUMNS: LinkColumn[] = [
   },
 ];
 
-const SOCIALS: { href: string; label: string; icon: IconName }[] = [
-  { href: "https://t.me/", label: "Telegram", icon: "send" },
-  { href: "https://instagram.com/", label: "Instagram", icon: "instagram" },
-  { href: "https://youtube.com/", label: "YouTube", icon: "youtube" },
-];
-
 export function Footer() {
   const year = new Date().getFullYear();
 
@@ -66,24 +58,6 @@ export function Footer() {
             <p className="footer-brand__tagline">
               Дата наступного релізу в один клік. Без спойлерів і зайвого шуму.
             </p>
-            <div className="footer-actions">
-              <span className="store-badge">
-                <Image
-                  src="/app-store-badge.svg"
-                  alt={copy.footer.appStoreAlt}
-                  width={140}
-                  height={42}
-                />
-              </span>
-              <span className="store-badge">
-                <Image
-                  src="/play-market-badge.svg"
-                  alt={copy.footer.playStoreAlt}
-                  width={146}
-                  height={42}
-                />
-              </span>
-            </div>
           </div>
 
           {COLUMNS.map((column) => (
@@ -102,20 +76,6 @@ export function Footer() {
           <span className="footer-year">
             © {year} {copy.appName} · Release radar for film and TV drops
           </span>
-          <div className="footer-socials">
-            {SOCIALS.map((social) => (
-              <a
-                key={social.label}
-                href={social.href}
-                className="footer-social"
-                aria-label={social.label}
-                target="_blank"
-                rel="noreferrer noopener"
-              >
-                <Icon name={social.icon} size={15} />
-              </a>
-            ))}
-          </div>
         </div>
       </div>
     </footer>
