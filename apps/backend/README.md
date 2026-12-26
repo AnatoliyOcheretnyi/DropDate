@@ -131,6 +131,8 @@ The server listens on `http://localhost:8080`. Useful requests:
 - `curl -X POST http://localhost:8080/auth/login -d '{"email":"test@dropdate.com","password":"StrongP@ss1"}'` – login and receive tokens.
 - `curl -X POST http://localhost:8080/auth/refresh` – rotate refresh token cookie.
 - `curl -X POST http://localhost:8080/auth/logout` – revoke refresh token.
+- `curl -X POST http://localhost:8080/auth/password/forgot -d '{"email":"test@dropdate.com"}'` – e-mail a password reset link (same `202` for any address).
+- `curl -X POST http://localhost:8080/auth/password/reset -d '{"token":"<token from the link>","password":"NewStr0ng@Pass"}'` – set a new password and revoke all refresh tokens.
 
 ## Database & migrations
 

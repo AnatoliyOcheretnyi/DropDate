@@ -21,10 +21,12 @@ type Props = {
   isLoading: boolean;
   canSubmit: boolean;
   busy: boolean;
+  resetBusy: boolean;
   onChangeEmail: (value: string) => void;
   onChangePassword: (value: string) => void;
   onChangeConfirm: (value: string) => void;
   onSubmit: () => void;
+  onForgotPassword: () => void;
   onToggleMode: () => void;
 };
 
@@ -37,14 +39,18 @@ export function AuthFormPanel({
   isLoading,
   canSubmit,
   busy,
+  resetBusy,
   onChangeEmail,
   onChangePassword,
   onChangeConfirm,
   onSubmit,
+  onForgotPassword,
   onToggleMode,
 }: Props) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  const submitDisabled = !canSubmit || busy || resetBusy || isLoading;
+  const forgotDisabled = busy || resetBusy || isLoading;
   return (
     <View style={styles.panel}>
       <Text style={styles.panelTitle}>
@@ -96,11 +102,11 @@ export function AuthFormPanel({
       <Pressable
         style={[
           styles.primary,
-          !canSubmit || busy ? styles.primaryDisabled : null,
+          !canSubmit || busy || resetBusy ? styles.primaryDisabled : null,
         ]}
-        disabled={!canSubmit || busy || isLoading}
+        disabled={submitDisabled}
         accessibilityRole="button"
-        accessibilityState={{ disabled: !canSubmit || busy || isLoading, busy }}
+        accessibilityState={{ disabled: submitDisabled, busy }}
         onPress={onSubmit}
       >
         {busy || isLoading ? (
@@ -113,6 +119,25 @@ export function AuthFormPanel({
           </Text>
         )}
       </Pressable>
+      {mode === "login" ? (
+        <Pressable
+          style={[
+            styles.forgot,
+            forgotDisabled ? styles.primaryDisabled : null,
+          ]}
+          disabled={forgotDisabled}
+          accessibilityRole="button"
+          accessibilityLabel={copy.auth.forgotLink}
+          accessibilityState={{ disabled: forgotDisabled, busy: resetBusy }}
+          onPress={onForgotPassword}
+        >
+          {resetBusy ? (
+            <ActivityIndicator color={colors.textMuted} />
+          ) : (
+            <Text style={styles.switchText}>{copy.auth.forgotLink}</Text>
+          )}
+        </Pressable>
+      ) : null}
       <Pressable style={styles.switch} onPress={onToggleMode}>
         <Text style={styles.switchText}>
           {mode === "login"
@@ -180,6 +205,12 @@ const makeStyles = (colors: Palette) =>
     },
     switch: {
       alignItems: "center",
+      paddingVertical: 8,
+    },
+    forgot: {
+      alignItems: "center",
+      justifyContent: "center",
+      minHeight: 44,
       paddingVertical: 8,
     },
     switchText: {

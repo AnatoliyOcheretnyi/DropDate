@@ -63,6 +63,10 @@ func (l *rateLimiter) policy(path string) (string, int) {
 	switch {
 	case path == "/events":
 		return "events", l.config.GeneralPerMinute
+	// Its own class: all web users share a client address, and a flood of
+	// reset requests must not block sign-in.
+	case strings.HasPrefix(path, "/auth/password/"):
+		return "password", l.config.AuthPerMinute
 	case strings.HasPrefix(path, "/auth/"), path == "/me":
 		return "auth", l.config.AuthPerMinute
 	case strings.HasPrefix(path, "/jobs/"),

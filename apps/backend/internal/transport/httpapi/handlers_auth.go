@@ -26,6 +26,15 @@ type resendVerificationRequest struct {
 	Email string `json:"email"`
 }
 
+type forgotPasswordRequest struct {
+	Email string `json:"email"`
+}
+
+type resetPasswordRequest struct {
+	Token    string `json:"token"`
+	Password string `json:"password"`
+}
+
 type authUserResponse struct {
 	ID          string `json:"id"`
 	Email       string `json:"email"`
@@ -278,6 +287,74 @@ func (s *Server) resendVerificationHandler(w http.ResponseWriter, r *http.Reques
 	}
 
 	writeJSON(w, http.StatusAccepted, map[string]string{"status": "sent"})
+}
+
+func (s *Server) forgotPasswordHandler(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		methodNotAllowed(w)
+		return
+	}
+	if s.auth == nil {
+		writeError(w, http.StatusServiceUnavailable, "auth service unavailable")
+		return
+	}
+
+	var payload forgotPasswordRequest
+	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+		writeErrorWithDetails(w, http.StatusBadRequest, "invalid_json", "invalid JSON body", nil)
+		return
+	}
+
+	if err := s.auth.RequestPasswordReset(r.Context(), payload.Email); err != nil {
+		switch {
+		case errors.Is(err, auth.ErrInvalidEmail):
+			writeErrorWithDetails(w, http.StatusBadRequest, "invalid_email", "invalid email", nil)
+		case errors.Is(err, auth.ErrEmailUnavailable):
+			writeErrorWithDetails(w, http.StatusServiceUnavailable, "email_unavailable", "email sending is unavailable", nil)
+		default:
+			s.logger.Printf("forgot password failed: %v", err)
+			writeErrorWithDetails(w, http.StatusInternalServerError, "internal_error", "internal server error", nil)
+		}
+		return
+	}
+
+	writeJSON(w, http.StatusAccepted, map[string]string{"status": "sent"})
+}
+
+func (s *Server) resetPasswordHandler(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		methodNotAllowed(w)
+		return
+	}
+	if s.auth == nil {
+		writeError(w, http.StatusServiceUnavailable, "auth service unavailable")
+		return
+	}
+
+	var payload resetPasswordRequest
+	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+		writeErrorWithDetails(w, http.StatusBadRequest, "invalid_json", "invalid JSON body", nil)
+		return
+	}
+
+	if err := s.auth.ResetPassword(r.Context(), payload.Token, payload.Password); err != nil {
+		var policyErr auth.PasswordPolicyError
+		switch {
+		case errors.Is(err, auth.ErrInvalidResetToken):
+			writeErrorWithDetails(w, http.StatusBadRequest, "invalid_token", "invalid or expired token", nil)
+		case errors.As(err, &policyErr):
+			writeErrorWithDetails(w, http.StatusBadRequest, "weak_password", "password does not meet policy", map[string]any{
+				"minLength": auth.MinPasswordLength(),
+				"missing":   policyErr.Reasons,
+			})
+		default:
+			s.logger.Printf("reset password failed: %v", err)
+			writeErrorWithDetails(w, http.StatusInternalServerError, "internal_error", "internal server error", nil)
+		}
+		return
+	}
+
+	writeJSON(w, http.StatusOK, map[string]string{"status": "reset"})
 }
 
 func (s *Server) setRefreshCookie(w http.ResponseWriter, token string, expiresAt time.Time) {

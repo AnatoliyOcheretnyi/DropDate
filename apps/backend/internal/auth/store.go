@@ -201,6 +201,47 @@ func (s *UserStore) TouchLastSession(ctx context.Context, id string) error {
 	return err
 }
 
+func (s *UserStore) PasswordHash(ctx context.Context, id string) (string, error) {
+	var hash string
+	err := s.db.QueryRowContext(ctx, `select password_hash from users where id = $1`, id).Scan(&hash)
+	return hash, err
+}
+
+// ReplacePassword swaps oldHash for newHash, marks the e-mail verified and
+// revokes every refresh token of the user, all or nothing. It returns
+// ErrInvalidResetToken if the hash is no longer oldHash.
+func (s *UserStore) ReplacePassword(ctx context.Context, id, oldHash, newHash string) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	result, err := tx.ExecContext(ctx, `
+		update users
+		set password_hash = $3, email_verified_at = coalesce(email_verified_at, now())
+		where id = $1 and password_hash = $2
+	`, id, oldHash, newHash)
+	if err != nil {
+		return err
+	}
+	updated, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if updated == 0 {
+		return ErrInvalidResetToken
+	}
+	if _, err := tx.ExecContext(ctx, `
+		update refresh_tokens
+		set revoked_at = now()
+		where user_id = $1 and revoked_at is null
+	`, id); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
 type TokenStore struct {
 	db *sql.DB
 }
@@ -209,12 +250,60 @@ func NewTokenStore(db *sql.DB) *TokenStore {
 	return &TokenStore{db: db}
 }
 
-func (s *TokenStore) Create(ctx context.Context, userID, tokenHash string, expiresAt time.Time) error {
-	_, err := s.db.ExecContext(ctx, `
-		insert into refresh_tokens (user_id, token_hash, expires_at)
-		values ($1, $2, $3)
-	`, userID, tokenHash, expiresAt)
-	return err
+// The row lock makes the insert and a password change wait for each other: the
+// token is either refused or committed before the change revokes all tokens.
+const insertRefreshTokenSQL = `
+	insert into refresh_tokens (user_id, token_hash, expires_at)
+	select $1::uuid, $2::text, $3::timestamptz
+	from users
+	where id = $1::uuid and password_hash = $4
+	for share
+`
+
+// Create returns errPasswordChanged if the user no longer has passwordHash.
+func (s *TokenStore) Create(ctx context.Context, userID, tokenHash string, expiresAt time.Time, passwordHash string) error {
+	result, err := s.db.ExecContext(ctx, insertRefreshTokenSQL, userID, tokenHash, expiresAt, passwordHash)
+	if err != nil {
+		return err
+	}
+	inserted, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if inserted == 0 {
+		return errPasswordChanged
+	}
+	return nil
+}
+
+// FindSessionByHash reads a refresh token together with its user and the
+// user's current password hash.
+func (s *TokenStore) FindSessionByHash(ctx context.Context, tokenHash string) (RefreshToken, User, string, error) {
+	row := s.db.QueryRowContext(ctx, `
+		select t.id, t.user_id, t.token_hash, t.expires_at, t.revoked_at, t.created_at,
+		       u.email, u.username, u.created_at, u.email_verified_at, u.password_hash
+		from refresh_tokens t
+		join users u on u.id = t.user_id
+		where t.token_hash = $1
+	`, tokenHash)
+
+	var token RefreshToken
+	var user User
+	var username sql.NullString
+	var verifiedAt sql.NullTime
+	var passwordHash string
+	if err := row.Scan(
+		&token.ID, &token.UserID, &token.TokenHash, &token.ExpiresAt, &token.RevokedAt, &token.CreatedAt,
+		&user.Email, &username, &user.CreatedAt, &verifiedAt, &passwordHash,
+	); err != nil {
+		return RefreshToken{}, User{}, "", err
+	}
+	user.ID = token.UserID
+	user.Username = username.String
+	if verifiedAt.Valid {
+		user.EmailVerifiedAt = &verifiedAt.Time
+	}
+	return token, user, passwordHash, nil
 }
 
 func (s *TokenStore) FindByHash(ctx context.Context, tokenHash string) (RefreshToken, error) {

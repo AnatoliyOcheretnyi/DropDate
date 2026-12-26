@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { passwordErrorMessage } from "../shared/api/passwordErrors";
 import { requestApi } from "../shared/api/http";
 import { copy } from "../shared/lib/strings";
 import { AuthError, useAuth } from "../shared/state/auth";
 
-type Mode = "login" | "register";
+type Mode = "login" | "register" | "forgot";
 
 type Props = {
   isOpen: boolean;
@@ -54,6 +55,13 @@ export function AuthModal({ isOpen, onClose, initialMode = "login" }: Props) {
   const [verificationMessage, setVerificationMessage] = useState<string | null>(null);
   const [resendMessage, setResendMessage] = useState<string | null>(null);
   const [resendCooldown, setResendCooldown] = useState<number>(0);
+  const [forgotState, setForgotState] = useState<"idle" | "sending" | "sent">("idle");
+  // An answer that arrives after the person left the form must not change it.
+  const forgotRequest = useRef(0);
+  const forgotLinkRef = useRef<HTMLButtonElement>(null);
+  const forgotEmailRef = useRef<HTMLInputElement>(null);
+  const forgotSentRef = useRef<HTMLParagraphElement>(null);
+  const returnedFromForgot = useRef(false);
 
   useEffect(() => {
     if (!isOpen) {
@@ -68,7 +76,27 @@ export function AuthModal({ isOpen, onClose, initialMode = "login" }: Props) {
     setVerificationMessage(null);
     setResendMessage(null);
     setResendCooldown(0);
+    forgotRequest.current += 1;
+    returnedFromForgot.current = false;
+    setForgotState("idle");
   }, [isOpen, initialMode]);
+
+  // Each step of the recovery removes the control that was just used.
+  useEffect(() => {
+    if (!isOpen || !isMounted) {
+      return;
+    }
+    if (mode === "forgot") {
+      if (forgotState === "sent") {
+        forgotSentRef.current?.focus();
+      } else if (forgotState === "idle") {
+        forgotEmailRef.current?.focus();
+      }
+    } else if (mode === "login" && returnedFromForgot.current) {
+      returnedFromForgot.current = false;
+      forgotLinkRef.current?.focus();
+    }
+  }, [isOpen, isMounted, mode, forgotState]);
 
   useEffect(() => {
     setIsMounted(true);
@@ -99,7 +127,55 @@ export function AuthModal({ isOpen, onClose, initialMode = "login" }: Props) {
     [mode]
   );
 
-  const title = mode === "login" ? copy.auth.loginTitle : copy.auth.registerTitle;
+  const title =
+    mode === "forgot"
+      ? copy.auth.forgotTitle
+      : mode === "login"
+        ? copy.auth.loginTitle
+        : copy.auth.registerTitle;
+
+  const switchForgot = (next: "forgot" | "login") => {
+    forgotRequest.current += 1;
+    returnedFromForgot.current = next === "login";
+    setForgotState("idle");
+    setError(null);
+    setMode(next);
+  };
+
+  const handleForgot = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const trimmedEmail = normalizeEmail(email);
+    if (!trimmedEmail || forgotState === "sending") {
+      return;
+    }
+    setError(null);
+    setForgotState("sending");
+    const request = ++forgotRequest.current;
+    let failure: string;
+    try {
+      const response = await requestApi<{ code?: string }>({
+        url: "/api/auth/password/forgot",
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        data: { email: trimmedEmail },
+      });
+      if (request !== forgotRequest.current) {
+        return;
+      }
+      if (response.status === 202) {
+        setForgotState("sent");
+        return;
+      }
+      failure = passwordErrorMessage(response.status, response.payload);
+    } catch {
+      if (request !== forgotRequest.current) {
+        return;
+      }
+      failure = copy.auth.errorGeneric;
+    }
+    setError(failure);
+    setForgotState("idle");
+  };
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -246,112 +322,174 @@ export function AuthModal({ isOpen, onClose, initialMode = "login" }: Props) {
                   ✕
                 </button>
               </div>
-              <div className="auth-tabs">
-                <button
-                  type="button"
-                  className={mode === "login" ? "active" : ""}
-                  onClick={() => setMode("login")}
-                >
-                  {copy.auth.loginTitle}
-                </button>
-                <button
-                  type="button"
-                  className={mode === "register" ? "active" : ""}
-                  onClick={() => setMode("register")}
-                >
-                  {copy.auth.registerTitle}
-                </button>
-              </div>
-              {verificationMessage ? (
-                <div className="auth-verify">
-                  <span className="auth-verify-icon" aria-hidden="true">✓</span>
-                  <h3>{copy.auth.verifyTitle}</h3>
-                  <p>{verificationMessage}</p>
-                  <span className="auth-verify-hint">{copy.auth.verifyHint}</span>
-                  {resendMessage ? <span className="auth-verify-hint">{resendMessage}</span> : null}
-                  <div className="auth-verify-actions">
-                    <button
-                      type="button"
-                      className="auth-submit"
-                      onClick={handleResend}
-                      disabled={isResending || resendCooldown > 0}
-                    >
-                      {isResending
-                        ? copy.auth.loading
-                        : resendCooldown > 0
-                        ? copy.auth.verifyResendCooldown(resendCooldown)
-                        : copy.auth.verifyResend}
-                    </button>
+              {mode === "forgot" ? (
+                forgotState === "sent" ? (
+                  <div className="auth-verify">
+                    <span className="auth-verify-icon" aria-hidden="true">✓</span>
+                    <p ref={forgotSentRef} tabIndex={-1} role="status">
+                      {copy.auth.forgotSent}
+                    </p>
                     <button
                       type="button"
                       className="auth-secondary"
-                      onClick={() => setMode("login")}
+                      onClick={() => switchForgot("login")}
                     >
-                      {copy.auth.verifyBackLogin}
+                      {copy.auth.forgotBack}
                     </button>
                   </div>
-                </div>
-              ) : (
-                <form className="auth-form" onSubmit={handleSubmit}>
-                  <label>
-                    <span>{copy.auth.emailLabel}</span>
-                    <input
-                      type="email"
-                      value={email}
-                      onChange={(event) => setEmail(event.target.value)}
-                      placeholder={copy.auth.emailPlaceholder}
-                      autoComplete="email"
-                      required
-                    />
-                  </label>
-                  <label>
-                    <span>{copy.auth.passwordLabel}</span>
-                    <div className="auth-password-field">
-                      <input
-                        type={showPassword ? "text" : "password"}
-                        value={password}
-                        onChange={(event) => setPassword(event.target.value)}
-                        placeholder={copy.auth.passwordPlaceholder}
-                        autoComplete={mode === "login" ? "current-password" : "new-password"}
-                        required
-                      />
-                      <button
-                        type="button"
-                        className="auth-password-toggle"
-                        onClick={() => setShowPassword((value) => !value)}
-                        aria-pressed={showPassword}
-                        aria-label={
-                          showPassword ? copy.auth.hidePassword : copy.auth.showPassword
-                        }
-                      >
-                        {showPassword ? copy.auth.hidePassword : copy.auth.showPassword}
-                      </button>
-                    </div>
-                  </label>
-                  {mode === "register" && (
+                ) : (
+                  <form className="auth-form" onSubmit={handleForgot}>
+                    <p className="auth-forgot-text">{copy.auth.forgotText}</p>
                     <label>
-                      <span>{copy.auth.confirmPasswordLabel}</span>
+                      <span>{copy.auth.emailLabel}</span>
                       <input
-                        type={showPassword ? "text" : "password"}
-                        value={confirmPassword}
-                        onChange={(event) => setConfirmPassword(event.target.value)}
-                        placeholder={copy.auth.confirmPasswordPlaceholder}
-                        autoComplete="new-password"
+                        ref={forgotEmailRef}
+                        type="email"
+                        value={email}
+                        onChange={(event) => setEmail(event.target.value)}
+                        placeholder={copy.auth.emailPlaceholder}
+                        autoComplete="email"
                         required
                       />
                     </label>
+                    {error && <p className="auth-error" role="alert">{error}</p>}
+                    <button
+                      type="submit"
+                      className="auth-submit"
+                      disabled={forgotState === "sending"}
+                    >
+                      {forgotState === "sending" ? copy.auth.loading : copy.auth.forgotSubmit}
+                    </button>
+                    <button
+                      type="button"
+                      className="auth-link"
+                      onClick={() => switchForgot("login")}
+                    >
+                      {copy.auth.forgotBack}
+                    </button>
+                  </form>
+                )
+              ) : (
+                <>
+                  <div className="auth-tabs">
+                    <button
+                      type="button"
+                      className={mode === "login" ? "active" : ""}
+                      onClick={() => setMode("login")}
+                    >
+                      {copy.auth.loginTitle}
+                    </button>
+                    <button
+                      type="button"
+                      className={mode === "register" ? "active" : ""}
+                      onClick={() => setMode("register")}
+                    >
+                      {copy.auth.registerTitle}
+                    </button>
+                  </div>
+                  {verificationMessage ? (
+                    <div className="auth-verify">
+                      <span className="auth-verify-icon" aria-hidden="true">✓</span>
+                      <h3>{copy.auth.verifyTitle}</h3>
+                      <p>{verificationMessage}</p>
+                      <span className="auth-verify-hint">{copy.auth.verifyHint}</span>
+                      {resendMessage ? <span className="auth-verify-hint">{resendMessage}</span> : null}
+                      <div className="auth-verify-actions">
+                        <button
+                          type="button"
+                          className="auth-submit"
+                          onClick={handleResend}
+                          disabled={isResending || resendCooldown > 0}
+                        >
+                          {isResending
+                            ? copy.auth.loading
+                            : resendCooldown > 0
+                            ? copy.auth.verifyResendCooldown(resendCooldown)
+                            : copy.auth.verifyResend}
+                        </button>
+                        <button
+                          type="button"
+                          className="auth-secondary"
+                          onClick={() => setMode("login")}
+                        >
+                          {copy.auth.verifyBackLogin}
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <form className="auth-form" onSubmit={handleSubmit}>
+                      <label>
+                        <span>{copy.auth.emailLabel}</span>
+                        <input
+                          type="email"
+                          value={email}
+                          onChange={(event) => setEmail(event.target.value)}
+                          placeholder={copy.auth.emailPlaceholder}
+                          autoComplete="email"
+                          required
+                        />
+                      </label>
+                      <label>
+                        <span>{copy.auth.passwordLabel}</span>
+                        <div className="auth-password-field">
+                          <input
+                            type={showPassword ? "text" : "password"}
+                            value={password}
+                            onChange={(event) => setPassword(event.target.value)}
+                            placeholder={copy.auth.passwordPlaceholder}
+                            autoComplete={mode === "login" ? "current-password" : "new-password"}
+                            required
+                          />
+                          <button
+                            type="button"
+                            className="auth-password-toggle"
+                            onClick={() => setShowPassword((value) => !value)}
+                            aria-pressed={showPassword}
+                            aria-label={
+                              showPassword ? copy.auth.hidePassword : copy.auth.showPassword
+                            }
+                          >
+                            {showPassword ? copy.auth.hidePassword : copy.auth.showPassword}
+                          </button>
+                        </div>
+                      </label>
+                      {mode === "login" && (
+                        <button
+                          ref={forgotLinkRef}
+                          type="button"
+                          className="auth-link"
+                          onClick={() => switchForgot("forgot")}
+                          disabled={isSubmitting}
+                        >
+                          {copy.auth.forgotLink}
+                        </button>
+                      )}
+                      {mode === "register" && (
+                        <label>
+                          <span>{copy.auth.confirmPasswordLabel}</span>
+                          <input
+                            type={showPassword ? "text" : "password"}
+                            value={confirmPassword}
+                            onChange={(event) => setConfirmPassword(event.target.value)}
+                            placeholder={copy.auth.confirmPasswordPlaceholder}
+                            autoComplete="new-password"
+                            required
+                          />
+                        </label>
+                      )}
+                      {mode === "register" && (
+                        <p className="auth-helper">
+                          <strong>{copy.auth.helperTitle}</strong>
+                          <span>{copy.auth.helperText}</span>
+                        </p>
+                      )}
+                      {error && <p className="auth-error" role="alert">{error}</p>}
+                      <button type="submit" className="auth-submit" disabled={isSubmitting}>
+                        {isSubmitting ? copy.auth.loading : submitLabel}
+                      </button>
+                    </form>
                   )}
-                  {mode === "register" && (
-                    <p className="auth-helper">
-                      <strong>{copy.auth.helperTitle}</strong>
-                      <span>{copy.auth.helperText}</span>
-                    </p>
-                  )}
-                  {error && <p className="auth-error" role="alert">{error}</p>}
-                  <button type="submit" className="auth-submit" disabled={isSubmitting}>
-                    {isSubmitting ? copy.auth.loading : submitLabel}
-                  </button>
-                </form>
+                </>
               )}
             </div>
           </div>

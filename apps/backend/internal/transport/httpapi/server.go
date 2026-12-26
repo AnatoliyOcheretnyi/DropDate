@@ -36,6 +36,8 @@ type AuthService interface {
 	Logout(ctx context.Context, refreshToken string) error
 	VerifyEmail(ctx context.Context, token string) error
 	ResendVerification(ctx context.Context, email string) error
+	RequestPasswordReset(ctx context.Context, email string) error
+	ResetPassword(ctx context.Context, token, password string) error
 	ParseAccessToken(token string) (string, error)
 	Config() auth.Config
 	GetByID(ctx context.Context, id string) (auth.User, error)

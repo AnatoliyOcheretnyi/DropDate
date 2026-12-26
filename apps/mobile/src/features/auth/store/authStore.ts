@@ -27,7 +27,7 @@ export type AuthResult =
   | { status: "ok" }
   | { status: "verification_required" }
   | { status: "email_not_verified" }
-  | { status: "error"; message: string; code?: string };
+  | { status: "error"; message: string; code?: string; httpStatus?: number };
 
 type AuthResponse = {
   accessToken: string;
@@ -54,6 +54,7 @@ type AuthState = {
   deleteAccount: (password: string) => Promise<void>;
   refresh: () => Promise<boolean>;
   resendVerification: (email: string) => Promise<AuthResult>;
+  requestPasswordReset: (email: string) => Promise<AuthResult>;
   setUserVerified: (value: boolean) => void;
 };
 
@@ -65,6 +66,7 @@ const authError = (error: unknown): AuthResult => ({
   status: "error",
   message: error instanceof Error ? error.message : "Network error",
   code: error instanceof ApiError ? error.code : undefined,
+  httpStatus: error instanceof ApiError ? error.status : undefined,
 });
 
 const clearLocalSession = async () => {
@@ -264,6 +266,17 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   resendVerification: async (email: string) => {
     try {
       await apiRequest("/auth/verify/resend", {
+        method: "POST",
+        body: { email },
+      });
+      return { status: "ok" };
+    } catch (error) {
+      return authError(error);
+    }
+  },
+  requestPasswordReset: async (email: string) => {
+    try {
+      await apiRequest("/auth/password/forgot", {
         method: "POST",
         body: { email },
       });

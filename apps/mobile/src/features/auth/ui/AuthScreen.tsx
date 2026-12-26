@@ -59,6 +59,7 @@ export default function AuthScreen() {
               onChangePassword={form.setPassword}
               onChangeConfirm={form.setConfirm}
               onSubmit={form.handleSubmit}
+              onForgotPassword={form.handleForgotPassword}
               onToggleMode={form.toggleMode}
             />
           </AnimatedSection>

@@ -111,7 +111,7 @@ func New(cfg Config, logger *log.Logger) (*App, error) {
 		}
 
 		emailSender := buildEmailSender(cfg.Email, httpClient)
-		service, err := buildAuthService(openedDB, cfg.Auth, emailSender, cfg.Email)
+		service, err := buildAuthService(openedDB, cfg.Auth, emailSender, cfg.Email, logger)
 		if err != nil {
 			_ = openedDB.Close()
 			return nil, err
@@ -407,7 +407,7 @@ func openDatabase(cfg DatabaseConfig) (*sql.DB, error) {
 	return db, nil
 }
 
-func buildAuthService(db *sql.DB, cfg AuthConfig, sender email.Sender, emailCfg EmailConfig) (*auth.Service, error) {
+func buildAuthService(db *sql.DB, cfg AuthConfig, sender email.Sender, emailCfg EmailConfig, logger *log.Logger) (*auth.Service, error) {
 	verifyBaseURL := emailCfg.VerifyBaseURL
 	if verifyBaseURL == "" {
 		verifyBaseURL = emailCfg.AppBaseURL
@@ -425,6 +425,7 @@ func buildAuthService(db *sql.DB, cfg AuthConfig, sender email.Sender, emailCfg 
 		AppBaseURL:                 verifyBaseURL,
 		EmailSender:                sender,
 		EmailFrom:                  emailCfg.ResendSender,
+		Logger:                     logger,
 	}), nil
 }
 

@@ -59,6 +59,35 @@ func TestMiddlewareLimitsRequestBody(t *testing.T) {
 	}
 }
 
+func TestMiddlewareRateLimitsPasswordResetApartFromSignIn(t *testing.T) {
+	server := securityTestServer(ServerOptions{RateLimits: RateLimitConfig{GeneralPerMinute: 10, AuthPerMinute: 2, ExpensivePerMinute: 10}})
+	handler := server.withMiddleware(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	status := func(path string) int {
+		req := httptest.NewRequest(http.MethodPost, path, nil)
+		req.RemoteAddr = "192.0.2.1:4321"
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		return rec.Code
+	}
+
+	for i, path := range []string{"/auth/password/forgot", "/auth/password/reset", "/auth/password/forgot"} {
+		want := http.StatusNoContent
+		if i == 2 {
+			want = http.StatusTooManyRequests
+		}
+		if got := status(path); got != want {
+			t.Fatalf("request %d to %s: got %d, want %d", i+1, path, got, want)
+		}
+	}
+	for _, path := range []string{"/auth/login", "/auth/refresh"} {
+		if got := status(path); got != http.StatusNoContent {
+			t.Fatalf("%s was blocked by password reset requests: %d", path, got)
+		}
+	}
+}
+
 func TestMiddlewareRateLimitsAuthSeparately(t *testing.T) {
 	server := securityTestServer(ServerOptions{RateLimits: RateLimitConfig{
 		GeneralPerMinute:   10,

@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"log"
 	"net/mail"
 	"strings"
 	"time"
@@ -80,6 +81,8 @@ type Config struct {
 	AppBaseURL                 string
 	EmailSender                email.Sender
 	EmailFrom                  string
+	// Logger receives failures of background work. Nil means log.Default().
+	Logger *log.Logger
 }
 
 type Service struct {
@@ -87,6 +90,7 @@ type Service struct {
 	tokens        *TokenStore
 	verifications *EmailVerificationStore
 	cfg           Config
+	resetLetters  resetLetters
 }
 
 type User struct {
@@ -153,7 +157,7 @@ func (s *Service) Register(ctx context.Context, email, password string) (TokenPa
 		return TokenPair{}, ErrEmailVerificationRequired
 	}
 
-	return s.issueTokens(ctx, user)
+	return s.issueTokens(ctx, user, string(hash))
 }
 
 func (s *Service) Login(ctx context.Context, email, password string) (TokenPair, error) {
@@ -173,7 +177,11 @@ func (s *Service) Login(ctx context.Context, email, password string) (TokenPair,
 		return TokenPair{}, ErrEmailNotVerified
 	}
 
-	return s.issueTokens(ctx, user)
+	pair, err := s.issueTokens(ctx, user, hash)
+	if errors.Is(err, errPasswordChanged) {
+		return TokenPair{}, ErrInvalidCredentials
+	}
+	return pair, err
 }
 
 func (s *Service) Refresh(ctx context.Context, refreshToken string) (TokenPair, error) {
@@ -182,7 +190,9 @@ func (s *Service) Refresh(ctx context.Context, refreshToken string) (TokenPair, 
 	}
 
 	tokenHash := hashToken(refreshToken)
-	stored, err := s.tokens.FindByHash(ctx, tokenHash)
+	// The token and the password hash come from one query: a password reset
+	// that commits later changes the hash and so blocks the new token.
+	stored, user, passwordHash, err := s.tokens.FindSessionByHash(ctx, tokenHash)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return TokenPair{}, ErrInvalidToken
@@ -198,15 +208,15 @@ func (s *Service) Refresh(ctx context.Context, refreshToken string) (TokenPair, 
 		return TokenPair{}, err
 	}
 
-	user, err := s.users.GetByID(ctx, stored.UserID)
-	if err != nil {
-		return TokenPair{}, err
-	}
 	if s.cfg.RequireEmailVerification && user.EmailVerifiedAt == nil {
 		return TokenPair{}, ErrEmailNotVerified
 	}
 
-	return s.issueTokens(ctx, user)
+	pair, err := s.issueTokens(ctx, user, passwordHash)
+	if errors.Is(err, errPasswordChanged) {
+		return TokenPair{}, ErrInvalidToken
+	}
+	return pair, err
 }
 
 func (s *Service) Logout(ctx context.Context, refreshToken string) error {
@@ -287,7 +297,9 @@ func (s *Service) ResendVerification(ctx context.Context, email string) error {
 	return s.sendVerificationEmail(ctx, user)
 }
 
-func (s *Service) issueTokens(ctx context.Context, user User) (TokenPair, error) {
+// issueTokens starts a session only while the user's password hash is still
+// passwordHash, the one the caller authenticated against.
+func (s *Service) issueTokens(ctx context.Context, user User, passwordHash string) (TokenPair, error) {
 	user, err := s.ensureUsername(ctx, user)
 	if err != nil {
 		return TokenPair{}, err
@@ -307,7 +319,7 @@ func (s *Service) issueTokens(ctx context.Context, user User) (TokenPair, error)
 	if err := s.users.TouchLastSession(ctx, user.ID); err != nil {
 		return TokenPair{}, err
 	}
-	if err := s.tokens.Create(ctx, user.ID, hashToken(refreshToken), refreshExpires); err != nil {
+	if err := s.tokens.Create(ctx, user.ID, hashToken(refreshToken), refreshExpires, passwordHash); err != nil {
 		return TokenPair{}, err
 	}
 

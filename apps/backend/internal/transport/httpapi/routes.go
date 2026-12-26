@@ -83,6 +83,8 @@ func (s *Server) registerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/auth/logout", s.logoutHandler)
 	mux.HandleFunc("/auth/verify", s.verifyEmailHandler)
 	mux.HandleFunc("/auth/verify/resend", s.resendVerificationHandler)
+	mux.HandleFunc("/auth/password/forgot", s.forgotPasswordHandler)
+	mux.HandleFunc("/auth/password/reset", s.resetPasswordHandler)
 
 	mux.Handle("/swagger/", http.StripPrefix("/swagger/", http.FileServer(http.Dir("./docs/swagger"))))
 }

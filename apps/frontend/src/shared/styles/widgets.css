@@ -957,6 +957,25 @@
   cursor: pointer;
 }
 
+.auth-link {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--accent-strong);
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.auth-forgot-text {
+  margin: 0;
+  color: var(--text-muted);
+  line-height: 1.55;
+}
+
 .auth-verify {
   display: flex;
   flex-direction: column;
@@ -1077,6 +1096,33 @@
   flex: 1;
   text-align: center;
   text-decoration: none;
+}
+
+/* `.verify-card p` would otherwise repaint the error like body text. */
+.verify-card .auth-error {
+  color: #ffc1c6;
+}
+
+.reset-card .auth-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+/* 92vw is wider than the page's content box on a phone and sits off centre. */
+.reset-card {
+  width: min(520px, calc(100vw - 3rem));
+}
+
+/* The toggle reads «Показати пароль»: keep typed dots out from under it. */
+.reset-card .auth-password-field input {
+  min-width: 0;
+  padding-right: 8.5rem;
+}
+
+.reset-card .verify-actions > a {
+  display: grid;
+  place-items: center;
 }
 
 @keyframes verify-shimmer {
