@@ -21,6 +21,8 @@ import (
 var (
 	ErrEmailUnavailable  = errors.New("email sending is not configured")
 	ErrInvalidResetToken = errors.New("invalid password reset token")
+	// Decided before the account is looked up, so it says nothing about it.
+	ErrTooManyResetLetters = errors.New("too many password reset letters in flight")
 
 	errPasswordChanged = errors.New("password changed while signing in")
 )
@@ -56,7 +58,7 @@ func (s *Service) RequestPasswordReset(ctx context.Context, address string) erro
 		return nil
 	case letterDropped:
 		s.logger().Printf("password reset: letter dropped, too many in flight")
-		return nil
+		return ErrTooManyResetLetters
 	}
 	go s.deliverResetLetter(context.WithoutCancel(ctx), address, key, now)
 	return nil

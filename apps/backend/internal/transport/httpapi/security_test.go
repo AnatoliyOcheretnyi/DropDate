@@ -72,9 +72,9 @@ func TestMiddlewareRateLimitsPasswordResetApartFromSignIn(t *testing.T) {
 		return rec.Code
 	}
 
-	for i, path := range []string{"/auth/password/forgot", "/auth/password/reset", "/auth/password/forgot"} {
+	for i, path := range []string{"/auth/password/forgot", "/auth/password/forgot", "/auth/password/forgot", "/auth/password/reset"} {
 		want := http.StatusNoContent
-		if i == 2 {
+		if i == 2 { // the third request for a letter; the person with a link is not blocked by it
 			want = http.StatusTooManyRequests
 		}
 		if got := status(path); got != want {

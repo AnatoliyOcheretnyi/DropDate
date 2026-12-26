@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/AnatoliyOcheretnyi/dropdate/internal/email"
 )
 
 const resetUser = "11111111-2222-3333-4444-555555555555"
@@ -116,6 +118,19 @@ func TestValidateNewPassword(t *testing.T) {
 		}
 	}
 }
+
+// The person must not read "sent" about a letter nobody will send.
+func TestRequestPasswordResetSaysWhenItIsBusy(t *testing.T) {
+	s := &Service{cfg: Config{EmailSender: noSender{}, EmailFrom: "a@example.test", AppBaseURL: "https://example.test", JWTSecret: []byte("test")}}
+	s.resetLetters.inFlight = maxResetLetters
+	if err := s.RequestPasswordReset(context.Background(), "person@example.test"); !errors.Is(err, ErrTooManyResetLetters) {
+		t.Fatalf("got %v", err)
+	}
+}
+
+type noSender struct{}
+
+func (noSender) Send(context.Context, email.Message) error { return nil }
 
 func TestResetLetterLimits(t *testing.T) {
 	var letters resetLetters

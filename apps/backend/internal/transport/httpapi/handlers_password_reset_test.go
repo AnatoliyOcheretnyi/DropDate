@@ -222,6 +222,7 @@ func TestPasswordEndpointResponses(t *testing.T) {
 		{"reset bad JSON", http.MethodPost, reset, ``, resetAuth{}, 400, `"code":"invalid_json"`},
 		{"invalid email", http.MethodPost, forgot, `{}`, resetAuth{err: auth.ErrInvalidEmail}, 400, `"code":"invalid_email"`},
 		{"no sender", http.MethodPost, forgot, `{}`, resetAuth{err: auth.ErrEmailUnavailable}, 503, `"code":"email_unavailable"`},
+		{"too many letters", http.MethodPost, forgot, `{}`, resetAuth{err: auth.ErrTooManyResetLetters}, 429, `"code":"too_many_requests"`},
 		{"invalid token", http.MethodPost, reset, `{}`, resetAuth{err: auth.ErrInvalidResetToken}, 400, `"code":"invalid_token"`},
 		{"weak password", http.MethodPost, reset, `{}`, resetAuth{err: auth.PasswordPolicyError{Reasons: []string{"max_length"}}}, 400,
 			`"code":"weak_password","details":{"minLength":8,"missing":["max_length"]}`},
