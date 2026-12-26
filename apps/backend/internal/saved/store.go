@@ -67,6 +67,10 @@ type UpsertInput struct {
 	EpisodeCount   *int
 	TMDBRating     *float64
 	Genres         []string
+
+	// carriedCount is what another list knows. It never replaces a count the
+	// target list already has, unlike WatchCount.
+	carriedCount int
 }
 
 // Postgres text[] does not round-trip through database/sql with the pgx stdlib
@@ -374,6 +378,9 @@ type querier interface {
 }
 
 func (s *Store) Upsert(ctx context.Context, input UpsertInput) (Title, error) {
+	if err := carryStats(ctx, s.db, &input); err != nil {
+		return Title{}, err
+	}
 	return upsert(ctx, s.db, input)
 }
 
@@ -390,6 +397,18 @@ func (s *Store) ReplaceStatus(ctx context.Context, input UpsertInput) (Title, er
 	if _, err := tx.ExecContext(ctx, `select pg_advisory_xact_lock(hashtextextended($1, 0))`,
 		fmt.Sprintf("saved:%s:%d:%s", input.UserID, input.TMDBID, strings.TrimSpace(strings.ToLower(input.MediaType))),
 	); err != nil {
+		return Title{}, err
+	}
+	// Wait for a change of the rating or the count that is under way, so that it
+	// is what gets carried over.
+	if _, err := tx.ExecContext(ctx, `
+		select 1 from saved_titles
+		where user_id = $1 and tmdb_id = $2 and media_type = $3
+		for update
+	`, input.UserID, input.TMDBID, strings.TrimSpace(strings.ToLower(input.MediaType))); err != nil {
+		return Title{}, err
+	}
+	if err := carryStats(ctx, tx, &input); err != nil {
 		return Title{}, err
 	}
 	if err := removeStatusLists(ctx, tx, input.UserID, input.TMDBID, input.MediaType, input.ListType); err != nil {
@@ -449,7 +468,7 @@ func upsert(ctx context.Context, db querier, input UpsertInput) (Title, error) {
 	if input.TMDBRating != nil {
 		tmdbRating = sql.NullFloat64{Float64: *input.TMDBRating, Valid: true}
 	}
-	watchCountValue := 0
+	watchCountValue := input.carriedCount
 	watchCountProvided := false
 	if input.WatchCount != nil {
 		watchCountValue = *input.WatchCount
@@ -479,7 +498,7 @@ func upsert(ctx context.Context, db querier, input UpsertInput) (Title, error) {
 			poster_url = excluded.poster_url,
 			backdrop_url = excluded.backdrop_url,
 			user_rating = coalesce(excluded.user_rating, saved_titles.user_rating),
-			watch_count = case when $16 then excluded.watch_count else saved_titles.watch_count end,
+			watch_count = case when $16 or saved_titles.watch_count = 0 then excluded.watch_count else saved_titles.watch_count end,
 			last_watched_at = coalesce(excluded.last_watched_at, saved_titles.last_watched_at),
 			runtime_minutes = coalesce(excluded.runtime_minutes, saved_titles.runtime_minutes),
 			episode_count = coalesce(excluded.episode_count, saved_titles.episode_count),
@@ -606,50 +625,44 @@ func removeStatusLists(ctx context.Context, db querier, userID string, tmdbID in
 	return err
 }
 
-// TitleStats returns the canonical per-title stats (rating, last watched, watch count)
-// across every list membership for a title, preferring a row that actually has
-// a rating. Used to carry a verdict over when a title moves between lists so the
-// user's rating is not reset.
-func (s *Store) TitleStats(ctx context.Context, userID string, tmdbID int, mediaType string) (*int, *time.Time, *int, error) {
-	mediaType = strings.TrimSpace(strings.ToLower(mediaType))
-	row := s.db.QueryRowContext(ctx, `
+// carryStats fills the rating, the last watch and the watch count that input
+// does not bring from the other lists of the title, so that a move between
+// lists keeps them. It must run before the old rows are removed.
+func carryStats(ctx context.Context, db querier, input *UpsertInput) error {
+	if input.UserRating != nil && input.LastWatched != nil && input.WatchCount != nil {
+		return nil
+	}
+	// The count of the verdict is the one the user edits, also when set to zero.
+	var rating, watchCount sql.NullInt32
+	var lastWatched sql.NullTime
+	err := db.QueryRowContext(ctx, `
 		select user_rating, last_watched_at, (
 			select watch_count from saved_titles
-			where user_id = $1 and tmdb_id = $2 and media_type = $3 and watch_count > 0
-			order by updated_at desc
+			where user_id = $1 and tmdb_id = $2 and media_type = $3
+			order by list_type in ('favorite', 'liked', 'watched', 'disliked') desc,
+			         watch_count > 0 desc, updated_at desc
 			limit 1
 		)
 		from saved_titles
 		where user_id = $1 and tmdb_id = $2 and media_type = $3
 		order by (user_rating is not null) desc, updated_at desc
 		limit 1
-	`, userID, tmdbID, mediaType)
-
-	var rating sql.NullInt32
-	var lastWatched sql.NullTime
-	var watchCount sql.NullInt32
-	if err := row.Scan(&rating, &lastWatched, &watchCount); err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return nil, nil, nil, nil
-		}
-		return nil, nil, nil, err
+	`, input.UserID, input.TMDBID, strings.TrimSpace(strings.ToLower(input.MediaType))).Scan(&rating, &lastWatched, &watchCount)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
 	}
-
-	var ratingPtr *int
-	if rating.Valid {
+	if err != nil {
+		return err
+	}
+	if input.UserRating == nil && rating.Valid {
 		value := int(rating.Int32)
-		ratingPtr = &value
+		input.UserRating = &value
 	}
-	var lastWatchedPtr *time.Time
-	if lastWatched.Valid {
-		lastWatchedPtr = &lastWatched.Time
+	if input.LastWatched == nil && lastWatched.Valid {
+		input.LastWatched = &lastWatched.Time
 	}
-	var watchCountPtr *int
-	if watchCount.Valid {
-		value := int(watchCount.Int32)
-		watchCountPtr = &value
-	}
-	return ratingPtr, lastWatchedPtr, watchCountPtr, nil
+	input.carriedCount = int(watchCount.Int32)
+	return nil
 }
 
 func (s *Store) UpdateStats(

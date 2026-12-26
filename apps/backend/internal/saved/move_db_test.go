@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 	"testing"
+	"time"
 )
 
 func TestFailedMoveKeepsTheOldStatus(t *testing.T) {
@@ -82,8 +83,69 @@ func TestMoveKeepsTheWatchCount(t *testing.T) {
 	if got := save(101, "favorite", &two); got != 2 {
 		t.Fatalf("a count that was sent must win: %d, want 2", got)
 	}
+	// The target list exists already and does not know the count.
+	save(103, "watchlist", nil)
+	save(103, "watched", &five)
+	if got := save(103, "watchlist", nil); got != 5 {
+		t.Fatalf("watch count on a list that was there: %d, want 5", got)
+	}
+	// A count set back to zero stays zero, whatever another list remembers.
+	zero := 0
+	if err := service.UpdateStats(ctx, userID, 103, "movie", "watched", nil, &zero, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got := save(103, "liked", nil); got != 0 {
+		t.Fatalf("watch count after a reset: %d, want 0", got)
+	}
 	if got := save(102, "liked", nil); got != 0 {
 		t.Fatalf("another title: %d, want 0", got)
+	}
+}
+
+func TestMoveWaitsForACountBeingSaved(t *testing.T) {
+	db := testDatabase(t)
+	ctx := context.Background()
+	service := NewService(NewStore(db))
+	var userID string
+	if err := db.QueryRow(`insert into users (email, password_hash) values ('late@example.com', 'x') returning id`).Scan(&userID); err != nil {
+		t.Fatal(err)
+	}
+	input := UpsertInput{UserID: userID, TMDBID: 101, MediaType: "movie", ListType: "watched", Title: "Film"}
+	if _, err := service.Upsert(ctx, input); err != nil {
+		t.Fatal(err)
+	}
+	tx, err := db.Begin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback()
+	if _, err := tx.Exec(`update saved_titles set watch_count = 6, user_rating = 9 where user_id = $1`, userID); err != nil {
+		t.Fatal(err)
+	}
+	type result struct {
+		item Title
+		err  error
+	}
+	moved := make(chan result, 1)
+	go func() {
+		input.ListType = "liked"
+		item, err := service.Upsert(ctx, input)
+		moved <- result{item, err}
+	}()
+	select {
+	case <-moved:
+		t.Fatal("the move did not wait for the change under way")
+	case <-time.After(300 * time.Millisecond):
+	}
+	if err := tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	got := <-moved
+	if got.err != nil {
+		t.Fatal(got.err)
+	}
+	if got.item.WatchCount != 6 || got.item.UserRating == nil || *got.item.UserRating != 9 {
+		t.Fatalf("after the move: count %d, rating %v", got.item.WatchCount, got.item.UserRating)
 	}
 }
 
