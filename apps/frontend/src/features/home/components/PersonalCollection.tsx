@@ -50,7 +50,6 @@ type Props = {
   saved: SavedRelease[];
   getListTypes: (item: Suggestion) => ListType[];
   onChangeLists: (item: Suggestion, next: ListType[]) => void;
-  onSelect: (item: Suggestion) => void;
 };
 
 export function PersonalCollection({
@@ -58,7 +57,6 @@ export function PersonalCollection({
   saved,
   getListTypes,
   onChangeLists,
-  onSelect,
 }: Props) {
   const { user, accessToken } = useAuth();
   const saving = useSavedWrites((state) =>
@@ -202,7 +200,6 @@ export function PersonalCollection({
                   item={item}
                   listTypes={getListTypes(item)}
                   onChangeLists={onChangeLists}
-                  onSelect={onSelect}
                   imageSizes="(max-width: 600px) 42vw, 180px"
                 />
                 <p className="home-collection__reason">

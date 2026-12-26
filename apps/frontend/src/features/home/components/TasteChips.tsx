@@ -169,12 +169,11 @@ function ErrorState({ onRetry }: { onRetry: () => void }) {
 }
 
 type Props = {
-  onSelect: (suggestion: Suggestion) => void;
   getListTypes: (suggestion: Suggestion) => ListType[];
   onChangeLists: (suggestion: Suggestion, next: ListType[]) => void;
 };
 
-export function TasteChips({ onSelect, getListTypes, onChangeLists }: Props) {
+export function TasteChips({ getListTypes, onChangeLists }: Props) {
   const [genres, setGenres] = useState<Set<string>>(new Set());
   const [countries, setCountries] = useState<Set<string>>(new Set());
 
@@ -297,7 +296,6 @@ export function TasteChips({ onSelect, getListTypes, onChangeLists }: Props) {
             <SearchResultsGrid
               items={results}
               isLoading={isLoading}
-              onSelect={onSelect}
               getListTypes={getListTypes}
               onChangeLists={onChangeLists}
               title="Результати"

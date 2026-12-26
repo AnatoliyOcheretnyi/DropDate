@@ -1,5 +1,5 @@
 "use client";
-import { MovieCardSurface } from "../../../shared/ui/MovieCardSurface";
+import { MovieInfoButton } from "../../../shared/ui/MovieInfoButton";
 
 import { useMemo } from "react";
 import Link from "next/link";
@@ -54,7 +54,6 @@ type Props = {
   revealed: boolean;
   busy?: boolean;
   onReveal: () => void;
-  onSelect: (suggestion: Suggestion) => void;
   onToggleSave: (suggestion: Suggestion) => void;
   onDislike: () => void;
 };
@@ -74,7 +73,6 @@ export function DailyPickCard({
   revealed,
   busy,
   onReveal,
-  onSelect,
   onToggleSave,
   onDislike,
 }: Props) {
@@ -175,19 +173,26 @@ export function DailyPickCard({
 
   return (
     <section className="pick-day" aria-labelledby="pick-day-title">
-      <MovieCardSurface tmdbId={pick.tmdbId} mediaType={pick.mediaType} title={pick.title}
-        className="pick-day__poster"
-        onActivate={() => onSelect(suggestion)}
-        aria-label={pick.title}
-      >
-        {pick.posterUrl ? (
-          <CoverImage src={pick.posterUrl} alt="" sizes="132px" ariaHidden />
-        ) : (
-          <span className="pick-day__fallback" aria-hidden="true">
-            {pick.title.slice(0, 1)}
-          </span>
-        )}
-      </MovieCardSurface>
+      <div className="movie-card-surface pick-day__poster">
+        <Link
+          href={`/title/${pick.mediaType}/${pick.tmdbId}`}
+          aria-label={pick.title}
+          className="pick-day__link"
+        >
+          {pick.posterUrl ? (
+            <CoverImage src={pick.posterUrl} alt="" sizes="132px" ariaHidden />
+          ) : (
+            <span className="pick-day__fallback" aria-hidden="true">
+              {pick.title.slice(0, 1)}
+            </span>
+          )}
+        </Link>
+        <MovieInfoButton
+          tmdbId={pick.tmdbId}
+          mediaType={pick.mediaType}
+          title={pick.title}
+        />
+      </div>
 
       <div className="pick-day__main">
         <p className="pick-day__kicker">
@@ -212,14 +217,13 @@ export function DailyPickCard({
         </p>
 
         <div className="pick-day__actions">
-          <button
-            type="button"
+          <Link
+            href={`/title/${pick.mediaType}/${pick.tmdbId}`}
             className="pick-day__btn pick-day__btn--primary"
-            onClick={() => onSelect(suggestion)}
           >
             <Icon name="arrow-right" size={16} />
             <span>Детальніше</span>
-          </button>
+          </Link>
           <button
             type="button"
             className={`pick-day__btn pick-day__btn--save${isSaved ? " is-active" : ""}`}

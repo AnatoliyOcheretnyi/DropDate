@@ -22,7 +22,6 @@ type Props = {
   isRefreshing: boolean;
   /** Shown instead of personal picks when there is no taste history yet. */
   fallbackItems: Suggestion[];
-  onSelect: (suggestion: Suggestion) => void;
   novelty: number;
   onNovelty: (value: number) => void;
   onFeedback: (
@@ -50,17 +49,17 @@ const REASON_FALLBACK = "Популярне цього тижня";
 function ReasonCard({
   item,
   reason,
-  onSelect,
+  onOpen,
 }: {
   item: Suggestion;
   reason: string;
-  onSelect: (suggestion: Suggestion) => void;
+  onOpen: () => void;
 }) {
   return (
-    <button
-      type="button"
+    <Link
+      href={`/title/${item.mediaType}/${item.id}`}
       className="discovery-reason"
-      onClick={() => onSelect(item)}
+      onClick={onOpen}
     >
       <span className="discovery-reason__thumb" aria-hidden="true">
         {item.posterUrl ? (
@@ -81,7 +80,7 @@ function ReasonCard({
           {item.year ? ` · ${item.year}` : ""}
         </span>
       </span>
-    </button>
+    </Link>
   );
 }
 
@@ -91,7 +90,6 @@ export function DiscoverySection({
   onRefresh,
   isRefreshing,
   fallbackItems,
-  onSelect,
   novelty,
   onNovelty,
   onFeedback,
@@ -366,16 +364,15 @@ export function DiscoverySection({
                   className="discovery-pick"
                   key={`${index}-${item.mediaType}-${item.id}`}
                 >
-                  <MovieInfoButton tmdbId={item.id} mediaType={item.mediaType} title={item.title} activeLists={getListTypes(item)} onActivate={() => onSelect(item)} />
+                  <MovieInfoButton tmdbId={item.id} mediaType={item.mediaType} title={item.title} activeLists={getListTypes(item)} />
                   <ReasonCard
                     item={item}
                     reason={reason}
-                    onSelect={(picked) => {
+                    onOpen={() => {
                       track("recommendation_opened", {
                         surface: "home",
-                        tmdbId: picked.id,
+                        tmdbId: item.id,
                       });
-                      onSelect(picked);
                     }}
                   />
                   <div className="discovery-pick__actions">

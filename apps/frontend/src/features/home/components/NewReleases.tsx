@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { Suggestion } from "../../../shared/lib/release";
@@ -17,7 +19,6 @@ type Props = {
   isLoading: boolean;
   getListTypes: (suggestion: Suggestion) => ListType[];
   onChangeLists: (suggestion: Suggestion, next: ListType[]) => void;
-  onSelect: (suggestion: Suggestion) => void;
 };
 
 const TABS: { id: TabId; label: string }[] = [
@@ -43,19 +44,16 @@ function PosterCard({
   item,
   activeLists,
   onChangeLists,
-  onSelect,
 }: {
   item: Suggestion;
   activeLists: ListType[];
   onChangeLists: (next: ListType[]) => void;
-  onSelect: () => void;
 }) {
   return (
     <article className="new-release">
-      <button
-        type="button"
+      <Link
+        href={`/title/${item.mediaType}/${item.id}`}
         className="new-release__poster"
-        onClick={onSelect}
         aria-label={item.title}
       >
         {item.posterUrl ? (
@@ -70,7 +68,7 @@ function PosterCard({
             {item.title.slice(0, 1)}
           </span>
         )}
-      </button>
+      </Link>
 
       {/* The poster carries no list actions any more -- it is only a way in.
           Everything you can do to a title lives in the preview behind ⓘ. */}
@@ -79,7 +77,6 @@ function PosterCard({
         tmdbId={item.id}
         mediaType={item.mediaType}
         title={item.title}
-        onActivate={onSelect}
         activeLists={activeLists}
         onChangeLists={onChangeLists}
       />
@@ -95,7 +92,7 @@ function PosterCard({
   );
 }
 
-export function NewReleases({ getListTypes, onChangeLists, onSelect }: Props) {
+export function NewReleases({ getListTypes, onChangeLists }: Props) {
   const [tab, setTab] = useState<TabId>("all");
 
   const recentQuery = useQuery({
@@ -174,7 +171,6 @@ export function NewReleases({ getListTypes, onChangeLists, onSelect }: Props) {
                     key={`${item.mediaType}-${item.id}`}
                     item={item}
                     activeLists={getListTypes(item)}
-                    onSelect={() => onSelect(item)}
                     onChangeLists={(next) => onChangeLists(item, next)}
                   />
                 );

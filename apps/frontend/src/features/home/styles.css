@@ -1216,6 +1216,7 @@
 }
 
 .continue-watching__item {
+  position: relative;
   display: flex;
   flex: 0 0 248px;
   flex-direction: column;
@@ -3427,4 +3428,42 @@
 .top-ten__row, .home-collection__row { position: relative; }
 @media (max-width: 600px) {
   .home-collection__row--loaded { min-height: calc(63vw + 72px); }
+}
+
+.calendar-home__event-link {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+.pick-day__link {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  place-items: center;
+}
+
+.calendar-home__event-link:focus-visible,
+.pick-day__link:focus-visible {
+  outline: none;
+}
+
+.calendar-home__event:has(.calendar-home__event-link:focus-visible),
+.pick-day__poster:has(.pick-day__link:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.home-hero__title a,
+.home-hero__cta-secondary,
+a.top-ten__card,
+a.discovery-reason,
+.calendar-home__event-link,
+a.new-release__poster,
+a.pick-day__btn,
+.pick-day__link,
+.continue-watching__card,
+a.continue-watching__next,
+a.continue-watching__done {
+  text-decoration: none;
 }

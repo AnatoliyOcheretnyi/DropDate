@@ -28,7 +28,6 @@ function mount(
         saved={[]}
         getListTypes={() => lists}
         onChangeLists={vi.fn()}
-        onSelect={vi.fn()}
       />
     </QueryClientProvider>,
   );
@@ -119,7 +118,6 @@ it("keeps the loaded row during a library refresh and only removes the saved car
   const props = {
     kind: "country" as const,
     onChangeLists: vi.fn(),
-    onSelect: vi.fn(),
   };
   const view = render(
     <QueryClientProvider client={client}>
@@ -189,7 +187,6 @@ it("preserves loaded cards if a background refresh fails", async () => {
         saved={[]}
         getListTypes={() => []}
         onChangeLists={vi.fn()}
-        onSelect={vi.fn()}
       />
     </QueryClientProvider>,
   );

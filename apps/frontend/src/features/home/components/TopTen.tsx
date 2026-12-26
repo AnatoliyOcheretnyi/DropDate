@@ -13,7 +13,6 @@ import { Icon } from "../../../shared/ui/Icon";
 
 type Props = {
   items: Suggestion[];
-  onSelect: (suggestion: Suggestion) => void;
 };
 
 const SIZE = 10;
@@ -30,7 +29,7 @@ const PERIODS = [
  * numeral beside the poster rather than a small badge on it -- the row should be
  * readable as a chart at a glance.
  */
-export function TopTen({ items, onSelect }: Props) {
+export function TopTen({ items }: Props) {
   const [period, setPeriod] = useState<"day" | "week" | "popular">("popular");
   const query = useQuery({
     queryKey: ["home-chart", period],
@@ -134,12 +133,10 @@ export function TopTen({ items, onSelect }: Props) {
                   tmdbId={item.id}
                   mediaType={item.mediaType}
                   title={item.title}
-                  onActivate={() => onSelect(item)}
                 />
-                <button
-                  type="button"
+                <Link
+                  href={`/title/${item.mediaType}/${item.id}`}
                   className="top-ten__card"
-                  onClick={() => onSelect(item)}
                 >
                   <span className="top-ten__figure">
                     <span className="top-ten__rank" aria-hidden="true">
@@ -169,7 +166,7 @@ export function TopTen({ items, onSelect }: Props) {
                       {item.year ? ` · ${item.year}` : ""}
                     </span>
                   </span>
-                </button>
+                </Link>
               </>
             )}
           </AnimatedMovieRail>

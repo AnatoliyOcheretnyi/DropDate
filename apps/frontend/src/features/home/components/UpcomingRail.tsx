@@ -14,7 +14,6 @@ type Props = {
   isLoading: boolean;
   getListTypes: (suggestion: Suggestion) => ListType[];
   onChangeLists: (suggestion: Suggestion, next: ListType[]) => void;
-  onSelect: (suggestion: Suggestion) => void;
 };
 
 const VISIBLE = 8;
@@ -33,7 +32,6 @@ export function UpcomingRail({
   isLoading,
   getListTypes,
   onChangeLists,
-  onSelect,
 }: Props) {
   const visible = items.slice(0, VISIBLE);
   const isEmpty = !isLoading && visible.length === 0;
@@ -82,11 +80,10 @@ export function UpcomingRail({
                 const isTracked = lists.includes("follow");
                 return (
                   <article key={`${item.mediaType}-${item.id}`} className="new-release">
-                    <MovieInfoButton className="upcoming-rail__info" tmdbId={item.id} mediaType={item.mediaType} title={item.title} activeLists={lists} onChangeLists={next => onChangeLists(item, next)} onActivate={() => onSelect(item)} />
-                    <button
-                      type="button"
+                    <MovieInfoButton className="upcoming-rail__info" tmdbId={item.id} mediaType={item.mediaType} title={item.title} activeLists={lists} onChangeLists={next => onChangeLists(item, next)} />
+                    <Link
+                      href={`/title/${item.mediaType}/${item.id}`}
                       className="new-release__poster"
-                      onClick={() => onSelect(item)}
                       aria-label={item.title}
                     >
                       {item.posterUrl ? (
@@ -101,7 +98,7 @@ export function UpcomingRail({
                           {item.title.slice(0, 1)}
                         </span>
                       )}
-                    </button>
+                    </Link>
 
                     {/* Upcoming titles get "remind me" rather than "save": the
                         useful action before a release is to follow it. */}

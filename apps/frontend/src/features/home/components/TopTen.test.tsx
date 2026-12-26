@@ -5,16 +5,11 @@ import { TopTen } from "./TopTen";
 
 function mount() {
   const client = new QueryClient();
-  const onSelect = vi.fn();
   render(
     <QueryClientProvider client={client}>
-      <TopTen
-        items={[{ id: 1, mediaType: "movie", title: "Popular film" }]}
-        onSelect={onSelect}
-      />
+      <TopTen items={[{ id: 1, mediaType: "movie", title: "Popular film" }]} />
     </QueryClientProvider>,
   );
-  return onSelect;
 }
 afterEach(() => vi.unstubAllGlobals());
 describe("home popularity periods", () => {
@@ -34,7 +29,7 @@ describe("home popularity periods", () => {
           ),
     );
     vi.stubGlobal("fetch", fetch);
-    const select = mount();
+    mount();
     expect(screen.getByText("Popular film")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Сьогодні" }));
     expect(screen.getByText("Popular film")).toBeInTheDocument();
@@ -58,8 +53,16 @@ describe("home popularity periods", () => {
       "/api/trending?window=week&limit=10",
       expect.anything(),
     );
-    fireEvent.click(screen.getByRole("button", { name: /^Week film/ }));
-    expect(select).toHaveBeenCalledWith(expect.objectContaining({ id: 3 }));
+    const film = screen.getByRole("link", { name: /^Week film/ });
+    expect(film).toHaveAttribute("href", "/title/movie/3");
+    expect(film.querySelector("button")).toBeNull();
+    let intercepted = false;
+    document.addEventListener("click", (event) => {
+      intercepted = event.defaultPrevented;
+      event.preventDefault();
+    }, { once: true });
+    fireEvent.click(film, { ctrlKey: true });
+    expect(intercepted).toBe(false);
     fireEvent.click(screen.getByRole("button", { name: "Популярне зараз" }));
     expect(screen.getByText("Popular film")).toBeInTheDocument();
   });

@@ -3,12 +3,11 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ContinueWatching } from "./ContinueWatching";
 
-const mocks = vi.hoisted(() => ({ fetch: vi.fn(), push: vi.fn(), userId: "u1" }));
+const mocks = vi.hoisted(() => ({ fetch: vi.fn(), userId: "u1" }));
 vi.mock("../../../shared/state/auth", () => ({
   useAuth: () => ({ user: { id: mocks.userId }, accessToken: "token" }),
   fetchWithAuth: mocks.fetch,
 }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: mocks.push }) }));
 
 function mount() {
   const client = new QueryClient({
@@ -53,7 +52,7 @@ describe("continue watching visibility", () => {
     mount();
     expect(await screen.findByRole("alert")).toHaveTextContent("Не вдалося завантажити серіали.");
     fireEvent.click(screen.getByRole("button", { name: "Спробувати ще" }));
-    expect(await screen.findByRole("button", { name: "Series 42" })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Series 42" })).toBeInTheDocument();
   });
   it("only appears after progress arrives and opens the selected series", async () => {
     let resolve!: (response: Response) => void;
@@ -81,17 +80,17 @@ describe("continue watching visibility", () => {
         }),
       ),
     );
-    const card = await screen.findByRole("button", { name: "Series" });
+    const card = await screen.findByRole("link", { name: "Series" });
     expect(
       screen.getByRole("heading", { name: "Продовжити перегляд" }),
     ).toBeInTheDocument();
-    fireEvent.click(card);
-    expect(mocks.push).toHaveBeenCalledWith("/title/tv/42");
+    expect(card).toHaveAttribute("href", "/title/tv/42");
+    expect(card.querySelector("button")).toBeNull();
   });
   it("shows every series without a cap", async () => {
     mocks.fetch.mockResolvedValue(json({ items: Array.from({ length: 25 }, (_, i) => series(i + 1)) }));
     mount();
-    await screen.findByRole("button", { name: "Series 25" });
+    await screen.findByRole("link", { name: "Series 25" });
     expect(screen.getAllByRole("button", { name: /^Позначити переглянутою/ })).toHaveLength(25);
   });
   it("offers no mark action for upcoming or unknown episodes", async () => {
@@ -105,9 +104,9 @@ describe("continue watching visibility", () => {
       }),
     );
     mount();
-    const card = await screen.findByRole("button", { name: "Series 1" });
+    const card = await screen.findByRole("link", { name: "Series 1" });
     expect(card).toHaveAccessibleDescription(/S1 E3.*Наступна серія.*Ще не вийшла · 12 січ. 2999/);
-    expect(screen.getByRole("button", { name: "Серіал без назви" })).toHaveAccessibleDescription(
+    expect(screen.getByRole("link", { name: "Серіал без назви" })).toHaveAccessibleDescription(
       /Не вдалося перевірити дату виходу/,
     );
     // The reason takes the place of the button, and focus never treats it as one.
@@ -115,23 +114,23 @@ describe("continue watching visibility", () => {
     expect(reason).toHaveClass("continue-watching__wait");
     expect(reason).not.toHaveClass("continue-watching__mark");
     expect(screen.getAllByRole("button", { name: /^Позначити переглянутою/ })).toHaveLength(1);
-    expect(screen.getByRole("button", { name: "Series 3" })).toHaveAccessibleDescription("Наступна серія: S1 E3");
+    expect(screen.getByRole("link", { name: "Series 3" })).toHaveAccessibleDescription("Наступна серія: S1 E3");
   });
   it("says a release without a date is not out, and that a rewatch is one", async () => {
     mocks.fetch.mockResolvedValue(
       json({ items: [series(1, { availability: "upcoming" }), series(2, { rewatch: true })] }),
     );
     mount();
-    const waiting = await screen.findByRole("button", { name: "Series 1" });
+    const waiting = await screen.findByRole("link", { name: "Series 1" });
     expect(waiting).toHaveAccessibleDescription(/Ще не вийшла$/);
-    expect(screen.getByRole("button", { name: "Series 2" })).toHaveAccessibleDescription(
+    expect(screen.getByRole("link", { name: "Series 2" })).toHaveAccessibleDescription(
       /Повторний перегляд/,
     );
   });
   it("keeps the progress block when the season length is unknown", async () => {
     mocks.fetch.mockResolvedValue(json({ items: [series(1, { episodeCount: 0, watchedCount: 3 })] }));
     mount();
-    expect(await screen.findByRole("button", { name: "Series 1" })).toHaveTextContent(
+    expect(await screen.findByRole("link", { name: "Series 1" })).toHaveTextContent(
       "Сезон 1 · переглянуто: 3",
     );
     expect(document.querySelector(".continue-watching__track")).toHaveClass(
@@ -184,7 +183,7 @@ describe("continue watching visibility", () => {
     button.focus();
     fireEvent.click(button);
     expect(await screen.findByText("Series 1: серію S1 E3 позначено переглянутою")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Series 1" })).toHaveFocus();
+    expect(screen.getByRole("link", { name: "Series 1" })).toHaveFocus();
     expect(row.scrollLeft).toBe(120);
   });
   it("removes a completed series, announces it and moves focus to the next card", async () => {
@@ -215,7 +214,7 @@ describe("continue watching visibility", () => {
     fireEvent.click(await screen.findByRole("button", { name: /^Позначити переглянутою/ }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Не вдалося зберегти. Спробуй ще раз.");
     expect(screen.getByRole("button", { name: /сезон 1, серія 3/ })).toHaveAttribute("aria-disabled", "false");
-    const card = screen.getByRole("button", { name: "Series 1" });
+    const card = screen.getByRole("link", { name: "Series 1" });
     expect(card).toHaveTextContent("Не вдалося зберегти");
     expect(card).not.toContainElement(screen.getByRole("alert"));
   });
@@ -231,25 +230,27 @@ describe("continue watching visibility", () => {
   ])("names the next episode once, and its text opens without marking (%j)", async (extra, label) => {
     mocks.fetch.mockResolvedValue(json({ items: [series(1, { seasonNumber: 12, episodeNumber: 124, ...extra })] }));
     mount();
-    const card = await screen.findByRole("button", { name: "Series 1" });
+    const card = await screen.findByRole("link", { name: "Series 1" });
     expect(card).toHaveAccessibleDescription(label);
     expect(card).not.toHaveTextContent(/Наступна серія|Повторний перегляд/);
     // The footer is the only place that shows the episode code.
     expect(card.closest(".continue-watching__item")!.textContent!.match(/S12 E124/g)).toHaveLength(1);
-    fireEvent.click(document.querySelector(".continue-watching__next")!);
-    expect(mocks.push).toHaveBeenCalledWith("/title/tv/1");
+    expect(document.querySelector(".continue-watching__next")!.closest("a")).toHaveAttribute("href", "/title/tv/1");
+    // One series, one tab stop: the footer link is for the pointer.
+    expect(document.querySelectorAll('.continue-watching__item a:not([tabindex="-1"])')).toHaveLength(1);
     expect(mocks.fetch).toHaveBeenCalledTimes(1);
   });
   it("shows a finished series with no episode and no action", async () => {
     mocks.fetch.mockResolvedValue(json({ items: [series(1, { finished: true, watchedCount: 8, episodeNumber: 8 })] }));
     mount();
-    const card = await screen.findByRole("button", { name: "Series 1" });
+    const card = await screen.findByRole("link", { name: "Series 1" });
     expect(card).toHaveAccessibleDescription("Серіал завершено Переглянуто");
     expect(card).toHaveTextContent("Сезон 1 · 8 з 8 серій");
     expect(card).not.toHaveTextContent(/S1 E8|Наступна серія/);
     expect(screen.queryByRole("button", { name: /^Позначити/ })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByText("Переглянуто"));
-    expect(mocks.push).toHaveBeenCalledWith("/title/tv/1");
+    expect(screen.getByText("Переглянуто").closest("a")).toHaveAttribute("href", "/title/tv/1");
+    // One series, one tab stop: the footer link is for the pointer.
+    expect(document.querySelectorAll('.continue-watching__item a:not([tabindex="-1"])')).toHaveLength(1);
     expect(mocks.fetch).toHaveBeenCalledTimes(1);
   });
   it("keeps a card finished by the last mark, announces it and focuses it", async () => {
@@ -262,7 +263,7 @@ describe("continue watching visibility", () => {
     button.focus();
     fireEvent.click(button);
     expect(await screen.findByText("Series 1: серіал переглянуто повністю")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Series 1" })).toHaveFocus();
+    expect(screen.getByRole("link", { name: "Series 1" })).toHaveFocus();
   });
   it("marks the same episode again after an error", async () => {
     mocks.fetch
@@ -281,14 +282,14 @@ describe("continue watching visibility", () => {
   it("never shows one account's cards to another", async () => {
     mocks.fetch.mockResolvedValueOnce(json({ items: [series(1)] })).mockResolvedValue(json({ items: [] }));
     const { client, rerender } = mount();
-    await screen.findByRole("button", { name: "Series 1" });
+    await screen.findByRole("link", { name: "Series 1" });
     mocks.userId = "u2";
     rerender(
       <QueryClientProvider client={client}>
         <ContinueWatching />
       </QueryClientProvider>,
     );
-    expect(screen.queryByRole("button", { name: "Series 1" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Series 1" })).not.toBeInTheDocument();
     await waitFor(() => expect(client.isFetching()).toBe(0));
     expect(screen.queryByRole("heading")).not.toBeInTheDocument();
   });
@@ -307,10 +308,10 @@ describe("continue watching visibility", () => {
     it("drops a finished card whose status was set in the other window", async () => {
       mocks.fetch.mockResolvedValueOnce(json({ items: [finished] })).mockResolvedValue(json({ items: [] }));
       mount();
-      await screen.findByRole("button", { name: "Тиха гавань" });
+      await screen.findByRole("link", { name: "Тиха гавань" });
       now += 5_000;
       fireEvent.focus(window);
-      await waitFor(() => expect(screen.queryByRole("button", { name: "Тиха гавань" })).not.toBeInTheDocument());
+      await waitFor(() => expect(screen.queryByRole("link", { name: "Тиха гавань" })).not.toBeInTheDocument());
       expect(mocks.fetch).toHaveBeenCalledTimes(2);
     });
     it.each([
@@ -319,7 +320,7 @@ describe("continue watching visibility", () => {
     ])("asks once when a tab is shown again (%s, then %s)", async (first, second) => {
       mocks.fetch.mockImplementation(async () => json({ items: [finished] }));
       const { client } = mount();
-      await screen.findByRole("button", { name: "Тиха гавань" });
+      await screen.findByRole("link", { name: "Тиха гавань" });
       now += 5_000;
       act(() => {
         window.dispatchEvent(new Event(first));
@@ -331,7 +332,7 @@ describe("continue watching visibility", () => {
     it("does not ask again right after the row was loaded", async () => {
       mocks.fetch.mockImplementation(async () => json({ items: [finished] }));
       const { client } = mount();
-      await screen.findByRole("button", { name: "Тиха гавань" });
+      await screen.findByRole("link", { name: "Тиха гавань" });
       now += 500;
       fireEvent.focus(window);
       await settle(client);
@@ -343,18 +344,18 @@ describe("continue watching visibility", () => {
         .mockReturnValueOnce(new Promise<Response>(() => {}))
         .mockResolvedValue(json({ items: [] }));
       mount();
-      await screen.findByRole("button", { name: "Тиха гавань" });
+      await screen.findByRole("link", { name: "Тиха гавань" });
       now += 5_000;
       fireEvent.focus(window);
       await waitFor(() => expect(mocks.fetch).toHaveBeenCalledTimes(2));
       now += 5_000;
       fireEvent.focus(window);
-      await waitFor(() => expect(screen.queryByRole("button", { name: "Тиха гавань" })).not.toBeInTheDocument());
+      await waitFor(() => expect(screen.queryByRole("link", { name: "Тиха гавань" })).not.toBeInTheDocument());
     });
     it("stops listening when the row is gone", async () => {
       mocks.fetch.mockImplementation(async () => json({ items: [finished] }));
       const { unmount } = mount();
-      await screen.findByRole("button", { name: "Тиха гавань" });
+      await screen.findByRole("link", { name: "Тиха гавань" });
       unmount();
       now += 5_000;
       fireEvent.focus(window);

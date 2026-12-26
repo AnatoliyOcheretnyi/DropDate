@@ -1,10 +1,9 @@
 "use client";
-import { MovieCardSurface } from "../../../shared/ui/MovieCardSurface";
+import { MovieInfoButton } from "../../../shared/ui/MovieInfoButton";
 
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
 import { CoverImage } from "../../../shared/ui/CoverImage";
 import { Icon } from "../../../shared/ui/Icon";
 import { fetchWithAuth, useAuth } from "../../../shared/state/auth";
@@ -189,7 +188,6 @@ function ContinueCard({
   onMarkFailed: () => void;
   onMarked: (item: ContinueItem) => void;
 }) {
-  const router = useRouter();
   const client = useQueryClient();
   const mutation = useMutation({
     // Offline must fail visibly, not queue the mark for later.
@@ -231,7 +229,7 @@ function ContinueCard({
   const nextId = `continue-watching-next-${item.tmdbId}`;
   const finished = item.finished === true;
   const markable = !finished && canMarkEpisode(item);
-  const openSeries = () => router.push(`/title/tv/${item.tmdbId}`);
+  const href = `/title/tv/${item.tmdbId}`;
   // A card that can be marked names its episode in the footer, not twice.
   const note = finished
     ? text.seriesEnded
@@ -245,13 +243,11 @@ function ContinueCard({
 
   return (
     <div className="continue-watching__item" data-series={item.tmdbId}>
-      <MovieCardSurface
-        tmdbId={item.tmdbId}
-        mediaType="tv"
-        title={title}
+      <Link
+        href={href}
+        aria-label={title}
         aria-describedby={markable ? nextId : `${metaId} ${waitId}`}
-        className="continue-watching__card"
-        onActivate={openSeries}
+        className="movie-card-surface continue-watching__card"
       >
         <span className="continue-watching__still">
           {item.posterUrl ? (
@@ -290,13 +286,18 @@ function ContinueCard({
             </span>
           </span>
         </span>
-      </MovieCardSurface>
+      </Link>
+      <MovieInfoButton
+        tmdbId={item.tmdbId}
+        mediaType="tv"
+        title={title}
+      />
 
       {/* The footer is always there, so every card has the same height. */}
       {markable ? (
         <div className="continue-watching__footer continue-watching__split">
-          {/* A pointer shortcut for what the card already does from the keyboard. */}
-          <p className="continue-watching__next" id={nextId} onClick={openSeries}>
+          {/* The card link already serves the keyboard: no second tab stop. */}
+          <Link className="continue-watching__next" id={nextId} href={href} tabIndex={-1}>
             <span>
               {mutation.isPending ? (
                 text.saving
@@ -309,7 +310,7 @@ function ContinueCard({
                 </>
               )}
             </span>
-          </p>
+          </Link>
           {/* aria-disabled rather than disabled: a disabled button loses focus. */}
           <button
             type="button"
@@ -330,19 +331,20 @@ function ContinueCard({
           </button>
         </div>
       ) : finished ? (
-        <p
+        <Link
           className="continue-watching__footer continue-watching__wait continue-watching__done"
           id={waitId}
-          onClick={openSeries}
+          href={href}
+          tabIndex={-1}
         >
           {text.finished}
-        </p>
+        </Link>
       ) : (
         <p className="continue-watching__footer continue-watching__wait" id={waitId}>
           {episodeNote(item)}
         </p>
       )}
-      {/* Outside the card: the content of a role="button" is not announced. */}
+      {/* Announce updates separately from the series link. */}
       {mutation.isError ? (
         <p className="visually-hidden" role="alert">
           {text.saveError}

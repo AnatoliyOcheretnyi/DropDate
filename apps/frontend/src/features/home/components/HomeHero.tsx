@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { Suggestion } from "../../../shared/lib/release";
 import type { ListType } from "../../../shared/types/releases";
@@ -98,7 +99,9 @@ export function HomeHero({
             </p>
 
             <h2 id="home-hero-title" className="home-hero__title">
-              {spotlight.title}
+              <Link href={`/title/${spotlight.mediaType}/${spotlight.id}`}>
+                {spotlight.title}
+              </Link>
             </h2>
 
             <ul className="home-hero__meta">
@@ -121,16 +124,13 @@ export function HomeHero({
                 <Icon name={isTracked ? "bookmark-check" : "bell-plus"} size={18} />
                 <span>{isTracked ? "У твоєму списку" : "Нагадати про реліз"}</span>
               </button>
-              <button
-                type="button"
+              <Link
+                href={`/title/${spotlight.mediaType}/${spotlight.id}`}
                 className="home-hero__cta-secondary"
-                onClick={() =>
-                  router.push(`/title/${spotlight.mediaType}/${spotlight.id}`)
-                }
               >
                 <Icon name="play" size={18} />
                 <span>Детальніше</span>
-              </button>
+              </Link>
             </div>
           </div>
 

@@ -172,13 +172,6 @@ export function HomeScreen({ sections }: Props) {
     router.push(`/search?query=${encodeURIComponent(trimmed)}`);
   };
 
-  const handleGallerySelect = useCallback(
-    (suggestion: Suggestion) => {
-      router.push(`/title/${suggestion.mediaType}/${suggestion.id}`);
-    },
-    [router],
-  );
-
   const shouldShowTrending = !selectedSuggestion;
 
   const handleSearchToggle = () => {
@@ -248,12 +241,11 @@ export function HomeScreen({ sections }: Props) {
         <Reveal>
           <TopTen
             items={sectionState.popularMovies}
-            onSelect={handleGallerySelect}
           />
         </Reveal>
         <TonightPicker />
         <ContinueWatching />
-        <PersonalCollection kind="released" saved={saved} getListTypes={getListTypes} onChangeLists={handleChangeLists} onSelect={handleGallerySelect} />
+        <PersonalCollection kind="released" saved={saved} getListTypes={getListTypes} onChangeLists={handleChangeLists} />
 
         {isSignedIn && isDailyPickEmpty ? (
           <Reveal>
@@ -292,7 +284,6 @@ export function HomeScreen({ sections }: Props) {
                   }
                 });
               }}
-              onSelect={handleGallerySelect}
               onToggleSave={(suggestion) => {
                 const current = getListTypes(suggestion);
                 if (!current.includes("watchlist")) {
@@ -329,13 +320,12 @@ export function HomeScreen({ sections }: Props) {
             onRefresh={refreshRecommendations}
             isRefreshing={isRecommendationsRefreshing}
             fallbackItems={sectionState.popularMovies}
-            onSelect={handleGallerySelect}
           />
         </Reveal>
 
-        <PersonalCollection kind="gems" saved={saved} getListTypes={getListTypes} onChangeLists={handleChangeLists} onSelect={handleGallerySelect} />
-        <PersonalCollection kind="country" saved={saved} getListTypes={getListTypes} onChangeLists={handleChangeLists} onSelect={handleGallerySelect} />
-        <PersonalCollection kind="people" saved={saved} getListTypes={getListTypes} onChangeLists={handleChangeLists} onSelect={handleGallerySelect} />
+        <PersonalCollection kind="gems" saved={saved} getListTypes={getListTypes} onChangeLists={handleChangeLists} />
+        <PersonalCollection kind="country" saved={saved} getListTypes={getListTypes} onChangeLists={handleChangeLists} />
+        <PersonalCollection kind="people" saved={saved} getListTypes={getListTypes} onChangeLists={handleChangeLists} />
 
         <Reveal>
           <HomeCalendar isSignedIn={isSignedIn} />
@@ -348,7 +338,6 @@ export function HomeScreen({ sections }: Props) {
             isLoading={isTrendingRefreshing}
             getListTypes={getListTypes}
             onChangeLists={handleChangeLists}
-            onSelect={handleGallerySelect}
           />
         </Reveal>
 
@@ -360,7 +349,6 @@ export function HomeScreen({ sections }: Props) {
               isLoading={isTrendingRefreshing}
               getListTypes={getListTypes}
               onChangeLists={handleChangeLists}
-              onSelect={handleGallerySelect}
             />
           </Reveal>
         ) : null}
@@ -368,7 +356,6 @@ export function HomeScreen({ sections }: Props) {
 
         <Reveal>
           <TasteChips
-            onSelect={handleGallerySelect}
             getListTypes={getListTypes}
             onChangeLists={handleChangeLists}
           />

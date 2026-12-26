@@ -1,8 +1,7 @@
 "use client";
-import { MovieCardSurface } from "../../../shared/ui/MovieCardSurface";
+import { MovieInfoButton } from "../../../shared/ui/MovieInfoButton";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { CoverImage } from "../../../shared/ui/CoverImage";
 import { Icon } from "../../../shared/ui/Icon";
 import { useWeekAhead, type WeekDay } from "../hooks/useWeekAhead";
@@ -32,7 +31,7 @@ const nearestLabel = (nearest: Date | null) => {
   return RELATIVE_FMT.format(diff, "day");
 };
 
-function DayColumn({ day, onOpen }: { day: WeekDay; onOpen: (id?: number, media?: string) => void }) {
+function DayColumn({ day }: { day: WeekDay }) {
   return (
     <div className={`calendar-home__day${day.isToday ? " is-today" : ""}`}>
       <div className="calendar-home__day-head">
@@ -51,28 +50,51 @@ function DayColumn({ day, onOpen }: { day: WeekDay; onOpen: (id?: number, media?
             <span>Релізів немає</span>
           </div>
         ) : (
-          day.events.map((event) => (
-            <MovieCardSurface tmdbId={event.tmdbId} mediaType={event.mediaType} title={event.title}
-              key={event.id}
-              className="calendar-home__event"
-              onActivate={() => onOpen(event.tmdbId, event.mediaType)}
-            >
-              <span className="calendar-home__event-media" aria-hidden="true">
-                {event.backdropUrl || event.posterUrl ? (
-                  <CoverImage
-                    src={event.backdropUrl || event.posterUrl || ""}
-                    alt=""
-                    sizes="200px"
-                    ariaHidden
-                  />
-                ) : null}
-              </span>
-              <span className="calendar-home__event-title">{event.title}</span>
-              <span className="calendar-home__event-meta">
-                {event.isSeries ? "СЕРІАЛ" : "ФІЛЬМ"}
-              </span>
-            </MovieCardSurface>
-          ))
+          day.events.map((event) => {
+            const content = (
+              <>
+                <span className="calendar-home__event-media" aria-hidden="true">
+                  {event.backdropUrl || event.posterUrl ? (
+                    <CoverImage
+                      src={event.backdropUrl || event.posterUrl || ""}
+                      alt=""
+                      sizes="200px"
+                      ariaHidden
+                    />
+                  ) : null}
+                </span>
+                <span className="calendar-home__event-title">{event.title}</span>
+                <span className="calendar-home__event-meta">
+                  {event.isSeries ? "СЕРІАЛ" : "ФІЛЬМ"}
+                </span>
+              </>
+            );
+            return (
+              <div
+                key={event.id}
+                className="movie-card-surface calendar-home__event"
+              >
+                {event.tmdbId && event.mediaType ? (
+                  <>
+                    <Link
+                      className="calendar-home__event-link"
+                      href={`/title/${event.mediaType}/${event.tmdbId}`}
+                      aria-label={event.title}
+                    >
+                      {content}
+                    </Link>
+                    <MovieInfoButton
+                      tmdbId={event.tmdbId}
+                      mediaType={event.mediaType}
+                      title={event.title}
+                    />
+                  </>
+                ) : (
+                  content
+                )}
+              </div>
+            );
+          })
         )}
       </div>
     </div>
@@ -80,17 +102,9 @@ function DayColumn({ day, onOpen }: { day: WeekDay; onOpen: (id?: number, media?
 }
 
 export function HomeCalendar({ isSignedIn }: Props) {
-  const router = useRouter();
   const { days, trackedCount, nearestRelease } = useWeekAhead();
 
   const nearest = nearestLabel(nearestRelease);
-
-  const handleOpen = (tmdbId?: number, mediaType?: string) => {
-    if (!tmdbId || !mediaType) {
-      return;
-    }
-    router.push(`/title/${mediaType}/${tmdbId}`);
-  };
 
   return (
     <section className="calendar-home trend-bleed" aria-labelledby="calendar-home-title">
@@ -129,7 +143,7 @@ export function HomeCalendar({ isSignedIn }: Props) {
 
         <div className="calendar-home__week">
           {days.map((day) => (
-            <DayColumn key={day.dateKey} day={day} onOpen={handleOpen} />
+            <DayColumn key={day.dateKey} day={day} />
           ))}
         </div>
       </div>
