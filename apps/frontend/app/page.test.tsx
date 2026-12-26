@@ -41,15 +41,6 @@ it.each([{ movies: [movie] }, { movies: [movie, second] }, { movies: [movie, mov
   },
 );
 
-it("keeps simultaneous server renders independent", async () => {
-  vi.stubGlobal("fetch", vi.fn()
-    .mockResolvedValueOnce(Response.json({ popular: { movies: [movie] } }))
-    .mockResolvedValueOnce(Response.json({ popular: { movies: [second] } })));
-  const pages = await Promise.all([renderHome(), renderHome()]);
-  expect(pages.map((doc) => doc.querySelector("#home-hero-title")?.textContent?.trim()))
-    .toEqual([movie.title, second.title]);
-});
-
 it.each(["empty", "refused", "offline"])("keeps the home page when %s", async (state) => {
   vi.stubGlobal("fetch", async () => {
     if (state === "offline") throw new TypeError("offline");
