@@ -132,9 +132,10 @@ function performSavedWrite(
   userId: string,
   title: string,
   operation: SavedOperation,
+  replay?: boolean,
 ): Promise<void> {
   // Journal before scheduling, including requests waiting behind another write.
-  const write = beginSavedWrite(userId, title, operation);
+  const write = beginSavedWrite(userId, title, operation, replay);
   void webQueryClient.cancelQueries({ queryKey: webQueryKeys.saved(userId) });
   const key = `${userId}:${operation.payload.mediaType}:${operation.payload.tmdbId}`;
   return enqueueSavedWrite(
@@ -151,6 +152,9 @@ function performSavedWrite(
             ? error.message
             : "Не вдалося підтвердити збереження. Перевір з’єднання та повтори.";
         failSavedWrite(write.id, message);
+        // A journal retry would not look at the account's lists first. Failed,
+        // then dropped, so that its removal is not read as a confirmation.
+        if (replay) completeSavedWrite(write.id);
         throw error;
       }
       // Here, not in createSavedRemote, so that a confirmed retry counts too.
@@ -174,8 +178,14 @@ export function retrySavedWrite(id: string): Promise<void> {
 export function createSavedRemote(
   userId: string,
   payload: Extract<SavedOperation, { kind: "save" }>["payload"],
+  { replay }: { replay?: boolean } = {},
 ) {
-  return performSavedWrite(userId, payload.title, { kind: "save", payload });
+  return performSavedWrite(
+    userId,
+    payload.title,
+    { kind: "save", payload },
+    replay,
+  );
 }
 
 export function removeSavedRemote(

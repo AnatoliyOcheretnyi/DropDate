@@ -9,11 +9,13 @@ import type { ListType, SavedRelease } from "../../../shared/types/releases";
 import { createSavedRemote, fetchSavedRemote } from "../api/savedApi";
 import { hydrateSavedWrites, useSavedWrites } from "../store/savedWrites";
 import {
+  claimGuestSaves,
   clearGuestSaves,
   dismissGuestLimit,
   GUEST_SAVES_KEY,
   GUEST_SAVES_LIMIT,
   isSameTitle,
+  readGuestOwner,
   readGuestSaves,
   removeGuestLists,
   syncGuestSaves,
@@ -77,9 +79,11 @@ function observeJournal(userId: () => string | undefined) {
 
     // A new id in the same change means superseded or retried, not confirmed.
     if (added.length) return;
-    for (const { id, userId: owner, operation } of previous.writes) {
+    for (const { id, userId: owner, status, operation } of previous.writes) {
       if (after.has(id) || owner !== userId() || operation.kind !== "save")
         continue;
+      // Only a pending write can be confirmed; a failed one was discarded.
+      if (status !== "pending") continue;
       removeGuestLists(
         operation.payload,
         (list) => list === operation.payload.listType,
@@ -129,6 +133,7 @@ export function GuestSaveNotice() {
     if (runningFor.current === startId) return;
     runningFor.current = startId;
     setFlow({ userId: startId, phase: "running" });
+    claimGuestSaves(startId);
 
     const sameUser = () => userRef.current === startId;
     const queued = (item: GuestSaveItem, listType: ListType) =>
@@ -182,18 +187,22 @@ export function GuestSaveNotice() {
           if (wouldErase) continue;
 
           try {
-            await createSavedRemote(startId, {
-              tmdbId: current.tmdbId,
-              mediaType: current.mediaType,
-              title: current.title,
-              nextRelease: current.nextRelease,
-              status: current.status as ReleaseInfo["status"],
-              posterUrl: current.posterUrl,
-              backdropUrl: current.backdropUrl,
-              listType,
-            });
+            await createSavedRemote(
+              startId,
+              {
+                tmdbId: current.tmdbId,
+                mediaType: current.mediaType,
+                title: current.title,
+                nextRelease: current.nextRelease,
+                status: current.status as ReleaseInfo["status"],
+                posterUrl: current.posterUrl,
+                backdropUrl: current.backdropUrl,
+                listType,
+              },
+              { replay: true },
+            );
           } catch {
-            // Stays queued; the journal offers the retry.
+            // Stays queued; this notice offers to replay it.
             continue;
           }
           done(current, listType);
@@ -228,8 +237,12 @@ export function GuestSaveNotice() {
     if (!hasToken || startedFor.current === userId) return;
     startedFor.current = userId;
     const queue = syncGuestSaves();
+    const owner = readGuestOwner();
     if (!queue.length) setFlow({ userId, phase: "ended" });
-    else if (Date.now() - Math.max(...queue.map((item) => item.at)) > ASK_AFTER_MS)
+    else if (
+      (owner && owner !== userId) ||
+      Date.now() - Math.max(...queue.map((item) => item.at)) > ASK_AFTER_MS
+    )
       setFlow({ userId, phase: "ask" });
     else void replay(userId);
   }, [userId, hasToken, replay]);
@@ -241,11 +254,13 @@ export function GuestSaveNotice() {
     !isLoading && userId && result?.userId === userId
       ? Object.entries(result.titles)
       : [];
-  const journalOffersRetry = writes.some(
-    (entry) =>
-      entry.userId === userId &&
-      entry.status === "error" &&
-      items.some((item) => isSameTitle(entry.operation.payload, item)),
+  const journalOffersRetry = items.every((item) =>
+    writes.some(
+      (entry) =>
+        entry.userId === userId &&
+        entry.status === "error" &&
+        isSameTitle(entry.operation.payload, item),
+    ),
   );
   const ask = own?.phase === "ask" && count > 0;
   const retry =

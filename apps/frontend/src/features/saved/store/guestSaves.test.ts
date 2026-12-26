@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  claimGuestSaves,
   clearGuestSaves,
   GUEST_SAVES_KEY,
   queueGuestSave,
+  readGuestOwner,
   readGuestSaves,
   removeGuestLists,
   useGuestSaves,
@@ -51,6 +53,34 @@ describe("guest save queue", () => {
       "tmdbId",
     ]);
   });
+
+  it("remembers who the queue belongs to until it empties", () => {
+    queueGuestSave(film(1), ["follow"]);
+    claimGuestSaves("viewer");
+    reload();
+    queueGuestSave(film(2), ["follow"]);
+    removeGuestLists(film(1));
+    expect(readGuestOwner()).toBe("viewer");
+    expect(JSON.parse(localStorage.getItem(GUEST_SAVES_KEY)!).owner).toBe(
+      "viewer",
+    );
+    removeGuestLists(film(2));
+    queueGuestSave(film(3), ["follow"]);
+    expect(readGuestOwner()).toBeUndefined();
+  });
+
+  it.each([undefined, 7, "", null, {}])(
+    "reads a queue whose owner is %j as nobody's",
+    (owner) => {
+      const item = { ...film(1), listTypes: ["follow"], at: Date.now() };
+      localStorage.setItem(
+        GUEST_SAVES_KEY,
+        JSON.stringify({ v: 1, items: [item], owner }),
+      );
+      expect(readGuestSaves()).toEqual([item]);
+      expect(readGuestOwner()).toBeUndefined();
+    },
+  );
 
   it("lets the latest verdict win, whatever its priority", () => {
     queueGuestSave(film(1), ["favorite"]);

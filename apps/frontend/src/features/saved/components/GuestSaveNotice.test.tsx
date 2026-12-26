@@ -19,7 +19,7 @@ import {
   readGuestSaves,
   useGuestSaves,
 } from "../store/guestSaves";
-import { useSavedWrites } from "../store/savedWrites";
+import { hydrateSavedWrites, useSavedWrites } from "../store/savedWrites";
 import { useSavedStore } from "../store/savedStore";
 import { AuthProvider, useAuth } from "../../../shared/state/auth";
 import { webApi } from "../../../shared/api/http";
@@ -134,6 +134,23 @@ const summary = (count: number) =>
   screen.findByText(`Дозбережено: ${count}`, { selector: "strong" });
 const retryButton = () =>
   screen.findByRole("button", { name: "Повторити дозбереження" });
+async function expireSession() {
+  const auth = authHook();
+  vi.mocked(webApi.post).mockResolvedValueOnce({ status: 401, data: {} });
+  await act(() => auth.current.refresh());
+}
+/** A save made by the signed-in person, which the journal keeps as failed. */
+async function failOwnSave(tmdbId: number, listType: ListType) {
+  const answer = onPost;
+  onPost = () => json({}, 503);
+  await act(() =>
+    expect(
+      createSavedRemote("viewer", { ...film(tmdbId), listType }),
+    ).rejects.toThrow(),
+  );
+  onPost = answer;
+}
+const journal = () => useSavedWrites.getState().writes;
 
 beforeEach(async () => {
   vi.stubGlobal("fetch", fetchMock);
@@ -396,12 +413,11 @@ describe("guest save notice", () => {
     onPost = (payload) => (payload.tmdbId === 2 ? json({}, 503) : undefined);
     render(<GuestSaveNotice />);
     await signIn();
-    await summary(2);
+    await retryButton();
+    expect(screen.getByText("Дозбережено: 2")).toBeVisible();
     expect(queued()).toEqual([[2, ["follow"]]]);
-    // The journal offers this retry, so the notice does not offer a second one.
-    expect(
-      screen.queryByRole("button", { name: "Повторити дозбереження" }),
-    ).not.toBeInTheDocument();
+    // Only the replay may resend it, so the journal does not keep it.
+    expect(journal()).toEqual([]);
   });
 
   it("empties the queue on sign-out, but not when the session just expires", async () => {
@@ -503,14 +519,11 @@ describe("guest save notice", () => {
   });
 
   it("forgets a list once the journal retry is confirmed, and never brings it back", async () => {
-    queue(1, "follow");
-    onPost = () => (posts.length === 1 ? json({}, 503) : undefined);
     const view = render(<GuestSaveNotice />);
     await signIn();
-    await waitFor(() =>
-      expect(useSavedWrites.getState().writes[0]?.status).toBe("error"),
-    );
-    await act(() => retrySavedWrite(useSavedWrites.getState().writes[0].id));
+    queue(1, "follow");
+    await failOwnSave(1, "follow");
+    await act(() => retrySavedWrite(journal()[0].id));
     expect(queued()).toEqual([]);
 
     await act(() => removeSavedRemote("viewer", film(1), "Фільм 1"));
@@ -522,36 +535,117 @@ describe("guest save notice", () => {
   });
 
   it("keeps the entry when the retry fails again", async () => {
-    queue(1, "follow");
-    onPost = () => json({}, 503);
     render(<GuestSaveNotice />);
     await signIn();
-    await waitFor(() =>
-      expect(useSavedWrites.getState().writes[0]?.status).toBe("error"),
-    );
+    queue(1, "follow");
+    await failOwnSave(1, "follow");
+    onPost = () => json({}, 503);
     await act(() =>
-      expect(
-        retrySavedWrite(useSavedWrites.getState().writes[0].id),
-      ).rejects.toThrow(),
+      expect(retrySavedWrite(journal()[0].id)).rejects.toThrow(),
     );
     expect(queued()).toEqual([[1, ["follow"]]]);
+    expect(journal()).toMatchObject([{ status: "error" }]);
+    // One failure, one notice: the journal's.
+    expect(
+      screen.queryByRole("button", { name: "Повторити дозбереження" }),
+    ).not.toBeInTheDocument();
   });
 
   it("does not take a superseded journal entry for a success", async () => {
+    render(<GuestSaveNotice />);
+    await signIn();
+    queue(1, "follow");
+    await failOwnSave(1, "follow");
+    // The same key again: the old entry leaves and a new one takes its place.
+    await failOwnSave(1, "follow");
+    expect(queued()).toEqual([[1, ["follow"]]]);
+  });
+
+  it("does not resend a failed verdict over a newer choice", async () => {
+    queue(2, "watched");
+    onPost = () => (posts.length === 1 ? json({}, 503) : undefined);
+    render(<GuestSaveNotice />);
+    await signIn();
+    const retry = await retryButton();
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Ще не дозбережено: 1",
+    );
+    expect(journal()).toEqual([]);
+    server.set(2, ["disliked"]); // rated on another device
+    fireEvent.click(retry);
+    await waitFor(() => expect(queued()).toEqual([]));
+    expect(posted()).toEqual([[2, "watched"]]);
+  });
+
+  it("does not offer a replay write in the journal after a reload", async () => {
+    queue(2, "watched");
+    const first = gate();
+    onPost = () => first.wait;
+    const view = render(<GuestSaveNotice />);
+    await signIn();
+    await waitFor(() => expect(posts).toHaveLength(1));
+    view.unmount();
+    // The page dies with the request in flight: only sessionStorage survives.
+    useSavedWrites.setState({ writes: [], hydrated: false });
+    hydrateSavedWrites();
+    const restored = journal();
+    // Let the request end, so that it does not hold up the title's queue.
+    await act(async () => first.open());
+    expect(restored).toEqual([]);
+  });
+
+  it("still shows a replay failure next to the person's own failed save", async () => {
+    render(<GuestSaveNotice />);
+    await signIn();
+    await failOwnSave(2, "favorite");
+    await signOut();
+    queue(1, "follow");
+    queue(2, "watched");
+    onPost = () => json({}, 503);
+    await signIn();
+    await retryButton();
+    expect(journal()).toMatchObject([
+      { status: "error", operation: { payload: { listType: "favorite" } } },
+    ]);
+  });
+
+  it("asks a second account instead of handing it the first one's queue", async () => {
     queue(1, "follow");
     onPost = () => json({}, 503);
     render(<GuestSaveNotice />);
     await signIn();
-    await waitFor(() =>
-      expect(useSavedWrites.getState().writes[0]?.status).toBe("error"),
+    await retryButton();
+    await expireSession();
+    const requests = fetchMock.mock.calls.length;
+
+    onPost = () => undefined;
+    await signIn("other", "other-token");
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Додати 1 тайтл у цей акаунт?",
     );
-    // The same key again: the old entry leaves and a new one takes its place.
-    await act(() =>
-      expect(
-        createSavedRemote("viewer", { ...film(1), listType: "follow" }),
-      ).rejects.toThrow(),
+    expect(screen.getByRole("button", { name: "Прибрати" })).toBeVisible();
+    await act(async () => undefined);
+    expect(fetchMock.mock.calls).toHaveLength(requests);
+
+    fireEvent.click(screen.getByRole("button", { name: "Додати" }));
+    await summary(1);
+    const [, init] = fetchMock.mock.calls.at(-1)!;
+    expect(new Headers(init!.headers).get("authorization")).toBe(
+      "Bearer other-token",
     );
-    expect(queued()).toEqual([[1, ["follow"]]]);
+  });
+
+  it("goes on by itself for the same account after its session expired", async () => {
+    queue(1, "follow");
+    onPost = () => json({}, 503);
+    render(<GuestSaveNotice />);
+    await signIn();
+    await retryButton();
+    await expireSession();
+    onPost = () => undefined;
+    await signIn("viewer", "new-token");
+    await summary(1);
+    expect(queued()).toEqual([]);
   });
 
   it("drops a failed title the person removes without retrying", async () => {
@@ -559,9 +653,7 @@ describe("guest save notice", () => {
     onPost = () => json({}, 503);
     render(<GuestSaveNotice />);
     await signIn();
-    await waitFor(() =>
-      expect(useSavedWrites.getState().writes[0]?.status).toBe("error"),
-    );
+    await retryButton();
     await act(() => removeSavedRemote("viewer", film(1), "Фільм 1"));
     expect(queued()).toEqual([]);
   });

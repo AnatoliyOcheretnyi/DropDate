@@ -39,6 +39,8 @@ export type SavedWrite = {
   operation: SavedOperation;
   status: "pending" | "error";
   message?: string;
+  /** Sent by the guest-save replay, which alone may send it again. */
+  replay?: boolean;
 };
 
 export const SAVED_WRITES_KEY = "dropdate:saved-writes:v1";
@@ -82,6 +84,7 @@ function isSavedWrite(value: unknown): value is SavedWrite {
 
 // Session storage is isolated per tab, survives reload, and never contains
 // tokens. Hydration never automatically replays a potentially completed write.
+// A replay write cut off by a reload is dropped: it is still in the guest queue.
 export function hydrateSavedWrites() {
   if (useSavedWrites.getState().hydrated || typeof window === "undefined")
     return;
@@ -90,12 +93,15 @@ export function hydrateSavedWrites() {
       sessionStorage.getItem(SAVED_WRITES_KEY) || "[]",
     );
     const writes = Array.isArray(raw)
-      ? raw.filter(isSavedWrite).map((entry): SavedWrite => ({
-          ...entry,
-          status: "error",
-          message:
-            "Збереження не підтверджене. Перевір список або повтори дію.",
-        }))
+      ? raw
+          .filter(isSavedWrite)
+          .filter((entry) => !entry.replay)
+          .map((entry): SavedWrite => ({
+            ...entry,
+            status: "error",
+            message:
+              "Збереження не підтверджене. Перевір список або повтори дію.",
+          }))
       : [];
     useSavedWrites.setState({ writes, hydrated: true });
   } catch {
@@ -117,6 +123,7 @@ export function beginSavedWrite(
   userId: string,
   title: string,
   operation: SavedOperation,
+  replay?: boolean,
 ) {
   hydrateSavedWrites();
   const { tmdbId, mediaType, listType } = operation.payload;
@@ -128,6 +135,7 @@ export function beginSavedWrite(
     title,
     operation,
     status: "pending",
+    replay,
   };
   storeWrites([
     ...useSavedWrites.getState().writes.filter((entry) => {
