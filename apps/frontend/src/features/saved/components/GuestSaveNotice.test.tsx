@@ -14,6 +14,7 @@ import { GuestSaveNotice } from "./GuestSaveNotice";
 import { useSavedReleases } from "../hooks/useSavedReleases";
 import { retrySavedWrite, removeSavedRemote, createSavedRemote } from "../api/savedApi";
 import {
+  claimGuestSaves,
   GUEST_SAVES_KEY,
   queueGuestSave,
   readGuestSaves,
@@ -633,6 +634,63 @@ describe("guest save notice", () => {
     expect(new Headers(init!.headers).get("authorization")).toBe(
       "Bearer other-token",
     );
+  });
+
+  it("leaves another account's queue alone whatever this one saves or removes", async () => {
+    queue(1, "follow");
+    queue(2, "watched");
+    onPost = () => json({}, 503);
+    render(<GuestSaveNotice />);
+    await signIn();
+    await retryButton();
+    await expireSession();
+    onPost = () => undefined;
+    await signIn("other", "other-token");
+
+    await act(() => removeSavedRemote("other", film(1), "Фільм 1"));
+    await act(() =>
+      createSavedRemote("other", { ...film(2), listType: "favorite" }),
+    );
+    await act(() =>
+      createSavedRemote("other", { ...film(1), listType: "follow" }),
+    );
+    expect(queued()).toEqual([
+      [1, ["follow"]],
+      [2, ["watched"]],
+    ]);
+  });
+
+  it("stops and asks once another tab has given the queue to someone else", async () => {
+    queue(1, "follow");
+    queue(2, "follow");
+    const first = gate();
+    onPost = () => first.wait;
+    render(<GuestSaveNotice />);
+    await signIn();
+    await waitFor(() => expect(posts).toHaveLength(1));
+    act(() => claimGuestSaves("other"));
+    await act(async () => first.open());
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent(
+        "Додати 2 тайтли у цей акаунт?",
+      ),
+    );
+    expect(posts).toHaveLength(1);
+    expect(queued()).toEqual([
+      [1, ["follow"]],
+      [2, ["follow"]],
+    ]);
+  });
+
+  it("shows a replay failure beside the journal's error for another list", async () => {
+    render(<GuestSaveNotice />);
+    await signIn();
+    await failOwnSave(1, "favorite");
+    await signOut();
+    queue(1, "follow");
+    onPost = () => json({}, 503);
+    await signIn();
+    await retryButton();
   });
 
   it("goes on by itself for the same account after its session expired", async () => {

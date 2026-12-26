@@ -61,6 +61,9 @@ function observeJournal(userId: () => string | undefined) {
     const before = new Set(previous.writes.map((entry) => entry.id));
     const after = new Set(state.writes.map((entry) => entry.id));
     const added = state.writes.filter((entry) => !before.has(entry.id));
+    // Another account's queue: nothing done here is about it.
+    const queueOwner = readGuestOwner();
+    if (queueOwner && queueOwner !== userId()) return;
 
     for (const { userId: owner, status, operation } of added) {
       // Hydrated entries arrive as errors: they are not something done now.
@@ -94,7 +97,7 @@ function observeJournal(userId: () => string | undefined) {
 
 export function GuestSaveNotice() {
   const { user, accessToken, isLoading } = useAuth();
-  const { items, limitReached, storageUnavailable } = useGuestSaves();
+  const { items, owner, limitReached, storageUnavailable } = useGuestSaves();
   const writes = useSavedWrites((state) => state.writes);
   const [loginOpen, setLoginOpen] = useState(false);
   const [flow, setFlow] = useState<Flow | null>(null);
@@ -141,8 +144,11 @@ export function GuestSaveNotice() {
         (entry) =>
           isSameTitle(entry, item) && entry.listTypes.includes(listType),
       );
-    const done = (item: GuestSaveItem, listType: ListType) =>
-      removeGuestLists(item, (list) => list === listType);
+    // Another tab may have given the queue to another account meanwhile.
+    const owned = () => readGuestOwner() === startId;
+    const done = (item: GuestSaveItem, listType: ListType) => {
+      if (owned()) removeGuestLists(item, (list) => list === listType);
+    };
     let sent = 0;
     let failed = false;
 
@@ -171,6 +177,7 @@ export function GuestSaveNotice() {
           // No `await` from here to the send: these checks must still hold.
           const current = queued(item, listType);
           if (!current) continue;
+          if (!owned()) return;
           // Starting this write would erase the journal's other unconfirmed one.
           const wouldErase =
             listType !== "follow" &&
@@ -255,15 +262,21 @@ export function GuestSaveNotice() {
       ? Object.entries(result.titles)
       : [];
   const journalOffersRetry = items.every((item) =>
-    writes.some(
-      (entry) =>
-        entry.userId === userId &&
-        entry.status === "error" &&
-        isSameTitle(entry.operation.payload, item),
+    item.listTypes.every((listType) =>
+      writes.some(
+        (entry) =>
+          entry.userId === userId &&
+          entry.status === "error" &&
+          entry.operation.payload.listType === listType &&
+          isSameTitle(entry.operation.payload, item),
+      ),
     ),
   );
-  const ask = own?.phase === "ask" && count > 0;
+  const foreign = Boolean(owner) && owner !== userId;
+  const ask =
+    count > 0 && (own?.phase === "ask" || (own?.phase === "ended" && foreign));
   const retry =
+    !ask &&
     own?.phase === "ended" &&
     count > 0 &&
     (Boolean(own.failed) || !journalOffersRetry);
