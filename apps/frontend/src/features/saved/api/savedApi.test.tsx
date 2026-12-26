@@ -18,7 +18,10 @@ import {
   SAVED_WRITES_KEY,
   useSavedWrites,
 } from "../store/savedWrites";
+import { track } from "../../../shared/lib/analytics";
 
+// Events would share the stubbed fetch with the writes under test.
+vi.mock("../../../shared/lib/analytics", () => ({ track: vi.fn() }));
 vi.mock("next/navigation", () => ({ usePathname: () => "/search" }));
 vi.mock("../../../shared/api/http", () => ({
   webApi: { post: vi.fn(), request: vi.fn() },
@@ -54,6 +57,7 @@ async function login(id = user.id, accessToken = "expired-token") {
 beforeEach(() => {
   vi.stubGlobal("fetch", fetchMock);
   fetchMock.mockReset();
+  vi.mocked(track).mockReset();
   vi.mocked(webApi.post).mockReset();
   sessionStorage.clear();
   useSavedWrites.setState({
@@ -153,6 +157,29 @@ describe("saved writes after a long search session", () => {
     ).toEqual([12, 53064]);
     expect(saves.every(([, init]) => init?.keepalive)).toBe(true);
     expect(useSavedWrites.getState().writes).toEqual([]);
+  });
+
+  it("counts one title_saved per confirmed save, and none for other writes", async () => {
+    await login();
+    fetchMock.mockImplementation(async () => response());
+    await createSavedRemote(user.id, film);
+    await patchSavedStatsRemote(user.id, { ...film, userRating: 9 }, film.title);
+    await removeSavedRemote(user.id, film, film.title);
+    expect(track).toHaveBeenCalledTimes(1);
+    expect(track).toHaveBeenCalledWith("title_saved", {
+      mediaType: "movie",
+      listType: "watchlist",
+    });
+  });
+
+  it("counts a failed save only once its retry is confirmed", async () => {
+    await login();
+    fetchMock.mockResolvedValueOnce(response({}, 500));
+    await expect(createSavedRemote(user.id, film)).rejects.toThrow();
+    expect(track).not.toHaveBeenCalled();
+    fetchMock.mockResolvedValueOnce(response());
+    await retrySavedWrite(useSavedWrites.getState().writes[0].id);
+    expect(track).toHaveBeenCalledTimes(1);
   });
 
   it("retains a failed film across reload, and explicit retry clears it only after confirmation", async () => {

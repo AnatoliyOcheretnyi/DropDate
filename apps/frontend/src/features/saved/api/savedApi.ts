@@ -5,6 +5,7 @@ import { fetchWithAuth, AuthError } from "../../../shared/state/auth";
 import { webQueryClient } from "../../../shared/api/queryClient";
 import { webQueryKeys } from "../../../shared/api/queryKeys";
 import { publishUnlocks } from "../../../shared/lib/achievementBus";
+import { track } from "../../../shared/lib/analytics";
 import type { ReleaseInfo } from "../../../shared/lib/release";
 import type { UnlockedAchievement } from "../../../shared/lib/achievements";
 import type { SavedRelease } from "../../../shared/types/releases";
@@ -151,6 +152,11 @@ function performSavedWrite(
             : "Не вдалося підтвердити збереження. Перевір з’єднання та повтори.";
         failSavedWrite(write.id, message);
         throw error;
+      }
+      // Here, not in createSavedRemote, so that a confirmed retry counts too.
+      if (operation.kind === "save") {
+        const { mediaType, listType } = operation.payload;
+        track("title_saved", { mediaType, listType });
       }
     },
     () => refreshSavedQueries(userId),

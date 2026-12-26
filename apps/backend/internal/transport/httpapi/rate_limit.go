@@ -61,6 +61,8 @@ func (l *rateLimiter) allow(key string, limit int, now time.Time) bool {
 
 func (l *rateLimiter) policy(path string) (string, int) {
 	switch {
+	case path == "/events":
+		return "events", l.config.GeneralPerMinute
 	case strings.HasPrefix(path, "/auth/"), path == "/me":
 		return "auth", l.config.AuthPerMinute
 	case strings.HasPrefix(path, "/jobs/"),

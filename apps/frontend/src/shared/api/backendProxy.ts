@@ -59,10 +59,16 @@ export async function proxyBackend(
       }
     );
 
-    const payload = await backendResponse
-      .json()
-      .catch(() => ({ message: "DropDate backend повернув не JSON" }));
-    const response = NextResponse.json(payload, { status: backendResponse.status });
+    // These statuses cannot carry a body: NextResponse.json would throw.
+    const { status } = backendResponse;
+    const response = [204, 205, 304].includes(status)
+      ? new NextResponse(null, { status })
+      : NextResponse.json(
+          await backendResponse
+            .json()
+            .catch(() => ({ message: "DropDate backend повернув не JSON" })),
+          { status }
+        );
 
     if (options.forwardSetCookie) {
       const setCookie = backendResponse.headers.get("set-cookie");

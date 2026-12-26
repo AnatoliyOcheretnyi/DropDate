@@ -139,11 +139,11 @@ export function DiscoverySection({
         posterUrl: item.posterUrl,
         status: "released",
       });
-    if (kind === "watched") onExclude(item);
-    track(kind === "watched" ? "title_watched" : "title_saved", {
-      surface: "home",
-      tmdbId: item.id,
-    });
+    // A save to the list is counted once the server confirms it (savedApi).
+    if (kind === "watched") {
+      onExclude(item);
+      track("title_watched", { surface: "home", tmdbId: item.id });
+    }
   };
 
   // Personal picks come with their own explanation. Without a signed-in taste

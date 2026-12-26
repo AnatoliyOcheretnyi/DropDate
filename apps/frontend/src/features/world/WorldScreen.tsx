@@ -307,11 +307,13 @@ export function WorldScreen() {
       });
     if (kind === "watched" && hideWatched)
       setHidden((v) => [...v, itemKey(item)]);
-    track(kind === "watched" ? "title_watched" : "title_saved", {
-      surface: "world",
-      tmdbId: item.tmdbId,
-      country: country.code,
-    });
+    // A save to the list is counted once the server confirms it (savedApi).
+    if (kind === "watched")
+      track("title_watched", {
+        surface: "world",
+        tmdbId: item.tmdbId,
+        country: country.code,
+      });
   };
   const pickCountry = async (seedItem?: WorldItem) => {
     setPickingCountry(true);
