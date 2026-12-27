@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 /** A backend that sleeps until wake() is called. */
 async function sleepingBackend(page: Page) {
   const state = { asleep: false, logins: 0, password: "" };
-  await page.route("**/api/**", async (route) => {
+  await page.route(/\/api\//, async (route) => {
     const path = new URL(route.request().url()).pathname;
     if (state.asleep) {
       await route.fulfill({ status: 503, json: { message: "asleep" } });
@@ -89,10 +89,16 @@ test("a login sent to a sleeping server keeps the dialog and runs once", async (
   await expect(card).toBeVisible();
   expect(server.logins).toBe(0);
 
+  await overlay.getByRole("button", { name: /Зіграти/ }).click();
+  await overlay.getByRole("button", { name: "Без поспіху" }).click();
+  await overlay.getByRole("button", { name: "Крок" }).click();
   server.asleep = false;
   await page.clock.runFor(10_000);
-  await expect(overlay).toHaveCount(0);
   await expect.poll(() => server.logins).toBe(1);
+  await expect(overlay.getByRole("button", { name: "Перейти на сайт" })).toBeVisible();
+  await overlay.getByRole("button", { name: "Перейти на сайт" }).click();
+  await expect(overlay).toHaveCount(0);
+  expect(server.logins).toBe(1);
   expect(server.password).toBe("test-password-1");
   expect(await page.evaluate(() => window.scrollY)).toBe(scrolled);
 });
@@ -105,7 +111,13 @@ test("home with empty server-rendered sections fills in after the wake", async (
   await page.goto("/");
   await expect(page.locator(".coldstart")).toBeVisible();
   await expect(page.getByText("Прокинутий фільм")).toHaveCount(0);
+  const overlay = page.locator(".coldstart");
+  await overlay.getByRole("button", { name: /Зіграти/ }).click();
+  await overlay.getByRole("button", { name: "Без поспіху" }).click();
   server.asleep = false;
-  await expect(page.locator(".coldstart")).toHaveCount(0, { timeout: 15_000 });
+  await expect(overlay.getByRole("button", { name: "Перейти на сайт" })).toBeVisible({timeout:15000});
+  await expect(page.getByText("Прокинутий фільм").first()).toBeAttached();
+  await overlay.getByRole("button", { name: "Перейти на сайт" }).click();
+  await expect(overlay).toHaveCount(0);
   await expect(page.getByText("Прокинутий фільм").first()).toBeAttached();
 });

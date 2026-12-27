@@ -7,7 +7,7 @@ const session = {
 
 async function signedIn(page: Page) {
   const state = { signedIn: true, logoutStatus: 503, logouts: 0 };
-  await page.route("**/api/**", async (route) => {
+  await page.route(/\/api\//, async (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path === "/api/auth/refresh") {
       await route.fulfill(
@@ -95,7 +95,7 @@ test("one failed health check followed by answers does not raise the overlay", a
       }
     }).observe(document, { childList: true, subtree: true });
   });
-  await page.route("**/api/**", async (route) => {
+  await page.route(/\/api\//, async (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path === "/api/health") {
       await route.fulfill({ status: ++pings === 1 ? 503 : 200, json: {} });
@@ -122,7 +122,7 @@ test("the sign-out message outlives a wake longer than the message itself", asyn
 }, testInfo) => {
   const server = await signedIn(page);
   let asleep = false;
-  await page.route("**/api/health", (route) =>
+  await page.route(/\/api\/health$/, (route) =>
     route.fulfill({ status: asleep ? 503 : 200, json: {} }),
   );
   await page.clock.install();

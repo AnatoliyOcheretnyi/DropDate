@@ -1893,17 +1893,84 @@
 /* ---- Cold-start overlay (free-tier backend waking up) ---- */
 .coldstart {
   position: fixed;
+  overflow: auto;
   inset: 0;
   z-index: 9000;
   display: grid;
-  place-items: center;
-  padding: 1.5rem;
+  padding: max(.5rem, env(safe-area-inset-top)) max(.5rem, env(safe-area-inset-right))
+    max(.5rem, env(safe-area-inset-bottom)) max(.5rem, env(safe-area-inset-left));
   background: rgba(4, 8, 14, 0.86);
   backdrop-filter: blur(18px);
   animation: coldstart-fade 0.25s ease both;
 }
-.coldstart--ready {
-  animation: coldstart-fade 0.25s ease both reverse;
+/* The site's offline notice lies above the overlay: on a short screen leave
+   room to scroll the buttons out from under it. */
+@media (max-height: 700px) {
+  .coldstart[data-offline="true"] {
+    padding-bottom: 8rem;
+  }
+}
+.coldstart .btn-pill {
+  min-height: 44px;
+  white-space: normal;
+  max-width: 100%;
+}
+.coldstart__game, .coldstart__bottom {
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr);
+  display: grid;
+  gap: .5rem;
+  justify-items: center;
+  align-content: center;
+  color: var(--text-muted);
+  font-size: .85rem;
+  line-height: 1.4;
+}
+.coldstart__game .coldstart__timer {
+  color: inherit;
+}
+.coldstart__bottom {
+  min-height: 8rem;
+  align-content: start;
+}
+.coldstart__game[data-calm="true"] .coldstart__bottom {
+  min-height: 10rem;
+}
+.coldstart__game > *, .coldstart__bottom > * {
+  min-width: 0;
+}
+.coldstart__msg {
+  min-height: 4.2em;
+}
+.coldstart__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  justify-content: center;
+}
+.coldstart__stage {
+  width: 100%;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 16px;
+  background: var(--bg-elevated);
+  overflow: hidden;
+  touch-action: manipulation;
+}
+button.coldstart__stage {
+  cursor: pointer;
+}
+.coldstart__stage canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.coldstart__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 @keyframes coldstart-fade {
   from {
@@ -1915,6 +1982,9 @@
 }
 
 .coldstart__panel {
+  margin: auto;
+  max-width: 100%;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -2014,7 +2084,9 @@
 
 @media (prefers-reduced-motion: reduce) {
   .coldstart,
-  .coldstart__film {
+  .coldstart__film, .coldstart .btn-pill, .coldstart__progress-bar {
+    transform: none;
+    transition: none;
     animation: none;
   }
 }

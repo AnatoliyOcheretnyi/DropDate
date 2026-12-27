@@ -8,7 +8,7 @@ test("a recommendation sent to a sleeping server keeps the dialog and goes once"
 }, testInfo) => {
   const state = { asleep: false, sent: [] as Array<Record<string, unknown>> };
   await page.route(/image\.tmdb\.org/, (route) => route.abort());
-  await page.route("**/api/**", async (route) => {
+  await page.route(/\/api\//, async (route) => {
     const path = new URL(route.request().url()).pathname;
     if (state.asleep) {
       return route.fulfill({ status: 503, json: { message: "asleep" } });

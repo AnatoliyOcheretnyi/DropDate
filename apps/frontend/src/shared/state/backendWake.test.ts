@@ -127,6 +127,7 @@ describe("requests and a sleeping backend", () => {
     server.wake();
     await advance(6000);
     expect((await login).status).toBe(200);
+    expect(useWakeStore.getState().ended).toBe("awake");
     expect(sent("/api/auth/login")).toBe(1);
   });
 
@@ -292,6 +293,7 @@ describe("the wake limit and lost connections", () => {
     expect(sent("/api/social/lists")).toBe(0);
     expect(status()).toBe("idle");
 
+    expect(useWakeStore.getState().ended).toBe("limit");
     const retry = backendFetch("/api/home");
     await advance(5000);
     expect(isNotSent(await retry)).toBe(false);
@@ -320,6 +322,7 @@ describe("the wake limit and lost connections", () => {
     await advance(5000);
     expect(isNotSent(await held)).toBe(true);
     expect(status()).toBe("idle");
+    expect(useWakeStore.getState().ended).toBe("offline");
     expect(sent("/api/taste")).toBe(0);
   });
 

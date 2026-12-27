@@ -11,6 +11,7 @@ import { webQueryClient } from "../api/queryClient";
 export type WakePolicy = "repeat" | "once";
 
 type WakeState = {
+  ended: EpisodeEnd | null;
   status: "idle" | "waking" | "ready";
   startedAt: number | null;
   /** Last response that proved the backend is up. */
@@ -20,6 +21,7 @@ type WakeState = {
 export const useWakeStore = create<WakeState>(() => ({
   status: "idle",
   startedAt: null,
+  ended: null,
   lastContact: null,
 }));
 
@@ -155,13 +157,13 @@ function finish(current: Episode, end: EpisodeEnd) {
   }
 
   if (end === "awake" && shown) {
-    useWakeStore.setState({ status: "ready" });
+    useWakeStore.setState({ status: "ready", ended: end });
     readyTimer = window.setTimeout(
       () => useWakeStore.setState({ status: "idle", startedAt: null }),
       READY_MS,
     );
   } else {
-    useWakeStore.setState({ status: "idle", startedAt: null });
+    useWakeStore.setState({ status: "idle", startedAt: null, ended: end });
   }
   current.resolve(end);
 
@@ -210,7 +212,7 @@ function startEpisode(began: number) {
   });
   const current: Episode = { ended, resolve, timers: [] };
   episode = current;
-  useWakeStore.setState({ status: "idle", startedAt: began });
+  useWakeStore.setState({ status: "idle", startedAt: began, ended: null });
 
   const contactAtStart = useWakeStore.getState().lastContact;
   const show = () => {
@@ -238,10 +240,10 @@ function startEpisode(began: number) {
 }
 
 /** The single check made when a page loads. */
-export function checkBackendOnLoad() {
+export function checkBackendOnLoad(): Promise<void> {
   const began = Date.now();
-  if (episode) return;
-  void probe().then((verdict) => {
+  if (episode) return Promise.resolve();
+  return probe().then((verdict) => {
     if (verdict === "asleep") startEpisode(began);
   });
 }
@@ -368,6 +370,7 @@ export function resetBackendWake(state: Partial<WakeState> = {}) {
   useWakeStore.setState({
     status: "idle",
     startedAt: null,
+    ended: null,
     lastContact: null,
     ...state,
   });
