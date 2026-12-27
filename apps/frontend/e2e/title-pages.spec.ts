@@ -31,6 +31,7 @@ test("other pages do not point at the home page", async ({ request }) => {
   for (const [path, own] of [["/", "/"], ["/calendar?x=1", "/calendar"], ["/changelog", "/changelog"]]) {
     const page = await read(request, path);
     expect(pathOf(page.canonical), path).toBe(own);
-    expect(page.ogUrl, path).toBeUndefined();
+    // Its own address or none, never the one of the home page.
+    expect([undefined, own], path).toContain(pathOf(page.ogUrl));
   }
 });
