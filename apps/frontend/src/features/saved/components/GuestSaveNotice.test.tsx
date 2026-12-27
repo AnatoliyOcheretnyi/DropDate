@@ -60,7 +60,8 @@ const list = () =>
       listTypes,
     })),
   });
-const fetchMock = vi.fn<typeof fetch>(async (_url, init) => {
+const fetchMock = vi.fn<typeof fetch>(async (url, init) => {
+  if (String(url).includes("/api/health")) return json();
   if (init?.method === "GET") {
     gets += 1;
     // What the server holds when the request arrives, unless a test says else.
