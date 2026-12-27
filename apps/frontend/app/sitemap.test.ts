@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import sitemap, { revalidate } from "./sitemap";
 
 const base = "https://example.org";
-const pages = ["/", "/world", "/mood", "/games", "/bridge", "/changelog"];
+const pages = ["/", "/world", "/mood", "/games", "/bridge", "/changelog", "/privacy", "/terms", "/support", "/account/delete"];
 const entries = (...paths: string[]) => [...pages, ...paths].map(path => ({ url: base + path }));
 const movie = { id: 7, mediaType: "movie", releaseDate: "2026-01-01" };
 const series = { id: 7, mediaType: "tv" };

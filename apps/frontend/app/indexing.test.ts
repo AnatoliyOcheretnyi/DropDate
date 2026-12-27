@@ -32,6 +32,10 @@ const CLOSED = [
 
 const OPEN = [
   "/",
+  "/account/delete",
+  "/privacy",
+  "/support",
+  "/terms",
   "/bridge",
   "/changelog",
   "/games",

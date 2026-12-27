@@ -1,4 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { metadata as privacy } from "../../../app/privacy/page";
+import { metadata as terms } from "../../../app/terms/page";
+import { metadata as support } from "../../../app/support/page";
+import { metadata as accountDelete } from "../../../app/account/delete/page";
 import { metadata as mood } from "../../../app/mood/page";
 import { metadata as bridge } from "../../../app/bridge/page";
 import { metadata as world } from "../../../app/world/page";
@@ -16,6 +20,10 @@ import { metadata as gamesYear } from "../../../app/games/year/page";
 import { metadata as gamesTimeline } from "../../../app/games/timeline/page";
 
 const pages = {
+  "/privacy": privacy,
+  "/terms": terms,
+  "/support": support,
+  "/account/delete": accountDelete,
   "/mood": mood,
   "/bridge": bridge,
   "/world": world,

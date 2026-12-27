@@ -1,6 +1,26 @@
 import type { Metadata } from "next";
 
 const pages = {
+  "/privacy": {
+    title: "Приватність",
+    description:
+      "Що DropDate зберігає про тебе, кому передаються дані і чого в застосунку немає.",
+  },
+  "/terms": {
+    title: "Умови користування",
+    description:
+      "Правила DropDate: з якого віку можна користуватися сервісом і чого в ньому не можна.",
+  },
+  "/support": {
+    title: "Підтримка",
+    description:
+      "Як написати в підтримку DropDate, якщо щось не працює або є запитання.",
+  },
+  "/account/delete": {
+    title: "Видалення акаунта",
+    description:
+      "Як видалити акаунт DropDate, які дані зникають і що робити, якщо застосунку вже немає.",
+  },
   "/mood": {
     title: "Фільм за настроєм",
     description:

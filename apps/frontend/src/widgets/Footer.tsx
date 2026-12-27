@@ -10,8 +10,8 @@ type LinkColumn = {
 };
 
 // Only routes that exist are linked: a footer full of dead ends is worse than a
-// short one. The design's "API" / "Політика приватності" / "Умови" entries have
-// no pages yet and are therefore absent rather than pointing at 404s.
+// short one. The design's "API" entry has no page yet and is therefore absent
+// rather than pointing at a 404.
 const COLUMNS: LinkColumn[] = [
   {
     title: "Продукт",
@@ -36,6 +36,15 @@ const COLUMNS: LinkColumn[] = [
       { href: "/changelog", label: "Що нового" },
       { href: "/friends", label: "Друзі" },
       { href: "/profile", label: "Профіль" },
+    ],
+  },
+  {
+    title: "Документи й допомога",
+    links: [
+      { href: "/privacy", label: "Приватність" },
+      { href: "/terms", label: "Умови" },
+      { href: "/support", label: "Підтримка" },
+      { href: "/account/delete", label: "Видалення акаунта" },
     ],
   },
 ];

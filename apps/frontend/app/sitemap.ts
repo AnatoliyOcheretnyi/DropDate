@@ -4,7 +4,7 @@ import { parseTitleParams } from "../src/features/titleDetails/server/titleMetad
 // Refresh the map and its three independently cached lists every five minutes on demand.
 export const revalidate = 300;
 
-const pages = ["/", "/world", "/mood", "/games", "/bridge", "/changelog"];
+const pages = ["/", "/world", "/mood", "/games", "/bridge", "/changelog", "/privacy", "/terms", "/support", "/account/delete"];
 
 async function titlePaths(path: string): Promise<string[]> {
   try {
