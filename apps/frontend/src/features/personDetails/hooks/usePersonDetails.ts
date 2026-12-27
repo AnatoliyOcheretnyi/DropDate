@@ -216,7 +216,7 @@ export function usePersonDetails() {
     queryKey: webQueryKeys.personPick(id, activeRole),
     enabled: isValid && Boolean(user && accessToken),
     queryFn: async ({ signal }) =>
-      fetchPersonPick(id, activeRole, accessToken!, signal),
+      fetchPersonPick(id, activeRole, user!.id, signal),
     staleTime: 1000 * 60 * 10,
   });
 

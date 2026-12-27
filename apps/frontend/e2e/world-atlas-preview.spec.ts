@@ -68,6 +68,9 @@ test("country selection keeps the poster globe and opens films only on request",
     }
     await route.fulfill({ json });
   });
+  await page.route("**/api/health", (route) =>
+    route.fulfill({ json: { status: "ok" } }),
+  );
   await page.goto("/world?country=RU&view=globe");
   const atlas = page.locator(".world-pane--atlas");
   const preview = page.locator(".world-preview");
@@ -172,6 +175,9 @@ test("preview failure leaves country search and the full catalogue available", a
       json: { items: [], results: [] },
     });
   });
+  await page.route("**/api/health", (route) =>
+    route.fulfill({ json: { status: "ok" } }),
+  );
   await page.goto("/world?country=UA&view=globe");
   await expect(page.getByText("Прев’ю поки недоступне")).toBeVisible();
   await expect(

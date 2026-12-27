@@ -10,6 +10,7 @@ import { CoverImage } from "../../../shared/ui/CoverImage";
 import { AnimatedMovieRail } from "./AnimatedMovieRail";
 import { useRetainedData } from "../hooks/useRetainedData";
 import { Icon } from "../../../shared/ui/Icon";
+import { backendFetch } from "../../../shared/api/backendFetch";
 
 type Props = {
   items: Suggestion[];
@@ -38,7 +39,7 @@ export function TopTen({ items }: Props) {
         period === "popular"
           ? "/api/popular?limit=10"
           : `/api/trending?window=${period}&limit=10`;
-      const response = await fetch(endpoint, { signal });
+      const response = await backendFetch(endpoint, { signal });
       if (!response.ok) throw new Error("Чарт тимчасово недоступний");
       const data = (await response.json()) as { movies: Suggestion[] };
       return { items: data.movies, period };

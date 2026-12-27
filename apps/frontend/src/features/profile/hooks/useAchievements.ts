@@ -15,7 +15,7 @@ export function useAchievements() {
   const query = useQuery({
     queryKey: webQueryKeys.achievements(user?.id ?? "guest"),
     enabled: isAuthed,
-    queryFn: ({ signal }) => fetchAchievements(accessToken!, signal),
+    queryFn: ({ signal }) => fetchAchievements(user!.id, signal),
     staleTime: 1000 * 30,
   });
 

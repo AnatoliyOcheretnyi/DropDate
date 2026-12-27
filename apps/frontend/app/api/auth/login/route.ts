@@ -6,5 +6,7 @@ export function POST(request: NextRequest) {
     forwardAuth: false,
     forwardQuery: false,
     forwardSetCookie: true,
+    // Longer than a wake: a login is sent once and must not be cut off.
+    timeoutMs: 90_000,
   });
 }

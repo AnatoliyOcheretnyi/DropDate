@@ -197,6 +197,7 @@ function ContinueCard({
         "/api/episodes",
         {
           method: "POST",
+          wake: "repeat",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({
             tmdbId: marked.tmdbId,

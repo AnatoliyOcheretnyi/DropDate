@@ -5,6 +5,7 @@ import { proxyBackend } from "../../../../../src/shared/api/backendProxy";
 export async function POST(request: NextRequest) {
   const response = await proxyBackend(request, "/dev/cache/reset", {
     forwardQuery: false,
+    timeoutMs: 90_000,
   });
 
   if (response.ok) {

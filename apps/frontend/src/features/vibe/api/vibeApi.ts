@@ -35,6 +35,7 @@ export async function searchByPhrase(
   const response = await requestApi<VibeResponse>({
     url: "/api/vibe",
     method: "POST",
+    wake: "repeat",
     data: { phrase, page },
     signal,
   });
@@ -53,6 +54,7 @@ export async function searchByPlan(
   const response = await requestApi<VibeResponse>({
     url: "/api/vibe/plan",
     method: "POST",
+    wake: "repeat",
     data: { plan, page },
     signal,
   });

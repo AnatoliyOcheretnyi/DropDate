@@ -4,7 +4,8 @@ import { useCallback, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { Suggestion } from "../../../shared/lib/release";
 import type { ListType, SavedRelease } from "../../../shared/types/releases";
-import { requestApi } from "../../../shared/api/http";
+import { fetchWithAuth } from "../../../shared/state/auth";
+import { apiResult } from "../../../shared/api/apiResult";
 import { webQueryKeys } from "../../../shared/api/queryKeys";
 import { useAuth } from "../../../shared/state/auth";
 import type { NotificationsResponse } from "../../notifications/types/notifications";
@@ -110,12 +111,9 @@ export function useCalendarReleases() {
     queryKey: webQueryKeys.releaseHistory(user?.id ?? "guest"),
     enabled: Boolean(user && accessToken),
     queryFn: async ({ signal }) => {
-      const response = await requestApi<NotificationsResponse>({
-        url: "/api/notifications?limit=500",
-        method: "GET",
-        headers: { authorization: `Bearer ${accessToken}` },
-        signal,
-      });
+      const response = await apiResult<NotificationsResponse>(
+        await fetchWithAuth("/api/notifications?limit=500", { signal }, user?.id),
+      );
       if (!response.ok) {
         // Throwing keeps the history that is already loaded on a failed refetch.
         throw new Error("Failed to load release history");

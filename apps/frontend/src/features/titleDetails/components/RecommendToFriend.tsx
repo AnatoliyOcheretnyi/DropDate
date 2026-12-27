@@ -4,11 +4,11 @@ import Image from "next/image";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Details } from "../../../shared/lib/release";
-import { useAuth } from "../../../shared/state/auth";
+import { fetchWithAuth, useAuth } from "../../../shared/state/auth";
 import { useFriends } from "../../friends/hooks/useFriends";
 
 export function RecommendToFriend({ details }: { details: Details }) {
-  const { accessToken, user } = useAuth();
+  const { user } = useAuth();
   const { friends, isLoading } = useFriends();
   const [isOpen, setIsOpen] = useState(false);
   const [friendId, setFriendId] = useState("");
@@ -31,11 +31,11 @@ export function RecommendToFriend({ details }: { details: Details }) {
     if (!friendId) return;
     setState("sending");
     try {
-      const response = await fetch("/api/social/recommendations", {
+      const response = await fetchWithAuth("/api/social/recommendations", {
         method: "POST",
-        headers: { authorization: `Bearer ${accessToken}`, "content-type": "application/json" },
+        headers: { "content-type": "application/json" },
         body: JSON.stringify({ recipientId: friendId, tmdbId: details.id, mediaType: details.mediaType, title: details.title, posterUrl: details.posterUrl, message }),
-      });
+      }, user.id);
       if (!response.ok) throw new Error("send failed");
       setState("sent");
       window.setTimeout(() => { setIsOpen(false); setState("idle"); setFriendId(""); setMessage(""); }, 700);

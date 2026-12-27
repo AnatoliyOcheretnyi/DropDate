@@ -1,6 +1,8 @@
 "use client";
 
 import { requestApi } from "../../../shared/api/http";
+import { apiResult } from "../../../shared/api/apiResult";
+import { fetchWithAuth } from "../../../shared/state/auth";
 import type { Person, PersonPick, PersonRole } from "../../../shared/lib/release";
 
 type PersonResponse = { person: Person };
@@ -22,15 +24,15 @@ export async function fetchPerson(
 export async function fetchPersonPick(
   id: number,
   role: PersonRole,
-  accessToken: string,
+  userId: string,
   signal?: AbortSignal
 ): Promise<PersonPick | null> {
-  const response = await requestApi<PersonPickResponse>({
-    url: "/api/person/recommend",
-    method: "GET",
-    params: { id, role },
-    headers: { Authorization: `Bearer ${accessToken}` },
-    signal,
-  });
+  const response = await apiResult<PersonPickResponse>(
+    await fetchWithAuth(
+      `/api/person/recommend?${new URLSearchParams({ id: String(id), role })}`,
+      { signal },
+      userId,
+    ),
+  );
   return response.ok ? response.payload?.pick ?? null : null;
 }

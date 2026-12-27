@@ -54,6 +54,7 @@ export async function submitChallengeScore({ userId, challengeId, score }: Chall
     "/api/games/challenges",
     {
       method: "POST",
+      wake: "repeat",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ challengeId, score }),
     },

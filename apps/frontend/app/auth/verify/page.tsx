@@ -45,6 +45,7 @@ function VerifyEmailClient() {
     try {
       const response = await requestApi<{ message?: string; code?: string; error?: string }>({
         url: "/api/auth/verify",
+        wake: "once",
         method: "GET",
         params: { token },
       });

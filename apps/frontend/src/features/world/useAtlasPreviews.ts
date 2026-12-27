@@ -2,6 +2,7 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { WorldItem } from "./types";
+import { backendFetch } from "../../shared/api/backendFetch";
 export type AtlasCatalog = {
   complete?: boolean;
   countries: Record<string, { posters: WorldItem[]; refreshedAt?: string }>;
@@ -17,7 +18,7 @@ export function useAtlasPreviews(country: string, active: boolean) {
     refetchInterval: (query) =>
       active && query.state.data?.complete === false ? 30_000 : false,
     queryFn: async ({ signal }): Promise<AtlasCatalog> => {
-      const response = await fetch("/api/world/atlas", { signal });
+      const response = await backendFetch("/api/world/atlas", { signal });
       if (!response.ok) throw new Error("Не вдалося завантажити кіноатлас");
       return response.json();
     },

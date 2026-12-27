@@ -56,6 +56,9 @@ async function stub(page: Page, duels: Duel[] = []) {
       json = { unreadCount: 1, items: [{ id: "n1", tmdbId: 0, mediaType: "social", title: "Тебе викликали", eventType: "game_challenge", eventKey: "k", createdAt: "2026-01-01T00:00:00Z" }] };
     await route.fulfill({ json });
   });
+  await page.route("**/api/health", (route) =>
+    route.fulfill({ json: { status: "ok" } }),
+  );
   return state;
 }
 

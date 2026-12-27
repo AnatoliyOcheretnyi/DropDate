@@ -51,6 +51,9 @@ async function openHome(page: Page, items: unknown[]) {
       json = { completed: true, stage: "completed" };
     await route.fulfill({ json });
   });
+  await page.route("**/api/health", (route) =>
+    route.fulfill({ json: { status: "ok" } }),
+  );
   await page.goto("/", { waitUntil: "domcontentloaded" });
   await expect(page.locator(".continue-watching__item")).toHaveCount(items.length);
 }

@@ -42,7 +42,7 @@ export function useTrackingWrite(userId: string, tmdbId: number) {
     mutationFn: async (write: TrackingWrite) => {
       const response = await fetchWithAuth(
         "/api/episodes/tracking",
-        { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ tmdbId, ...write }) },
+        { method: "POST", wake: "repeat", headers: { "content-type": "application/json" }, body: JSON.stringify({ tmdbId, ...write }) },
         userId,
       );
       if (!response.ok) throw new Error(text.saveError);

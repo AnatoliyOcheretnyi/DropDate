@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useAuth } from "../../../shared/state/auth";
+import { fetchWithAuth, useAuth } from "../../../shared/state/auth";
+import { useResultSaves } from "../store/resultSaves";
 
 const STORAGE_KEY = "dropdate.games.stats.v1";
 
@@ -69,11 +70,11 @@ export function useGameStats(gameId: string) {
       writeAll(map);
       setStats(next);
       if (accessToken) {
-        void fetch("/api/games/results", {
-          method: "POST",
-          headers: { authorization: `Bearer ${accessToken}`, "content-type": "application/json" },
-          body: JSON.stringify({ gameId, score: result.score ?? 0, streak: result.streak ?? 0, daily: new URLSearchParams(window.location.search).get("daily") === "1" }),
-        }).then(() => queryClient.invalidateQueries({ queryKey: ["game-stats", user?.id] }));
+        const body = JSON.stringify({ gameId, score: result.score ?? 0, streak: result.streak ?? 0, daily: new URLSearchParams(window.location.search).get("daily") === "1" });
+        void useResultSaves
+          .getState()
+          .save({ userId: user?.id, body })
+          .then(() => queryClient.invalidateQueries({ queryKey: ["game-stats", user?.id] }));
       }
     },
     [accessToken, gameId, queryClient, user?.id]
@@ -92,9 +93,7 @@ export function useAllGameStats(): StatsMap {
   const remote = useQuery({
     queryKey: ["game-stats", user?.id], enabled: Boolean(user && accessToken),
     queryFn: async () => {
-      const response = await fetch("/api/games/stats", {
-        headers: { authorization: `Bearer ${accessToken}` },
-      });
+      const response = await fetchWithAuth("/api/games/stats", {}, user?.id);
       if (!response.ok) {
         throw new Error("stats");
       }

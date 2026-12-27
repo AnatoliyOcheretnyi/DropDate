@@ -1,18 +1,16 @@
 "use client";
 
-import { requestApi } from "../../../shared/api/http";
+import { apiResult } from "../../../shared/api/apiResult";
+import { fetchWithAuth } from "../../../shared/state/auth";
 import type { ListProgress } from "../../../shared/lib/achievements";
 
 export async function fetchAchievements(
-  accessToken: string,
+  userId: string,
   signal?: AbortSignal
 ): Promise<ListProgress[]> {
-  const response = await requestApi<{ lists?: ListProgress[] }>({
-    url: "/api/achievements",
-    method: "GET",
-    headers: { Authorization: `Bearer ${accessToken}` },
-    signal,
-  });
+  const response = await apiResult<{ lists?: ListProgress[] }>(
+    await fetchWithAuth("/api/achievements", { signal }, userId),
+  );
 
   if (!response.ok) {
     throw new Error("Не вдалося завантажити досягнення");

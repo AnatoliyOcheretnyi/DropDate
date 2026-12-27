@@ -60,6 +60,7 @@ export function useTasteOnboardingStatus() {
     mutationFn: async (payload: Record<string, unknown>) => {
       const response = await fetchWithAuth("/api/taste/onboarding", {
         method: "POST",
+        wake: "repeat",
         headers: {
           "content-type": "application/json",
         },

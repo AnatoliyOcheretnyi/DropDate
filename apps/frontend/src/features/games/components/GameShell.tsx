@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Header } from "../../../widgets/Header";
+import { ResultSaveNotice } from "./ResultSaveNotice";
 import { useSavedReleases } from "../../saved/hooks/useSavedReleases";
 
 type Props = {
@@ -42,6 +43,7 @@ export function GameShell({ children, withBack = true, playing = false }: Props)
           </button>
         ) : null}
         {children}
+        <ResultSaveNotice />
       </section>
     </main>
   );

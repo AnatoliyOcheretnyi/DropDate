@@ -100,7 +100,7 @@ function CurrentRow({ season, episode, current, writer }: { season: number; epis
 
 function SeasonBlock({ season, tmdbId, accessToken, progress, update, defaultOpen, tracking, writer, failed }: { season: Season; tmdbId: number; accessToken: string; progress: Map<string, Progress>; update: (body: Record<string, unknown>) => void; defaultOpen: boolean; tracking?: SeriesTracking | null; writer: Writer; failed: boolean }) {
   const [open, setOpen] = useState(defaultOpen);
-  const metadata = useQuery({ queryKey: ["episode-metadata", tmdbId, season.seasonNumber], enabled: open, queryFn: async () => { const response = await fetch(`/api/episodes/metadata?tmdbId=${tmdbId}&season=${season.seasonNumber}`, { headers: { authorization: `Bearer ${accessToken}` } }); if (!response.ok) return [] as EpisodeMeta[]; return ((await response.json()).items ?? []) as EpisodeMeta[]; }, staleTime: 3_600_000 });
+  const metadata = useQuery({ queryKey: ["episode-metadata", tmdbId, season.seasonNumber], enabled: open, queryFn: async () => { const response = await fetchWithAuth(`/api/episodes/metadata?tmdbId=${tmdbId}&season=${season.seasonNumber}`); if (!response.ok) return [] as EpisodeMeta[]; return ((await response.json()).items ?? []) as EpisodeMeta[]; }, staleTime: 3_600_000 });
   const meta = new Map((metadata.data ?? []).map((item) => [item.episodeNumber, item]));
   const watchedCount = Array.from({ length: season.episodeCount }, (_, i) => progress.get(`${season.seasonNumber}:${i + 1}`)?.watched).filter(Boolean).length;
   // A completed series has no place to point at unless it is being watched again.
@@ -137,7 +137,7 @@ function Tracker({ seasons, tmdbId, userId, accessToken }: { seasons: Season[]; 
   const writer = useTrackingWrite(userId, tmdbId);
   const mutation = useMutation({
     networkMode: "always",
-    mutationFn: async (body: Record<string, unknown>) => { const response = await fetchWithAuth("/api/episodes", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ tmdbId, ...body }) }, userId); if (!response.ok) throw new Error("update failed"); },
+    mutationFn: async (body: Record<string, unknown>) => { const response = await fetchWithAuth("/api/episodes", { method: "POST", wake: "repeat", headers: { "content-type": "application/json" }, body: JSON.stringify({ tmdbId, ...body }) }, userId); if (!response.ok) throw new Error("update failed"); },
     onMutate: () => setFailedSeason(null),
     onError: (_, body) => setFailedSeason(body.seasonNumber as number),
     onSuccess: () => Promise.all([client.invalidateQueries({ queryKey: key }), client.invalidateQueries({ queryKey: ["continue-watching", userId] })]),

@@ -122,14 +122,14 @@ export function useFollowedPeople({
       const existing = getFollow(target.tmdbId, target.role);
       if (existing) {
         removeByRole(target.tmdbId, target.role);
-        if (isAuthed && accessToken) {
-          void deleteFollow(accessToken, target.tmdbId, target.role);
+        if (isAuthed && user) {
+          void deleteFollow(user.id, target.tmdbId, target.role);
         }
         return;
       }
       upsert({ ...target, subscribed: false });
-      if (isAuthed && accessToken) {
-        void upsertFollow(accessToken, {
+      if (isAuthed && user) {
+        void upsertFollow(user.id, {
           personId: target.tmdbId,
           role: target.role,
           name: target.name,
@@ -140,18 +140,18 @@ export function useFollowedPeople({
         });
       }
     },
-    [accessToken, getFollow, isAuthed, removeByRole, upsert],
+    [user, getFollow, isAuthed, removeByRole, upsert],
   );
 
   // Backend-aware removal for list views (Saved / Profile).
   const removeFollow = useCallback(
     (tmdbId: number, role: PersonRole) => {
       removeByRole(tmdbId, role);
-      if (isAuthed && accessToken) {
-        void deleteFollow(accessToken, tmdbId, role);
+      if (isAuthed && user) {
+        void deleteFollow(user.id, tmdbId, role);
       }
     },
-    [accessToken, isAuthed, removeByRole],
+    [user, isAuthed, removeByRole],
   );
 
   // Subscribing implies a like; unsubscribing keeps the like in place.
@@ -160,8 +160,8 @@ export function useFollowedPeople({
       const existing = getFollow(target.tmdbId, target.role);
       const nextSubscribed = !existing?.subscribed;
       upsert({ ...target, subscribed: nextSubscribed });
-      if (isAuthed && accessToken) {
-        void upsertFollow(accessToken, {
+      if (isAuthed && user) {
+        void upsertFollow(user.id, {
           personId: target.tmdbId,
           role: target.role,
           name: target.name,
@@ -172,7 +172,7 @@ export function useFollowedPeople({
         });
       }
     },
-    [accessToken, getFollow, isAuthed, upsert],
+    [user, getFollow, isAuthed, upsert],
   );
 
   return {

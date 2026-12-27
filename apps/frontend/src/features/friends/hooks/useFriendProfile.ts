@@ -25,21 +25,21 @@ export function useFriendProfile(friendId: string) {
   const savedQuery = useQuery({
     queryKey: webQueryKeys.friendSaved(friendId, ""),
     enabled: isAuthed && Boolean(friendId),
-    queryFn: ({ signal }) => fetchFriendSaved(accessToken!, friendId, undefined, signal),
+    queryFn: ({ signal }) => fetchFriendSaved(user!.id, friendId, undefined, signal),
     staleTime: 1000 * 30,
   });
 
   const achievementsQuery = useQuery({
     queryKey: webQueryKeys.friendAchievements(friendId),
     enabled: isAuthed && Boolean(friendId),
-    queryFn: ({ signal }) => fetchFriendAchievements(accessToken!, friendId, signal),
+    queryFn: ({ signal }) => fetchFriendAchievements(user!.id, friendId, signal),
     staleTime: 1000 * 30,
   });
 
   const followsQuery = useQuery({
     queryKey: webQueryKeys.friendFollows(friendId),
     enabled: isAuthed && Boolean(friendId),
-    queryFn: ({ signal }) => fetchFriendFollows(accessToken!, friendId, signal),
+    queryFn: ({ signal }) => fetchFriendFollows(user!.id, friendId, signal),
     staleTime: 1000 * 60,
   });
 

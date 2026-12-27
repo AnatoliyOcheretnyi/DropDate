@@ -101,7 +101,7 @@ export function FriendTasteScreen() {
 
   const startWithFriend = useCallback(
     async (friendId: string, name: string) => {
-      if (!accessToken) {
+      if (!user) {
         return;
       }
       setStatus("loading");
@@ -111,7 +111,7 @@ export function FriendTasteScreen() {
       setResults([]);
       recordedRef.current = false;
       try {
-        const items = await fetchFriendSaved(accessToken, friendId, undefined);
+        const items = await fetchFriendSaved(user.id, friendId, undefined);
         const built = buildPairs(items);
         if (built.length < 3) {
           setStatus("empty");
@@ -123,7 +123,7 @@ export function FriendTasteScreen() {
         setStatus("error");
       }
     },
-    [accessToken]
+    [user]
   );
 
   const pair = pairs[index] ?? null;

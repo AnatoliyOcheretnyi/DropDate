@@ -39,6 +39,9 @@ test.beforeEach(async ({ page }) => {
                 : {};
     await route.fulfill({ json });
   });
+  await page.route("**/api/health", (route) =>
+    route.fulfill({ json: { status: "ok" } }),
+  );
 });
 
 test("library controls shrink without moving the grid; back-to-top restores the full panel", async ({

@@ -55,7 +55,12 @@ async function login(id = user.id, accessToken = "expired-token") {
 }
 
 beforeEach(() => {
-  vi.stubGlobal("fetch", fetchMock);
+  // The backend is awake: only app requests get the answers a test sets up.
+  vi.stubGlobal("fetch", (...args: Parameters<typeof fetch>) =>
+    args[0] === "/api/health"
+      ? Promise.resolve(response())
+      : fetchMock(...args),
+  );
   fetchMock.mockReset();
   vi.mocked(track).mockReset();
   vi.mocked(webApi.post).mockReset();
@@ -75,6 +80,10 @@ afterEach(async () => {
   webQueryClient.clear();
   vi.unstubAllGlobals();
 });
+
+// A failed request also asks /api/health whether the backend sleeps.
+const appCalls = () =>
+  fetchMock.mock.calls.filter(([url]) => url !== "/api/health");
 
 describe("saved writes after a long search session", () => {
   it("restarts an in-flight first collection request after a successful save", async () => {
@@ -197,7 +206,7 @@ describe("saved writes after a long search session", () => {
     hydrateSavedWrites();
     const restored = useSavedWrites.getState().writes[0];
     expect(restored.operation.payload).toMatchObject(film);
-    expect(fetchMock).toHaveBeenCalledTimes(1); // hydration does not replay writes
+    expect(appCalls()).toHaveLength(1); // hydration does not replay writes
     let resolve!: (value: Response) => void;
     fetchMock.mockImplementationOnce(
       () =>
@@ -220,7 +229,7 @@ describe("saved writes after a long search session", () => {
       await login();
       fetchMock.mockResolvedValue(response({}, status));
       await expect(createSavedRemote(user.id, film)).rejects.toThrow();
-      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(appCalls()).toHaveLength(1);
       expect(useSavedWrites.getState().writes[0]).toMatchObject({
         title: "Мідорі",
         status: "error",

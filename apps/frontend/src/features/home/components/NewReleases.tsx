@@ -10,6 +10,7 @@ import type { ListType } from "../../../shared/types/releases";
 import { copy } from "../../../shared/lib/strings";
 import { CoverImage } from "../../../shared/ui/CoverImage";
 import { MovieInfoButton } from "../../../shared/ui/MovieInfoButton";
+import { backendFetch } from "../../../shared/api/backendFetch";
 
 type TabId = "all" | "movie" | "tv" | "anime";
 
@@ -105,7 +106,7 @@ export function NewReleases({ getListTypes, onChangeLists }: Props) {
       series: Suggestion[];
       anime: Suggestion[];
     }> => {
-      const response = await fetch("/api/new-releases", { signal });
+      const response = await backendFetch("/api/new-releases", { signal });
       if (!response.ok) throw new Error("Не вдалося завантажити новинки");
       return response.json();
     },

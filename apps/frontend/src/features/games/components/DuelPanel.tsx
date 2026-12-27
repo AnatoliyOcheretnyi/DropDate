@@ -21,6 +21,7 @@ type Props = {
   isCreating: boolean;
   /** Text for screen readers after a duel has been created. */
   announcement: string;
+  createFailed?: boolean;
   onCreate: (opponentId: string, gameId: string) => void;
   onOpen: (href: string) => void;
 };
@@ -34,6 +35,7 @@ export function DuelPanel({
   friendsLoading,
   isCreating,
   announcement,
+  createFailed,
   onCreate,
   onOpen,
 }: Props) {
@@ -102,6 +104,11 @@ export function DuelPanel({
               {isCreating ? "Створюю…" : "Створити виклик →"}
             </button>
           </div>
+          {createFailed && !isCreating ? (
+            <p role="alert" className="games-error">
+              Не вдалося створити виклик. Спробуй ще раз.
+            </p>
+          ) : null}
         </div>
       ) : null}
       <p className="visually-hidden" role="status">

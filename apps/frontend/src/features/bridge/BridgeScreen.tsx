@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { Header } from "../../widgets/Header";
 import { AuthModal } from "../../widgets/AuthModal";
 import { PickCard } from "../../shared/ui/PickCard";
-import { useAuth } from "../../shared/state/auth";
+import { fetchWithAuth, useAuth } from "../../shared/state/auth";
 import { useSavedReleases } from "../saved/hooks/useSavedReleases";
 
 type BridgeItem = {
@@ -29,9 +29,7 @@ export function BridgeScreen() {
     queryFn: async ({ signal }) => {
       const params = new URLSearchParams({ adventure: String(adventure), mediaType });
       if (runtimeLTE) params.set("runtimeLTE", String(runtimeLTE));
-      const response = await fetch(`/api/bridge?${params}`, {
-        headers: { authorization: `Bearer ${accessToken}` }, signal,
-      });
+      const response = await fetchWithAuth(`/api/bridge?${params}`, { signal }, user?.id);
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.message || "Не вдалося побудувати міст");
       return payload.items as BridgeItem[];

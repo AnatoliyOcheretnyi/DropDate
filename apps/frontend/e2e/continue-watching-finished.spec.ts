@@ -47,6 +47,9 @@ async function stub(page: Page, options: { finished?: boolean } = {}) {
     else if (pathname === "/api/notifications") json = { items: [], unreadCount: 0 };
     await route.fulfill({ json });
   });
+  await page.route("**/api/health", (route) =>
+    route.fulfill({ json: { status: "ok" } }),
+  );
   return state;
 }
 

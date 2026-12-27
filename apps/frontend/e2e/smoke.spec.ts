@@ -22,6 +22,9 @@ for (const width of [360, 390]) {
     await page.route("**/api/mood/questions**", (route) =>
       route.fulfill({ json: { items: [moodQuestion], meta } })
     );
+    await page.route("**/api/health", (route) =>
+      route.fulfill({ json: { status: "ok" } }),
+    );
     await page.route("**/api/mood/next", (route) => {
       const answered = Object.keys(route.request().postDataJSON().answers).length;
       return route.fulfill({

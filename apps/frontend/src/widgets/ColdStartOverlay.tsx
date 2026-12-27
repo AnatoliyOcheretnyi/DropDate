@@ -7,6 +7,27 @@ import { useBackendWake } from "../shared/hooks/useBackendWake";
 const FILM_INTERVAL_MS = 2600;
 // Render's free tier typically wakes in well under a minute.
 const EXPECTED_WAKE_MS = 45000;
+const BLOCKED_EVENTS = [
+  "keydown",
+  "beforeinput",
+  "mousedown",
+  "pointerdown",
+  "touchstart",
+  "click",
+];
+const BLOCKED_KEYS = new Set([
+  "Escape",
+  "Tab",
+  "Enter",
+  "Backspace",
+  "Delete",
+  "ArrowUp",
+  "ArrowDown",
+  "PageUp",
+  "PageDown",
+  "Home",
+  "End",
+]);
 
 export function ColdStartOverlay() {
   const { status, waitedMs } = useBackendWake();
@@ -25,13 +46,30 @@ export function ColdStartOverlay() {
     return () => window.clearInterval(id);
   }, [isOpen, films.length]);
 
-  // The page behind is unusable until the backend answers — lock its scroll.
+  // The page behind is unusable until the backend answers, but it must stay as
+  // it is: swallow input before any dialog sees it, and lock the scroll on
+  // <html>, since dialogs save and restore body.style.overflow themselves.
   useEffect(() => {
     if (!isOpen) return;
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const block = (event: Event) => {
+      event.stopImmediatePropagation();
+      if (event instanceof KeyboardEvent) {
+        const shortcut = event.ctrlKey || event.metaKey;
+        const blocked = shortcut
+          ? ["v", "x"].includes(event.key.toLowerCase())
+          : event.key.length === 1 || BLOCKED_KEYS.has(event.key);
+        if (blocked) event.preventDefault();
+      } else if (["beforeinput", "mousedown", "click"].includes(event.type)) {
+        event.preventDefault();
+      }
+    };
+    BLOCKED_EVENTS.forEach((type) => window.addEventListener(type, block, true));
+    document.documentElement.style.overflow = "hidden";
     return () => {
-      document.body.style.overflow = previous;
+      BLOCKED_EVENTS.forEach((type) =>
+        window.removeEventListener(type, block, true),
+      );
+      document.documentElement.style.removeProperty("overflow");
     };
   }, [isOpen]);
 

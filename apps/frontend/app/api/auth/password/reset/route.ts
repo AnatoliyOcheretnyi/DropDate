@@ -5,5 +5,6 @@ export async function POST(request: NextRequest) {
   return proxyBackend(request, "/auth/password/reset", {
     forwardAuth: false,
     forwardQuery: false,
+    timeoutMs: 90_000,
   });
 }

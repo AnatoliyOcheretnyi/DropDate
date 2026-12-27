@@ -70,7 +70,12 @@ describe("home popularity periods", () => {
     const fetch = vi
       .fn()
       .mockResolvedValue(new Response("{}", { status: 503 }));
-    vi.stubGlobal("fetch", fetch);
+    // A live backend that fails one chart, not a sleeping one.
+    vi.stubGlobal("fetch", (url: string, init?: RequestInit) =>
+      url === "/api/health"
+        ? Promise.resolve(new Response("{}"))
+        : fetch(url, init),
+    );
     mount();
     fireEvent.click(screen.getByRole("button", { name: "Сьогодні" }));
     const retry = await screen.findByRole(

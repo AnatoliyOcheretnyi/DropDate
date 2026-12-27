@@ -102,14 +102,15 @@ export function Header({
     }
     if (!isNotificationsOpen) {
       setIsNotificationsOpen(true);
-      refreshNotifications();
-      if (unreadCount > 0) {
+      // Marking goes by the ids of the list, so the list must be fresh.
+      const fresh = await refreshNotifications();
+      if (fresh.unreadCount > 0) {
         await markAllRead();
       }
       return;
     }
     setIsNotificationsOpen(false);
-  }, [isNotificationsOpen, markAllRead, refreshNotifications, unreadCount, user]);
+  }, [isNotificationsOpen, markAllRead, refreshNotifications, user]);
 
   const handleProfileToggle = useCallback(() => {
     if (!user) {

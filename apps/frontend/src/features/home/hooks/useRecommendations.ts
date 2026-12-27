@@ -139,6 +139,7 @@ export function useRecommendations() {
 
       const response = await fetchWithAuth("/api/recommendations/feedback", {
         method: "POST",
+        wake: "repeat",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           tmdbId: item.id,

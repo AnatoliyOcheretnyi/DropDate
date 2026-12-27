@@ -6,7 +6,7 @@ import { UsernameEditor } from "../../friends/components/UsernameEditor";
 type Props = {
   isOpen: boolean;
   onClose: () => void;
-  onSignOut: () => void | Promise<void>;
+  onSignOut: () => void | Promise<unknown>;
 };
 
 /**

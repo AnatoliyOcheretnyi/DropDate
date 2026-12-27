@@ -76,6 +76,9 @@ test("expired search saves refresh the session; errors survive reload and can be
     }
     await route.fulfill({ json });
   });
+  await page.route("**/api/health", (route) =>
+    route.fulfill({ json: { status: "ok" } }),
+  );
 
   await page.goto("/search?query=Мідорі");
   await page.getByRole("button", { name: "Опис: Мідорі", exact: true }).click();

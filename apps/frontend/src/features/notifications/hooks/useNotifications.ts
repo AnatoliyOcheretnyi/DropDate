@@ -3,9 +3,9 @@
 import { useCallback } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { NotificationsResponse } from "../types/notifications";
-import { requestApi, webApi } from "../../../shared/api/http";
+import { apiResult } from "../../../shared/api/apiResult";
 import { webQueryKeys } from "../../../shared/api/queryKeys";
-import { useAuth } from "../../../shared/state/auth";
+import { fetchWithAuth, useAuth } from "../../../shared/state/auth";
 
 const emptyState = {
   items: [],
@@ -26,14 +26,9 @@ export function useNotifications() {
     queryKey: webQueryKeys.notifications(user?.id ?? "guest"),
     enabled,
     queryFn: async ({ signal }) => {
-      const response = await requestApi<NotificationsResponse>({
-        url: "/api/notifications",
-        method: "GET",
-        headers: {
-          authorization: `Bearer ${accessToken}`,
-        },
-        signal,
-      });
+      const response = await apiResult<NotificationsResponse>(
+        await fetchWithAuth("/api/notifications", { signal }, user?.id),
+      );
 
       if (!response.ok) {
         return emptyState;
@@ -53,28 +48,44 @@ export function useNotifications() {
         return;
       }
 
-      await webApi.post(
-        "/api/notifications/read",
-        { all: true },
-        {
-          headers: {
-            "content-type": "application/json",
-            authorization: `Bearer ${accessToken}`,
-          },
-        },
+      const known = queryClient.getQueryData<NotificationsResponse>(
+        webQueryKeys.notifications(user.id),
       );
+      const ids = (known?.items ?? [])
+        .filter((item) => !item.readAt)
+        .map((item) => item.id);
+      // By id a second send is harmless. "All" would also mark what arrived in
+      // between, so it goes once, and only when the list does not show them all.
+      const listed = ids.length > 0 && ids.length >= (known?.unreadCount ?? 0);
+
+      const response = await fetchWithAuth(
+        "/api/notifications/read",
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(listed ? { ids } : { all: true }),
+          wake: listed ? "repeat" : "once",
+        },
+        user.id,
+      );
+      if (!response.ok) throw new Error("Не вдалося позначити прочитаними");
+      return listed ? ids : null;
     },
-    onSuccess: () => {
+    onSuccess: (ids) => {
       const readAt = new Date().toISOString();
       queryClient.setQueryData<NotificationsResponse>(
         webQueryKeys.notifications(user?.id ?? "guest"),
-        (previous) => ({
-          items:
-            previous?.items.map((item) =>
-              item.readAt ? item : { ...item, readAt },
-            ) ?? [],
-          unreadCount: 0,
-        }),
+        (previous) => {
+          const items = previous?.items ?? [];
+          const marked = (id: string) => !ids || ids.includes(id);
+          return {
+            items: items.map((item) =>
+              item.readAt || !marked(item.id) ? item : { ...item, readAt },
+            ),
+            unreadCount: items.filter((item) => !item.readAt && !marked(item.id))
+              .length,
+          };
+        },
       );
     },
   });

@@ -1,4 +1,22 @@
 import { requestApi } from "../../../shared/api/http";
+import { apiResult } from "../../../shared/api/apiResult";
+import { backendFetch } from "../../../shared/api/backendFetch";
+import { fetchWithAuth } from "../../../shared/state/auth";
+
+/** A signed-in request renews an expired session; both only read. */
+const postRead = (
+  url: string,
+  body: unknown,
+  accessToken?: string | null,
+  signal?: AbortSignal,
+) =>
+  (accessToken ? fetchWithAuth : backendFetch)(url, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+    signal,
+    wake: "repeat",
+  });
 
 export type MoodOption = {
   id: string;
@@ -71,16 +89,9 @@ export async function fetchMoodNext(
   accessToken?: string | null,
   signal?: AbortSignal
 ): Promise<MoodNextResponse> {
-  const response = await requestApi<MoodNextResponse>({
-    url: "/api/mood/next",
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      ...(accessToken ? { authorization: `Bearer ${accessToken}` } : {}),
-    },
-    data: { depth, answers },
-    signal,
-  });
+  const response = await apiResult<MoodNextResponse>(
+    await postRead("/api/mood/next", { depth, answers }, accessToken, signal),
+  );
   if (!response.ok) {
     throw new Error("Не вдалося завантажити наступне питання");
   }
@@ -97,18 +108,16 @@ export async function fetchMoodPicks(
   accessToken?: string | null,
   signal?: AbortSignal
 ): Promise<MoodPicksResponse> {
-  const response = await requestApi<
+  const response = await apiResult<
     MoodPicksResponse & { error?: string; message?: string }
-  >({
-    url: "/api/mood/picks",
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      ...(accessToken ? { authorization: `Bearer ${accessToken}` } : {}),
-    },
-    data: { mode: "guided", ...request },
-    signal,
-  });
+  >(
+    await postRead(
+      "/api/mood/picks",
+      { mode: "guided", ...request },
+      accessToken,
+      signal,
+    ),
+  );
 
   if (!response.ok) {
     throw new Error(

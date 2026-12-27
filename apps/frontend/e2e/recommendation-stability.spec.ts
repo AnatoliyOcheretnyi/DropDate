@@ -28,6 +28,9 @@ for (const layout of ["default", "tablet"] as const) {
       else if (url.pathname === "/api/new-releases") json = { movies: [], series: [], anime: [] };
       await route.fulfill({ json });
     });
+    await page.route("**/api/health", (route) =>
+      route.fulfill({ json: { status: "ok" } }),
+    );
     await page.goto("/");
     const row = page.locator(".discovery__reasons");
     await expect(row.locator("article")).toHaveCount(4);

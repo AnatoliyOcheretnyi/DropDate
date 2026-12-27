@@ -50,15 +50,18 @@ export function FriendsActivityScreen({ initialTab = "activity" }: { initialTab?
   });
   const lists = useSharedLists();
   const create = useMutation({
+    // Offline it must fail with a message, not wait in a queue.
+    networkMode: "always",
     mutationFn: async () => {
-      const r = await fetch("/api/social/lists", {
-        method: "POST",
-        headers: {
-          authorization: `Bearer ${accessToken}`,
-          "content-type": "application/json",
+      const r = await fetchWithAuth(
+        "/api/social/lists",
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ name, visibility }),
         },
-        body: JSON.stringify({ name, visibility }),
-      });
+        user?.id,
+      );
       if (!r.ok) throw new Error("Не вдалося створити список");
     },
     onSuccess: () => {
@@ -128,7 +131,10 @@ export function FriendsActivityScreen({ initialTab = "activity" }: { initialTab?
               >
                 <input
                   value={name}
-                  onChange={(event) => setName(event.target.value)}
+                  onChange={(event) => {
+                    setName(event.target.value);
+                    create.reset();
+                  }}
                   placeholder="Наприклад, Вечір п'ятниці"
                 />
                 <select
@@ -141,6 +147,11 @@ export function FriendsActivityScreen({ initialTab = "activity" }: { initialTab?
                 </select>
                 <button disabled={create.isPending}>Створити</button>
               </form>
+              {create.isError ? (
+                <p role="alert" className="friend-search__error">
+                  Не вдалося створити список. Спробуй ще раз.
+                </p>
+              ) : null}
               <div className="social-list-grid">
                 {(lists.data ?? []).map((list) => (
                   <article key={list.ID}>

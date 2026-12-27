@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { AppPageShell } from "../../../widgets/AppPageShell";
 import { AuthModal } from "../../../widgets/AuthModal";
 import { Reveal } from "../../../shared/ui/Reveal";
-import { useAuth } from "../../../shared/state/auth";
+import { fetchWithAuth, useAuth } from "../../../shared/state/auth";
 import { useProfile } from "../hooks/useProfile";
 import { useAchievements } from "../hooks/useAchievements";
 import { useFollowedPeople } from "../../people/hooks/useFollowedPeople";
@@ -170,12 +170,9 @@ function ProfileScreenContent() {
     setIsResettingCache(true);
     setCacheResetStatus(null);
     try {
-      const response = await fetch("/api/dev/cache/reset", {
+      const response = await fetchWithAuth("/api/dev/cache/reset", {
         method: "POST",
-        headers: {
-          "content-type": "application/json",
-          ...(accessToken ? { authorization: `Bearer ${accessToken}` } : {}),
-        },
+        headers: { "content-type": "application/json" },
       });
       const payload = (await response.json().catch(() => null)) as
         | { message?: string; cleared?: string[] }

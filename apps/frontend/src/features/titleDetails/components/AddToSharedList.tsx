@@ -20,6 +20,7 @@ export function AddToSharedList({ details }: { details: Details }) {
         `/api/social/lists/items?listId=${encodeURIComponent(id)}`,
         {
           method: "POST",
+          wake: "repeat",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({
             tmdbId: details.id,

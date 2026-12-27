@@ -140,3 +140,13 @@ it("sends one request while it is pending and clears only its own card", async (
   expect(add("Вечір")).toBeDisabled();
   await waitFor(() => expect(api.lists).toHaveBeenCalledTimes(2));
 });
+
+it("says a list was not created and keeps the typed name", async () => {
+  await mount();
+  api.lists.mockRejectedValueOnce(new TypeError("offline"));
+  const name = screen.getByRole("textbox");
+  fireEvent.change(name, { target: { value: "Вечір п'ятниці" } });
+  fireEvent.click(screen.getByRole("button", { name: "Створити" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Не вдалося створити список. Спробуй ще раз.");
+  expect(name).toHaveValue("Вечір п'ятниці");
+});

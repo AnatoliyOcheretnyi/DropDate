@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Reveal } from "../../../shared/ui/Reveal";
 import { webQueryKeys } from "../../../shared/api/queryKeys";
-import { useAuth } from "../../../shared/state/auth";
+import { fetchWithAuth, useAuth } from "../../../shared/state/auth";
 import { useFriends } from "../../friends/hooks/useFriends";
 import { useSavedReleases } from "../../saved/hooks/useSavedReleases";
 import { StatRow } from "../../profile/components/StatRow";
@@ -132,6 +132,7 @@ export function GamesHubScreen() {
   const { backdrop, sliceFor } = useGamePosters();
   const [announcement, setAnnouncement] = useState("");
   const [isCreating, setIsCreating] = useState(false);
+  const [createFailed, setCreateFailed] = useState(false);
 
   const isAuthed = Boolean(user && accessToken);
 
@@ -139,9 +140,7 @@ export function GamesHubScreen() {
     queryKey: ["game-progress-summary", user?.id],
     enabled: isAuthed,
     queryFn: async () => {
-      const response = await fetch("/api/games/stats", {
-        headers: { authorization: `Bearer ${accessToken}` },
-      });
+      const response = await fetchWithAuth("/api/games/stats", {}, user?.id);
       const payload = (await response.json()) as {
         dailyStreak?: number | null;
         achievements?: string[] | null;
@@ -157,9 +156,7 @@ export function GamesHubScreen() {
     queryKey: ["game-leaderboard", user?.id],
     enabled: isAuthed,
     queryFn: async () => {
-      const response = await fetch("/api/games/leaderboard", {
-        headers: { authorization: `Bearer ${accessToken}` },
-      });
+      const response = await fetchWithAuth("/api/games/leaderboard", {}, user?.id);
       const payload = (await response.json()) as {
         items?: LeaderRow[] | null;
       };
@@ -195,22 +192,25 @@ export function GamesHubScreen() {
       }
       setIsCreating(true);
       setAnnouncement("");
+      setCreateFailed(false);
       try {
-        const response = await fetch("/api/games/challenges", {
-          method: "POST",
-          headers: {
-            authorization: `Bearer ${accessToken}`,
-            "content-type": "application/json",
+        const response = await fetchWithAuth(
+          "/api/games/challenges",
+          {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ opponentId, gameId }),
           },
-          body: JSON.stringify({ opponentId, gameId }),
-        });
+          user?.id,
+        );
         const payload = (await response.json()) as { id?: string };
-        if (response.ok && payload.id) {
-          await queryClient.invalidateQueries({
-            queryKey: webQueryKeys.gameChallenges(user?.id ?? "guest"),
-          });
-          setAnnouncement("Виклик створено. Твій хід.");
-        }
+        if (!response.ok || !payload.id) throw new Error("create failed");
+        await queryClient.invalidateQueries({
+          queryKey: webQueryKeys.gameChallenges(user?.id ?? "guest"),
+        });
+        setAnnouncement("Виклик створено. Твій хід.");
+      } catch {
+        setCreateFailed(true);
       } finally {
         setIsCreating(false);
       }
@@ -306,6 +306,7 @@ export function GamesHubScreen() {
             friendsLoading={friendsLoading}
             isCreating={isCreating}
             announcement={announcement}
+            createFailed={createFailed}
             onCreate={(opponentId, gameId) => void handleCreateChallenge(opponentId, gameId)}
             onOpen={(href) => router.push(href)}
           />

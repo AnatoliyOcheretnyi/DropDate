@@ -15,6 +15,7 @@ export async function fetchCalendarDates(
 ): Promise<Record<string, string>> {
   const response = await requestApi<BulkDatesResponse>({
     url: "/api/bulk-refresh",
+    wake: "repeat",
     method: "POST",
     headers: { "Content-Type": "application/json" },
     data: {

@@ -27,6 +27,7 @@ export function SharedListInvite({
         "/api/social/lists/members",
         {
           method: "POST",
+          wake: "repeat",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ listId, userId: memberId, role: "editor" }),
         },

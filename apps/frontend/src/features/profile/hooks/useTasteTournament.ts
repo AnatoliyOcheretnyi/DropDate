@@ -64,6 +64,7 @@ export function useTasteTournament(kind: TasteKind) {
       if (!pair.data) {
         throw new Error("Пара для порівняння ще не готова");
       }
+      const failure = "Не вдалося зберегти вибір. Спробуй ще раз.";
       const response = await fetchWithAuth(`/api/taste?kind=${kind}`, {
         method: "POST",
         headers: {
@@ -74,7 +75,12 @@ export function useTasteTournament(kind: TasteKind) {
           right: pair.data.right,
           winner,
         }),
-      }, user?.id);
+      }, user?.id).catch(() => {
+        throw new Error(failure);
+      });
+      if (response.status === 502 || response.status === 504) {
+        throw new Error(failure);
+      }
       return parseResponse<TastePair>(response);
     },
     onSuccess: (nextPair) => {

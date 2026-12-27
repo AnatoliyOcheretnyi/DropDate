@@ -17,9 +17,12 @@ vi.mock("../../../shared/state/auth", () => ({
     user: api.loading ? null : { id: "user" },
     accessToken: api.loading ? null : "test",
   }),
+  fetchWithAuth: async () => {
+    const { ok, payload } = await api.history();
+    return new Response(JSON.stringify(payload), { status: ok ? 200 : 500 });
+  },
 }));
 vi.mock("../../saved/api/savedApi", () => ({ fetchSavedRemote: api.saved }));
-vi.mock("../../../shared/api/http", () => ({ requestApi: api.history }));
 
 afterEach(() => {
   vi.useRealTimers();

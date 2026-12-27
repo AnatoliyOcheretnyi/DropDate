@@ -59,6 +59,9 @@ async function stub(page: Page, options: { auth?: boolean; title?: string; track
     else if (path === "/api/notifications") json = { items: [], unreadCount: 0 };
     await route.fulfill({ json });
   });
+  await page.route("**/api/health", (route) =>
+    route.fulfill({ json: { status: "ok" } }),
+  );
   const writes = (path: string) => calls.filter((c) => c.path === path && c.method !== "GET");
   const reads = (path: string) => calls.filter((c) => c.path === path && c.method === "GET").length;
   return { calls, state, writes, reads };

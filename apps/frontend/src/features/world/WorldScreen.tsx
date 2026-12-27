@@ -261,6 +261,7 @@ export function WorldScreen() {
     try {
       const response = await fetchWithAuth("/api/recommendations/feedback", {
         method: "POST",
+        wake: "repeat",
         headers: {
           "content-type": "application/json",
         },

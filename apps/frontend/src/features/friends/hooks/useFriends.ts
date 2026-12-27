@@ -21,7 +21,7 @@ export function useFriends() {
   const query = useQuery({
     queryKey,
     enabled: isAuthed,
-    queryFn: ({ signal }) => fetchFriends(accessToken!, signal),
+    queryFn: ({ signal }) => fetchFriends(user!.id, signal),
     staleTime: 1000 * 30,
   });
 
@@ -32,7 +32,7 @@ export function useFriends() {
 
   const sendRequest = useMutation({
     mutationFn: (target: FriendRequestTarget) =>
-      sendFriendRequest(accessToken!, target),
+      sendFriendRequest(user!.id, target),
     onSuccess: invalidate,
   });
 
@@ -43,13 +43,13 @@ export function useFriends() {
     }: {
       friendshipId: string;
       accept: boolean;
-    }) => respondFriendRequest(accessToken!, friendshipId, accept),
+    }) => respondFriendRequest(user!.id, friendshipId, accept),
     onSuccess: invalidate,
   });
 
   const remove = useMutation({
     mutationFn: (friendshipId: string) =>
-      removeFriendship(accessToken!, friendshipId),
+      removeFriendship(user!.id, friendshipId),
     onSuccess: invalidate,
   });
 

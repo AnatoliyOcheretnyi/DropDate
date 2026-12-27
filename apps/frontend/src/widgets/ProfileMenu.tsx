@@ -78,7 +78,7 @@ type Props = {
   savedCount: number;
   isSuperuser: boolean;
   onClose: () => void;
-  onSignOut: () => void | Promise<void>;
+  onSignOut: () => void | Promise<unknown>;
 };
 
 /**

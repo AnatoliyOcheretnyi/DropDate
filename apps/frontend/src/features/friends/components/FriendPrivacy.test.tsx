@@ -5,7 +5,7 @@ import { FriendRequestRow } from "./FriendRequestRow";
 import { FriendSearchBar } from "./FriendSearchBar";
 
 const request = vi.hoisted(() => vi.fn());
-vi.mock("../../../shared/api/http", () => ({ requestApi: request }));
+vi.mock("../../../shared/state/auth", () => ({ fetchWithAuth: request }));
 
 afterEach(cleanup);
 
@@ -76,9 +76,12 @@ it("sends the username when there is one", async () => {
 });
 
 it("posts query and userId", async () => {
-  request.mockResolvedValue({ ok: true, payload: {} });
+  request.mockResolvedValue(new Response("{}"));
 
-  await sendFriendRequest("token", { query: "ann", userId: "u1" });
+  await sendFriendRequest("me", { query: "ann", userId: "u1" });
 
-  expect(request.mock.calls[0][0].data).toEqual({ query: "ann", userId: "u1" });
+  const [url, init, user] = request.mock.calls[0];
+  expect([url, init.method, user]).toEqual(["/api/friends/requests", "POST", "me"]);
+  expect(init.wake).toBeUndefined();
+  expect(JSON.parse(init.body)).toEqual({ query: "ann", userId: "u1" });
 });

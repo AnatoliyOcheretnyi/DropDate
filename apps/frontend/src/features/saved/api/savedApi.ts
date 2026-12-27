@@ -45,7 +45,7 @@ class SavedRequestError extends Error {
 async function requestSaved<T>(
   userId: string,
   url: string,
-  init: RequestInit,
+  init: Parameters<typeof fetchWithAuth>[1] & {},
 ): Promise<T> {
   const response = await fetchWithAuth(
     url,
@@ -87,6 +87,7 @@ async function sendOperation(write: SavedWrite) {
     return requestSaved<void>(userId, `/api/saved/items?${params}`, {
       method: "DELETE",
       keepalive: true,
+      wake: "repeat",
     });
   }
   return requestSaved<{ unlockedAchievements?: UnlockedAchievement[] }>(
@@ -95,6 +96,7 @@ async function sendOperation(write: SavedWrite) {
     {
       method: operation.kind === "save" ? "POST" : "PATCH",
       keepalive: true,
+      wake: "repeat",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(operation.payload),
     },
@@ -254,6 +256,7 @@ export async function bulkRefreshSaved(
     message?: string;
   }>({
     url: "/api/bulk-refresh",
+    wake: "repeat",
     method: "POST",
     headers: { "Content-Type": "application/json" },
     data: {

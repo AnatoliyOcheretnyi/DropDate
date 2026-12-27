@@ -19,7 +19,7 @@ export function useFriendSearch() {
     queryKey: ["friend-search", user?.id, debouncedQuery],
     enabled: isAuthed && isEligible,
     queryFn: ({ signal }) =>
-      searchFriends(accessToken!, debouncedQuery, signal),
+      searchFriends(user!.id, debouncedQuery, signal),
     staleTime: 1000 * 10,
   });
 

@@ -57,7 +57,7 @@ export function TasteTournament({ kind, title }: Props) {
         </>
       )}
 
-      {state.error ? <p className="taste-tournament__error">{state.error}</p> : null}
+      {state.error ? <p role="alert" className="taste-tournament__error">{state.error}</p> : null}
       <ol className="taste-tournament__ranking">
         {state.items.map((item, index) => (
           <li key={item.id}>

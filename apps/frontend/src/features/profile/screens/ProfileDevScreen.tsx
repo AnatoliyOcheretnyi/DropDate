@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AppPageShell } from "../../../widgets/AppPageShell";
-import { useAuth } from "../../../shared/state/auth";
+import { fetchWithAuth, useAuth } from "../../../shared/state/auth";
 import { useProfile } from "../hooks/useProfile";
 
 export function ProfileDevScreen() {
@@ -42,12 +42,9 @@ export function ProfileDevScreen() {
     setIsSubmitting(true);
     setStatus(null);
     try {
-      const response = await fetch("/api/dev/cache/reset", {
+      const response = await fetchWithAuth("/api/dev/cache/reset", {
         method: "POST",
-        headers: {
-          "content-type": "application/json",
-          ...(accessToken ? { authorization: `Bearer ${accessToken}` } : {}),
-        },
+        headers: { "content-type": "application/json" },
       });
       const payload = (await response.json().catch(() => null)) as
         | { message?: string; cleared?: string[] }

@@ -1,6 +1,7 @@
-import { act, renderHook } from "@testing-library/react";
+import { act, cleanup, render, renderHook, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fetchWithAuth, useAuth } from "./auth";
+import { AuthProvider, fetchWithAuth, useAuth } from "./auth";
+import { markNotSent, useWakeStore } from "./backendWake";
 import { webApi } from "../api/http";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/world" }));
@@ -104,7 +105,9 @@ describe("authenticated discovery requests after session expiry", () => {
         401,
       ),
     );
-    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(
+      fetchMock.mock.calls.filter(([url]) => url !== "/api/health"),
+    ).toHaveLength(3);
   });
   it("does not restore a signed-out account when a delayed refresh finishes", async () => {
     const auth = await signIn();
@@ -128,4 +131,171 @@ describe("authenticated discovery requests after session expiry", () => {
     expect(auth.current.user).toBeNull();
     expect(auth.current.accessToken).toBeNull();
   });
+});
+
+describe("session requests and a sleeping or missing backend", () => {
+  const posts = (url: string) =>
+    vi.mocked(webApi.post).mock.calls.filter(([called]) => called === url)
+      .length;
+  const session = () => renderHook(() => useAuth()).result;
+  const boot = async () => {
+    const view = render(<AuthProvider>{null}</AuthProvider>);
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    return view;
+  };
+  const offline = () => {
+    throw markNotSent(new Error("Network Error"));
+  };
+
+  beforeEach(async () => {
+    vi.stubGlobal("fetch", fetchMock);
+    vi.mocked(webApi.post).mockReset();
+    vi.mocked(webApi.post).mockResolvedValue({ status: 204, data: {} });
+    const previous = session();
+    await act(() => previous.current.logout());
+    vi.mocked(webApi.post).mockClear();
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it("sends login, refresh and logout once after an ambiguous outcome", async () => {
+    vi.mocked(webApi.post).mockResolvedValue({ status: 504, data: {} });
+    const auth = session();
+    await act(async () => {
+      await expect(auth.current.login("a@b.c", "password")).rejects.toThrow();
+      await expect(auth.current.refresh()).rejects.toMatchObject({
+        retrySafe: null,
+      });
+      await auth.current.logout();
+    });
+    expect(posts("/api/auth/login")).toBe(1);
+    expect(posts("/api/auth/refresh")).toBe(1);
+    expect(posts("/api/auth/logout")).toBe(1);
+  });
+
+  it("keeps the logout notice through a wake longer than the notice", async () => {
+    await boot();
+    const auth = session();
+    vi.mocked(webApi.post).mockResolvedValueOnce(payload("token"));
+    await act(() => auth.current.login("a@b.c", "password"));
+    vi.mocked(webApi.post).mockResolvedValueOnce({ status: 502, data: {} });
+    await act(async () => void (await auth.current.logout()));
+
+    act(() => useWakeStore.setState({ status: "waking" }));
+    act(() => void vi.advanceTimersByTime(60_000));
+    act(() => useWakeStore.setState({ status: "ready" }));
+    act(() => void vi.advanceTimersByTime(900));
+    act(() => useWakeStore.setState({ status: "idle" }));
+    act(() => void vi.advanceTimersByTime(7_999));
+    expect(screen.queryByRole("alert")).not.toBeNull();
+    act(() => void vi.advanceTimersByTime(1));
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it.each([
+    ["a 502", async () => ({ status: 502, data: {} })],
+    ["a local 503 of a request never sent", async () => ({ status: 503, data: {} })],
+    ["no answer", async () => offline()],
+  ])("stays signed in and says so when logout gets %s", async (_name, reply) => {
+    await boot();
+    const auth = session();
+    vi.mocked(webApi.post).mockResolvedValueOnce(payload("token"));
+    await act(() => auth.current.login("a@b.c", "password"));
+    const cleared = vi.fn();
+    window.addEventListener("saved:clear", cleared);
+    vi.mocked(webApi.post).mockClear();
+    vi.mocked(webApi.post).mockImplementationOnce(reply);
+
+    await act(async () => expect(await auth.current.logout()).toBe(false));
+    expect(auth.current.accessToken).toBe("token");
+    expect(auth.current.user).not.toBeNull();
+    expect(cleared).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert").textContent).toBe(
+      "Не вдалося вийти. Спробуй ще раз.",
+    );
+    expect(posts("/api/auth/logout")).toBe(1);
+
+    await act(async () => expect(await auth.current.logout()).toBe(true));
+    expect(auth.current.user).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+    window.removeEventListener("saved:clear", cleared);
+  });
+
+  it.each([401, 403])("signs out when logout answers %s", async (status) => {
+    const auth = session();
+    vi.mocked(webApi.post).mockResolvedValueOnce(payload("token"));
+    await act(() => auth.current.login("a@b.c", "password"));
+    vi.mocked(webApi.post).mockResolvedValueOnce({ status, data: {} });
+    await act(async () => expect(await auth.current.logout()).toBe(true));
+    expect(auth.current.user).toBeNull();
+  });
+
+  it("restores the session when the connection returns after a boot offline", async () => {
+    vi.mocked(webApi.post).mockImplementation(async () => offline());
+    await boot();
+    expect(session().current.isLoading).toBe(false);
+    expect(posts("/api/auth/refresh")).toBe(4);
+
+    vi.mocked(webApi.post).mockResolvedValue(payload("fresh-token"));
+    await act(async () => {
+      window.dispatchEvent(new Event("online"));
+      window.dispatchEvent(new Event("online"));
+    });
+    expect(posts("/api/auth/refresh")).toBe(5);
+    expect(session().current.accessToken).toBe("fresh-token");
+  });
+
+  it.each([
+    ["a real 503", async () => ({ status: 503, data: {} })],
+    [
+      "a lost answer",
+      async () => {
+        throw new Error("Network Error");
+      },
+    ],
+  ])("does not send refresh again after %s", async (_name, reply) => {
+    vi.mocked(webApi.post).mockImplementation(reply);
+    await boot();
+    await act(async () => {
+      window.dispatchEvent(new Event("online"));
+      useWakeStore.setState({ lastContact: Date.now() + 1 });
+    });
+    expect(posts("/api/auth/refresh")).toBe(1);
+  });
+
+  it("recovers on the next proof of contact after the wake limit", async () => {
+    vi.mocked(webApi.post).mockImplementationOnce(async () =>
+      markNotSent({ status: 503, data: {} }),
+    );
+    await boot();
+    expect(posts("/api/auth/refresh")).toBe(1);
+    vi.mocked(webApi.post).mockResolvedValue(payload("fresh-token"));
+    await act(async () => {
+      useWakeStore.setState({ lastContact: Date.now() + 1 });
+    });
+    expect(posts("/api/auth/refresh")).toBe(2);
+    expect(session().current.accessToken).toBe("fresh-token");
+  });
+
+  it.each(["login", "logout"] as const)(
+    "does not recover after a manual %s",
+    async (action) => {
+      vi.mocked(webApi.post).mockImplementation(async () => offline());
+      await boot();
+      vi.mocked(webApi.post).mockResolvedValue(payload("manual-token"));
+      const auth = session();
+      await act(async () => {
+        await auth.current[action]("a@b.c", "password");
+      });
+      vi.mocked(webApi.post).mockClear();
+      await act(async () => {
+        window.dispatchEvent(new Event("online"));
+      });
+      expect(posts("/api/auth/refresh")).toBe(0);
+    },
+  );
 });

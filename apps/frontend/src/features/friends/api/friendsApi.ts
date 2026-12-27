@@ -1,6 +1,6 @@
 "use client";
 
-import { requestApi } from "../../../shared/api/http";
+import { fetchWithAuth } from "../../../shared/state/auth";
 import type { ListProgress } from "../../../shared/lib/achievements";
 import type { PersonFollow } from "../../../shared/lib/release";
 import type {
@@ -10,163 +10,145 @@ import type {
 } from "../../../shared/types/friends";
 import type { SavedRelease } from "../../../shared/types/releases";
 
-const authHeader = (accessToken: string) => ({
-  Authorization: `Bearer ${accessToken}`,
+/** Renews an expired session once; every failure reads as `failure`. */
+async function call<T>(
+  userId: string,
+  url: string,
+  failure: string,
+  init: RequestInit = {},
+): Promise<T | null> {
+  let response: Response;
+  try {
+    response = await fetchWithAuth(url, init, userId);
+  } catch (error) {
+    if (init.signal?.aborted) throw error;
+    throw new Error(failure);
+  }
+  if (!response.ok) throw new Error(failure);
+  return (await response.json().catch(() => null)) as T | null;
+}
+
+const post = (body: unknown): RequestInit => ({
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify(body),
 });
 
 export type FriendSearchResult = { user: FriendUser; status: RelationshipStatus };
 
 export async function searchFriends(
-  accessToken: string,
+  userId: string,
   query: string,
   signal?: AbortSignal
 ): Promise<FriendSearchResult[]> {
-  const response = await requestApi<{ results?: FriendSearchResult[] }>({
-    url: "/api/friends/search",
-    method: "GET",
-    params: { query },
-    headers: authHeader(accessToken),
-    signal,
-  });
-
-  if (!response.ok) {
-    throw new Error("Не вдалося виконати пошук");
-  }
-  return Array.isArray(response.payload?.results) ? response.payload.results : [];
+  const payload = await call<{ results?: FriendSearchResult[] }>(
+    userId,
+    `/api/friends/search?${new URLSearchParams({ query })}`,
+    "Не вдалося виконати пошук",
+    { signal },
+  );
+  return Array.isArray(payload?.results) ? payload.results : [];
 }
 
 /** `query` is what finds the person, `userId` picks them among the results. */
 export type FriendRequestTarget = { query: string; userId: string };
 
 export async function sendFriendRequest(
-  accessToken: string,
+  userId: string,
   target: FriendRequestTarget
 ): Promise<Friendship> {
-  const response = await requestApi<Friendship>({
-    url: "/api/friends/requests",
-    method: "POST",
-    data: target,
-    headers: { ...authHeader(accessToken), "Content-Type": "application/json" },
-  });
-
-  if (!response.ok || !response.payload) {
-    throw new Error("Не вдалося надіслати запит у друзі");
-  }
-  return response.payload;
+  const failure = "Не вдалося надіслати запит у друзі. Спробуй ще раз.";
+  const payload = await call<Friendship>(
+    userId,
+    "/api/friends/requests",
+    failure,
+    post(target),
+  );
+  if (!payload) throw new Error(failure);
+  return payload;
 }
 
 export async function respondFriendRequest(
-  accessToken: string,
+  userId: string,
   friendshipId: string,
   accept: boolean
 ): Promise<void> {
-  const response = await requestApi({
-    url: "/api/friends/requests/respond",
-    method: "POST",
-    data: { friendshipId, accept },
-    headers: { ...authHeader(accessToken), "Content-Type": "application/json" },
-  });
-
-  if (!response.ok) {
-    throw new Error("Не вдалося відповісти на запит");
-  }
+  await call(
+    userId,
+    "/api/friends/requests/respond",
+    "Не вдалося відповісти на запит. Спробуй ще раз.",
+    post({ friendshipId, accept }),
+  );
 }
 
 export async function fetchFriends(
-  accessToken: string,
+  userId: string,
   signal?: AbortSignal
 ): Promise<{ friends: Friendship[]; incoming: Friendship[]; outgoing: Friendship[] }> {
-  const response = await requestApi<{
+  const payload = await call<{
     friends?: Friendship[];
     incoming?: Friendship[];
     outgoing?: Friendship[];
-  }>({
-    url: "/api/friends",
-    method: "GET",
-    headers: authHeader(accessToken),
-    signal,
-  });
-
-  if (!response.ok) {
-    throw new Error("Не вдалося завантажити друзів");
-  }
+  }>(userId, "/api/friends", "Не вдалося завантажити друзів", { signal });
   return {
-    friends: response.payload?.friends ?? [],
-    incoming: response.payload?.incoming ?? [],
-    outgoing: response.payload?.outgoing ?? [],
+    friends: payload?.friends ?? [],
+    incoming: payload?.incoming ?? [],
+    outgoing: payload?.outgoing ?? [],
   };
 }
 
 export async function removeFriendship(
-  accessToken: string,
+  userId: string,
   friendshipId: string
 ): Promise<void> {
-  const response = await requestApi({
-    url: "/api/friends",
-    method: "DELETE",
-    params: { friendshipId },
-    headers: authHeader(accessToken),
-  });
-
-  if (!response.ok) {
-    throw new Error("Не вдалося видалити друга");
-  }
+  await call(
+    userId,
+    `/api/friends?${new URLSearchParams({ friendshipId })}`,
+    "Не вдалося видалити друга. Спробуй ще раз.",
+    { method: "DELETE" },
+  );
 }
 
 export async function fetchFriendSaved(
-  accessToken: string,
+  userId: string,
   friendId: string,
   listType: string | undefined,
   signal?: AbortSignal
 ): Promise<SavedRelease[]> {
-  const response = await requestApi<{ items?: SavedRelease[] }>({
-    url: "/api/friends/saved",
-    method: "GET",
-    params: { friendId, ...(listType ? { listType } : {}) },
-    headers: authHeader(accessToken),
-    signal,
-  });
-
-  if (!response.ok) {
-    throw new Error("Не вдалося завантажити списки друга");
-  }
-  return Array.isArray(response.payload?.items) ? response.payload.items : [];
+  const params = new URLSearchParams({ friendId, ...(listType ? { listType } : {}) });
+  const payload = await call<{ items?: SavedRelease[] }>(
+    userId,
+    `/api/friends/saved?${params}`,
+    "Не вдалося завантажити списки друга",
+    { signal },
+  );
+  return Array.isArray(payload?.items) ? payload.items : [];
 }
 
 export async function fetchFriendAchievements(
-  accessToken: string,
+  userId: string,
   friendId: string,
   signal?: AbortSignal
 ): Promise<ListProgress[]> {
-  const response = await requestApi<{ lists?: ListProgress[] }>({
-    url: "/api/friends/achievements",
-    method: "GET",
-    params: { friendId },
-    headers: authHeader(accessToken),
-    signal,
-  });
-
-  if (!response.ok) {
-    throw new Error("Не вдалося завантажити нагороди друга");
-  }
-  return Array.isArray(response.payload?.lists) ? response.payload.lists : [];
+  const payload = await call<{ lists?: ListProgress[] }>(
+    userId,
+    `/api/friends/achievements?${new URLSearchParams({ friendId })}`,
+    "Не вдалося завантажити нагороди друга",
+    { signal },
+  );
+  return Array.isArray(payload?.lists) ? payload.lists : [];
 }
 
 export async function fetchFriendFollows(
-  accessToken: string,
+  userId: string,
   friendId: string,
   signal?: AbortSignal
 ): Promise<PersonFollow[]> {
-  const response = await requestApi<{ items?: PersonFollow[] }>({
-    url: "/api/friends/follows",
-    method: "GET",
-    params: { friendId },
-    headers: authHeader(accessToken),
-    signal,
-  });
-
-  if (!response.ok) {
-    throw new Error("Не вдалося завантажити людей друга");
-  }
-  return Array.isArray(response.payload?.items) ? response.payload.items : [];
+  const payload = await call<{ items?: PersonFollow[] }>(
+    userId,
+    `/api/friends/follows?${new URLSearchParams({ friendId })}`,
+    "Не вдалося завантажити людей друга",
+    { signal },
+  );
+  return Array.isArray(payload?.items) ? payload.items : [];
 }

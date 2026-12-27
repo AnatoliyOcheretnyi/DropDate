@@ -5,6 +5,8 @@ import { usePathname } from "next/navigation";
 import { create } from "zustand";
 import { useShallow } from "zustand/react/shallow";
 import { webApi } from "../api/http";
+import { backendFetch, type WakePolicy } from "../api/backendFetch";
+import { isNotSent, useWakeStore } from "./backendWake";
 
 type AuthUser = {
   id: string;
@@ -31,10 +33,17 @@ class AuthError extends Error {
   }
 }
 
+// Why a failed refresh may be sent again without running it twice. null: the
+// server may have run it, and it revokes a refresh token on first use.
+type RetrySafe = "offline" | "limit" | "throttled" | null;
+
 class AuthTransientError extends Error {
-  constructor(message: string) {
+  retrySafe: RetrySafe;
+
+  constructor(message: string, retrySafe: RetrySafe = null) {
     super(message);
     this.name = "AuthTransientError";
+    this.retrySafe = retrySafe;
   }
 }
 
@@ -43,6 +52,8 @@ type AuthStore = {
   accessToken: string | null;
   isLoading: boolean;
   isVerifyRoute: boolean;
+  /** The last sign-out was not confirmed, so the session is still open. */
+  logoutFailed: boolean;
   setVerifyRoute: (value: boolean) => void;
   boot: () => Promise<void>;
   login: (email: string, password: string) => Promise<void>;
@@ -53,7 +64,8 @@ type AuthStore = {
     status: "ok" | "verification_required";
     message?: string;
   }>;
-  logout: () => Promise<void>;
+  /** False when the sign-out was not confirmed and nothing was cleared. */
+  logout: () => Promise<boolean>;
   refresh: () => Promise<void>;
   updateUsername: (username: string) => Promise<void>;
 };
@@ -93,17 +105,52 @@ const toAuthResult = (payload: AuthPayload | null): AuthResult | null => {
 
 let refreshInFlight: Promise<void> | null = null;
 let sessionGeneration = 0;
+let cancelRecovery: (() => void) | null = null;
+
+/** Refresh once more when there is new proof that it can get through. */
+function recoverSessionLater(generation: number) {
+  cancelRecovery?.();
+  const run = () => {
+    cancel();
+    const state = useAuthStore.getState();
+    if (
+      generation !== sessionGeneration ||
+      state.user ||
+      state.isVerifyRoute
+    ) {
+      return;
+    }
+    state.refresh().catch((error) => {
+      if (error instanceof AuthTransientError && error.retrySafe) {
+        recoverSessionLater(generation);
+      }
+    });
+  };
+  const unsubscribe = useWakeStore.subscribe((next, previous) => {
+    if (next.lastContact !== previous.lastContact) run();
+  });
+  window.addEventListener("online", run);
+  const cancel = () => {
+    unsubscribe();
+    window.removeEventListener("online", run);
+    cancelRecovery = null;
+  };
+  cancelRecovery = cancel;
+}
 
 const useAuthStore = create<AuthStore>((set, get) => ({
   user: null,
   accessToken: null,
   isLoading: true,
   isVerifyRoute: false,
+  logoutFailed: false,
   setVerifyRoute: (value) => {
     set({ isVerifyRoute: value });
   },
   boot: async () => {
     set({ isLoading: true });
+    cancelRecovery?.();
+    const generation = sessionGeneration;
     if (get().isVerifyRoute) {
       set({ isLoading: false });
       return;
@@ -117,10 +164,12 @@ const useAuthStore = create<AuthStore>((set, get) => ({
         await get().refresh();
         break;
       } catch (error) {
-        if (!(error instanceof AuthTransientError)) {
+        if (!(error instanceof AuthTransientError) || !error.retrySafe) {
           break;
         }
-        if (attempt === maxAttempts - 1) {
+        // "limit": the server has not answered for minutes, so do not insist.
+        if (error.retrySafe === "limit" || attempt === maxAttempts - 1) {
+          recoverSessionLater(generation);
           break;
         }
         await new Promise((resolve) =>
@@ -199,8 +248,10 @@ const useAuthStore = create<AuthStore>((set, get) => ({
   },
   logout: async () => {
     sessionGeneration += 1;
+    set({ logoutFailed: false });
+    let ended = false;
     try {
-      await webApi.post(
+      const { status } = await webApi.post(
         "/api/auth/logout",
         {},
         {
@@ -208,12 +259,21 @@ const useAuthStore = create<AuthStore>((set, get) => ({
           validateStatus: () => true,
         },
       );
-    } finally {
-      set({ user: null, accessToken: null });
-      if (typeof window !== "undefined") {
-        window.dispatchEvent(new Event("saved:clear"));
-      }
+      // 401 and 403: there is no session left to end.
+      ended = (status >= 200 && status < 300) || status === 401 || status === 403;
+    } catch {
+      // No answer: the session cookie may still be valid.
     }
+    if (!ended) {
+      // Only the server can drop the cookie; a guest view would be a lie.
+      set({ logoutFailed: true });
+      return false;
+    }
+    set({ user: null, accessToken: null });
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new Event("saved:clear"));
+    }
+    return true;
   },
   refresh: () => {
     // Multiple requests can discover expiry together. Rotate the refresh
@@ -235,8 +295,11 @@ const useAuthStore = create<AuthStore>((set, get) => ({
             validateStatus: () => true,
           },
         );
-      } catch {
-        throw new AuthTransientError("refresh failed");
+      } catch (error) {
+        throw new AuthTransientError(
+          "refresh failed",
+          isNotSent(error) ? "offline" : null,
+        );
       }
 
       if (generation !== sessionGeneration) return;
@@ -246,7 +309,14 @@ const useAuthStore = create<AuthStore>((set, get) => ({
       }
 
       if (response.status < 200 || response.status >= 300) {
-        throw new AuthTransientError(`refresh failed with ${response.status}`);
+        throw new AuthTransientError(
+          `refresh failed with ${response.status}`,
+          isNotSent(response)
+            ? "limit"
+            : response.status === 429
+              ? "throttled"
+              : null,
+        );
       }
 
       const result = toAuthResult(response.data);
@@ -262,27 +332,32 @@ const useAuthStore = create<AuthStore>((set, get) => ({
   },
   updateUsername: async (username: string) => {
     const current = get().user;
-    const response = await webApi.request<
-      Partial<{ id: string; email: string; username: string }> & AuthPayload
-    >({
-      url: "/api/me",
-      method: "PATCH",
-      data: { username },
-      headers: { "content-type": "application/json" },
-      validateStatus: () => true,
-    });
+    const response = await fetchWithAuth(
+      "/api/me",
+      {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ username }),
+        // Setting the same name twice changes nothing.
+        wake: "repeat",
+      },
+      current?.id,
+    );
+    const payload = (await response.json().catch(() => null)) as
+      | (Partial<{ username: string }> & AuthPayload)
+      | null;
 
-    if (response.status < 200 || response.status >= 300) {
+    if (!response.ok) {
       throw new AuthError(
-        getAuthMessage(response.data, "Не вдалося оновити юзернейм"),
-        response.data?.code,
+        getAuthMessage(payload, "Не вдалося оновити юзернейм"),
+        payload?.code,
         response.status,
       );
     }
 
     const nextUsername =
-      typeof response.data?.username === "string"
-        ? response.data.username
+      typeof payload?.username === "string"
+        ? payload.username
         : username;
     if (current) {
       set({ user: { ...current, username: nextUsername } });
@@ -293,7 +368,7 @@ const useAuthStore = create<AuthStore>((set, get) => ({
 /** Fetch an app API with the current session, refreshing once after expiry. */
 export async function fetchWithAuth(
   url: string,
-  init: RequestInit = {},
+  init: RequestInit & { wake?: WakePolicy } = {},
   expectedUserId?: string,
 ) {
   init.signal?.throwIfAborted();
@@ -309,7 +384,7 @@ export async function fetchWithAuth(
     const headers = new Headers(init.headers);
     if (token) headers.set("authorization", `Bearer ${token}`);
     else headers.delete("authorization");
-    return fetch(url, { ...init, headers });
+    return backendFetch(url, { ...init, headers });
   };
   const response = await send(initial.accessToken);
   if (response.status !== 401 || !initial.accessToken) return response;
@@ -324,6 +399,8 @@ export async function fetchWithAuth(
   return send(refreshed.accessToken);
 }
 
+const LOGOUT_NOTICE_MS = 8000;
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const isVerifyRoute = pathname?.startsWith("/auth/verify") ?? false;
@@ -333,7 +410,40 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     void useAuthStore.getState().boot();
   }, [isVerifyRoute]);
 
-  return <>{children}</>;
+  const logoutFailed = useAuthStore(
+    (state) => state.logoutFailed && Boolean(state.user),
+  );
+  // The wake overlay covers the notice, so its time runs only once that is gone.
+  const covered = useWakeStore((state) => state.status !== "idle");
+  useEffect(() => {
+    if (!logoutFailed || covered) return;
+    const timer = window.setTimeout(
+      () => useAuthStore.setState({ logoutFailed: false }),
+      LOGOUT_NOTICE_MS,
+    );
+    return () => window.clearTimeout(timer);
+  }, [logoutFailed, covered]);
+
+  return (
+    <>
+      {children}
+      {logoutFailed ? (
+        // Raised above the mobile navigation.
+        <div
+          className="toast-stack"
+          role="alert"
+          style={{
+            bottom: "calc(5.5rem + env(safe-area-inset-bottom))",
+            zIndex: 200,
+          }}
+        >
+          <div className="toast toast--warning">
+            <span className="toast__msg">Не вдалося вийти. Спробуй ще раз.</span>
+          </div>
+        </div>
+      ) : null}
+    </>
+  );
 }
 
 export function useAuth() {

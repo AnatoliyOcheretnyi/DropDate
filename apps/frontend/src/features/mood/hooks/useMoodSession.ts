@@ -7,6 +7,7 @@ import {
   type MoodPick,
   type MoodQuestion,
 } from "../api/mood";
+import { backendFetch } from "../../../shared/api/backendFetch";
 
 // Persist the session so navigating to a title's details and back restores the
 // flow (soft back) instead of resetting it.
@@ -242,7 +243,7 @@ export function useMoodSession(accessToken?: string | null, initialMood = "") {
   const likePick = useCallback(async (pick: MoodPick) => {
     setStatus("loading");
     try {
-      const response = await fetch(
+      const response = await backendFetch(
         `/api/recommendations/similar?tmdbId=${pick.tmdbId}&mediaType=${pick.mediaType}`,
       );
       const payload = await response.json();

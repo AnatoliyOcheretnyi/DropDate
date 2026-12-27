@@ -24,6 +24,10 @@ vi.mock("../../../shared/state/auth", () => ({
     user: { id: "user" },
     accessToken: "test",
   }),
+  fetchWithAuth: async (url: string) => {
+    const { payload } = await mocks.request({ url });
+    return new Response(JSON.stringify(payload));
+  },
 }));
 vi.mock("../../../shared/api/http", () => ({ requestApi: mocks.request }));
 

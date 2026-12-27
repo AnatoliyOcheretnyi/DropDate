@@ -44,4 +44,23 @@ describe("games hub duels", () => {
     expect(await screen.findByText("Виклик створено. Твій хід.")).toHaveAttribute("role", "status");
     expect(screen.queryByRole("button", { name: /Грати свій раунд/ })).toBeNull();
   });
+
+  it.each([502, "network"])("says a duel was not created (%s) and keeps the choice", async (kind) => {
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
+      if (init?.method !== "POST") return new Response(JSON.stringify({ items: [] }));
+      if (kind === "network") throw new TypeError("Failed to fetch");
+      return new Response("{}", { status: 502 });
+    });
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <GamesHubScreen />
+      </QueryClientProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /@anna\.kino/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Створити виклик →" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Не вдалося створити виклик. Спробуй ще раз.");
+    expect(screen.getByRole("button", { name: /@anna\.kino/ })).toHaveAttribute("aria-pressed", "true");
+    expect(fetchMock.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(1);
+  });
 });

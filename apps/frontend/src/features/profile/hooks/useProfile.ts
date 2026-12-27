@@ -312,8 +312,7 @@ export function useProfile() {
   }, [user]);
 
   const handleLogout = async () => {
-    await logout();
-    router.push("/");
+    if (await logout()) router.push("/");
   };
 
   const handleNav = (view: string) => {

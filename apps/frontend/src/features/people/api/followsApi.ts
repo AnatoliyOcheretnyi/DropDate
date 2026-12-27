@@ -1,6 +1,5 @@
 "use client";
 
-import { webApi } from "../../../shared/api/http";
 import { AuthError, fetchWithAuth } from "../../../shared/state/auth";
 import type { PersonFollow, PersonRole } from "../../../shared/lib/release";
 
@@ -65,7 +64,7 @@ export async function fetchFollows(
 }
 
 export async function upsertFollow(
-  accessToken: string,
+  userId: string,
   payload: {
     personId: number;
     role: PersonRole;
@@ -76,23 +75,31 @@ export async function upsertFollow(
     subscribed: boolean;
   },
 ) {
-  await webApi.post("/api/people/follows", payload, {
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${accessToken}`,
+  const response = await fetchWithAuth(
+    "/api/people/follows",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+      wake: "repeat",
     },
-  });
+    userId,
+  );
+  if (!response.ok) throw new Error("follow failed");
 }
 
 export async function deleteFollow(
-  accessToken: string,
+  userId: string,
   personId: number,
   role: PersonRole,
 ) {
   const params = new URLSearchParams();
   params.set("personId", String(personId));
   params.set("role", role);
-  await webApi.delete(`/api/people/follows?${params.toString()}`, {
-    headers: { Authorization: `Bearer ${accessToken}` },
-  });
+  const response = await fetchWithAuth(
+    `/api/people/follows?${params.toString()}`,
+    { method: "DELETE", wake: "repeat" },
+    userId,
+  );
+  if (!response.ok) throw new Error("unfollow failed");
 }
