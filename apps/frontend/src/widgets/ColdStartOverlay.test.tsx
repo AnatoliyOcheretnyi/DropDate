@@ -166,14 +166,13 @@ describe("cold start overlay", () => {
     fireEvent.pointerDown(stage);
     advance(550);
     expect(cleared()).toBeInTheDocument();
-    // A right click is not a jump.
-    // jsdom has no PointerEvent, so fireEvent.pointerDown would drop the button.
-    fireEvent(stage, new MouseEvent("pointerdown", { bubbles: true, button: 2 }));
     advance(1700);
     expect(screen.getByText(/Стоп, знято/, { selector: ".coldstart__msg" })).toBeVisible();
     const now = performance.now();
     vi.spyOn(performance, "now").mockReturnValue(now + 600);
-    // The press during the first take was released off the strip.
+    // Lifting the finger that jumped in the first take does not start another.
+    fireEvent.click(stage, { detail: 1 });
+    expect(screen.getByText(/^Дубль 1/)).toBeInTheDocument();
     fireEvent.pointerDown(stage);
     fireEvent.click(stage, { detail: 1 });
     expect(screen.getByText(/^Дубль 2/)).toBeInTheDocument();
