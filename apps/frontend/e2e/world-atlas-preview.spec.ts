@@ -15,7 +15,7 @@ const posters = (country: string) =>
 test("country selection keeps the poster globe and opens films only on request", async ({
   page,
 }, testInfo) => {
-  test.setTimeout(60_000);
+  test.setTimeout(150_000);
   await page.emulateMedia({ reducedMotion: "reduce" });
   let fullRequests = 0;
   let atlasRequests = 0;
@@ -179,7 +179,8 @@ test("preview failure leaves country search and the full catalogue available", a
     route.fulfill({ json: { status: "ok" } }),
   );
   await page.goto("/world?country=UA&view=globe");
-  await expect(page.getByText("Прев’ю поки недоступне")).toBeVisible();
+  // Shown after one retry; software WebGL on the CI runner slows the page many times.
+  await expect(page.getByText("Прев’ю поки недоступне")).toBeVisible({ timeout: 20_000 });
   await expect(
     page.getByRole("searchbox", { name: "Знайти країну" }),
   ).toBeVisible();
