@@ -37,14 +37,20 @@ function makeRelease(
   };
 }
 
-function renderCalendar() {
+function renderCalendar(
+  view: "all" | "my" = "my",
+  defaultMode: "week" | "month" = "month",
+  rollingWeek = false
+) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
-  return renderHook(() => useCalendarReleases(), { wrapper });
+  return renderHook(() => useCalendarReleases(view, defaultMode, rollingWeek), {
+    wrapper,
+  });
 }
 
 describe("useCalendarReleases monthly periodEventCount", () => {
@@ -204,5 +210,110 @@ describe("useCalendarReleases monthly periodEventCount", () => {
       makeRelease({ id: "1", title: "Past", nextRelease: "2027-01-14T12:00:00" }),
     ];
     expect(renderCalendar().result.current.nextReleaseDate).toBeNull();
+  });
+
+  it("shows seven days starting today when rollingWeek is enabled on Saturday", () => {
+    vi.setSystemTime(new Date(2027, 0, 16, 12, 0, 0)); // Saturday
+    const { result } = renderCalendar("my", "week", true);
+
+    expect(result.current.weekDays.map((day) => day.dateKey)).toEqual([
+      "2027-01-16",
+      "2027-01-17",
+      "2027-01-18",
+      "2027-01-19",
+      "2027-01-20",
+      "2027-01-21",
+      "2027-01-22",
+    ]);
+    expect(result.current.isTodayInView).toBe(true);
+
+    act(() => result.current.goNext());
+    expect(result.current.weekDays.map((day) => day.dateKey)).toEqual([
+      "2027-01-23",
+      "2027-01-24",
+      "2027-01-25",
+      "2027-01-26",
+      "2027-01-27",
+      "2027-01-28",
+      "2027-01-29",
+    ]);
+    expect(result.current.isTodayInView).toBe(false);
+
+    act(() => result.current.goPrev());
+    act(() => result.current.goPrev());
+    expect(result.current.weekDays[0].dateKey).toBe("2027-01-09");
+    expect(result.current.weekDays[6].dateKey).toBe("2027-01-15");
+
+    act(() => result.current.goToday());
+    expect(result.current.weekDays[0].dateKey).toBe("2027-01-16");
+    expect(result.current.weekDays[6].dateKey).toBe("2027-01-22");
+    expect(result.current.isTodayInView).toBe(true);
+  });
+
+  it("keeps Monday-to-Sunday calendar week when rollingWeek is false", () => {
+    vi.setSystemTime(new Date(2027, 0, 16, 12, 0, 0)); // Saturday
+    const { result } = renderCalendar("my", "week", false);
+
+    expect(result.current.weekDays[0].dateKey).toBe("2027-01-11");
+    expect(result.current.weekDays[6].dateKey).toBe("2027-01-17");
+    expect(result.current.isTodayInView).toBe(true);
+  });
+
+  it("enables goToday in rolling week mode when today is inside the window but not the first day", () => {
+    vi.setSystemTime(new Date(2027, 0, 16, 12, 0, 0)); // Saturday
+    mocks.saved = [
+      makeRelease({
+        id: "tmdb:27:movie",
+        tmdbId: 27,
+        title: "Jan 27 release",
+        nextRelease: "2027-01-27T12:00:00",
+      }),
+    ];
+    const { result } = renderCalendar("my", "week", true);
+
+    expect(result.current.weekDays[0].dateKey).toBe("2027-01-16");
+    expect(result.current.isTodayInView).toBe(true);
+
+    act(() => result.current.goToNextRelease());
+    expect(result.current.weekDays[0].dateKey).toBe("2027-01-27");
+    expect(result.current.weekDays[6].dateKey).toBe("2027-02-02");
+    expect(result.current.isTodayInView).toBe(false);
+
+    act(() => result.current.goPrev());
+    expect(result.current.weekDays[0].dateKey).toBe("2027-01-20");
+    expect(result.current.weekDays[6].dateKey).toBe("2027-01-26");
+    expect(result.current.isTodayInView).toBe(false);
+
+    act(() => result.current.goPrev());
+    expect(result.current.weekDays[0].dateKey).toBe("2027-01-13");
+    expect(result.current.weekDays[6].dateKey).toBe("2027-01-19");
+    expect(result.current.isTodayInView).toBe(false);
+
+    act(() => result.current.goToday());
+    expect(result.current.weekDays[0].dateKey).toBe("2027-01-16");
+    expect(result.current.weekDays[6].dateKey).toBe("2027-01-22");
+    expect(result.current.isTodayInView).toBe(true);
+  });
+
+  it("enables goToday in rolling week mode after month navigation anchors on the 1st", () => {
+    vi.setSystemTime(new Date(2027, 0, 5, 12, 0, 0));
+    const { result } = renderCalendar("my", "week", true);
+
+    expect(result.current.weekDays[0].dateKey).toBe("2027-01-05");
+    expect(result.current.isTodayInView).toBe(true);
+
+    act(() => result.current.setMode("month"));
+    act(() => result.current.goNext());
+    act(() => result.current.goPrev());
+    act(() => result.current.setMode("week"));
+
+    expect(result.current.weekDays[0].dateKey).toBe("2027-01-01");
+    expect(result.current.weekDays[6].dateKey).toBe("2027-01-07");
+    expect(result.current.isTodayInView).toBe(false);
+
+    act(() => result.current.goToday());
+    expect(result.current.weekDays[0].dateKey).toBe("2027-01-05");
+    expect(result.current.weekDays[6].dateKey).toBe("2027-01-11");
+    expect(result.current.isTodayInView).toBe(true);
   });
 });

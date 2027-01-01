@@ -42,7 +42,11 @@ function SavedScreenContent() {
   const router = useRouter();
   const { user } = useAuth();
   const [section, setSection] = useState<"titles" | "people">("titles");
-  const { people: followedPeople } = useFollowedPeople();
+  const {
+    people: followedPeople,
+    isLoading: isPeopleLoading,
+    error: peopleError,
+  } = useFollowedPeople();
   const {
     handleRefreshAllClick,
     isRefreshing,
@@ -121,6 +125,13 @@ function SavedScreenContent() {
     .filter(Boolean)
     .join(" + ");
 
+  const isPeopleKnownEmpty =
+    !isPeopleLoading && !peopleError && followedPeople.length === 0;
+  const showLibraryChrome =
+    isStorageReady && (saved.length > 0 || followedPeople.length > 0);
+  const showSectionSwitch =
+    isStorageReady && (saved.length > 0 || !isPeopleKnownEmpty);
+
   const renderTitles = () => {
     if (!isStorageReady) {
       return (
@@ -130,7 +141,16 @@ function SavedScreenContent() {
       );
     }
     if (saved.length === 0) {
-      return <SavedEmpty kind="library" onAction={() => router.push("/")} />;
+      return (
+        <SavedEmpty
+          kind="library"
+          onAction={() => router.push("/search")}
+          secondaryAction={{
+            label: "Подивитись прем'єри",
+            href: "/calendar?view=all",
+          }}
+        />
+      );
     }
     if (filters.tabItems.length === 0) {
       return (
@@ -181,68 +201,72 @@ function SavedScreenContent() {
               <h1>Мій список</h1>
               <p>Усе, що ти відстежуєш, плануєш подивитися або вже оцінив.</p>
             </div>
-            <div className="saved-hero-side">
-              <div className="saved-stat">
-                <strong>{savedCount}</strong>
-                <span>у списку</span>
+            {showLibraryChrome ? (
+              <div className="saved-hero-side">
+                <div className="saved-stat">
+                  <strong>{savedCount}</strong>
+                  <span>у списку</span>
+                </div>
+                <div className="saved-stat">
+                  <strong>{weekCount}</strong>
+                  <span>цього тижня</span>
+                </div>
+                <div className="saved-stat">
+                  <strong>{seriesCount}</strong>
+                  <span>серіалів</span>
+                </div>
+                <button
+                  type="button"
+                  className="saved-refresh"
+                  onClick={handleRefreshAllClick}
+                  disabled={!isStorageReady || saved.length === 0 || isRefreshing}
+                >
+                  <span aria-hidden="true">↻</span>
+                  {isRefreshing ? copy.actions.updating : copy.actions.updateAll}
+                </button>
               </div>
-              <div className="saved-stat">
-                <strong>{weekCount}</strong>
-                <span>цього тижня</span>
-              </div>
-              <div className="saved-stat">
-                <strong>{seriesCount}</strong>
-                <span>серіалів</span>
-              </div>
-              <button
-                type="button"
-                className="saved-refresh"
-                onClick={handleRefreshAllClick}
-                disabled={!isStorageReady || saved.length === 0 || isRefreshing}
-              >
-                <span aria-hidden="true">↻</span>
-                {isRefreshing ? copy.actions.updating : copy.actions.updateAll}
-              </button>
-            </div>
+            ) : null}
           </div>
 
           {refreshMessage ? (
             <p className="saved-refresh-message">{refreshMessage}</p>
           ) : null}
 
-          <div
-            className="saved-sections-switch"
-            role="tablist"
-            aria-label="Розділи"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={section === "titles"}
-              className={`saved-switch-btn${
-                section === "titles" ? " is-active" : ""
-              }`}
-              onClick={() => setSection("titles")}
+          {showSectionSwitch ? (
+            <div
+              className="saved-sections-switch"
+              role="tablist"
+              aria-label="Розділи"
             >
-              Фільми й серіали
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={section === "people"}
-              className={`saved-switch-btn${
-                section === "people" ? " is-active" : ""
-              }`}
-              onClick={() => setSection("people")}
-            >
-              Люди
-              {followedPeople.length > 0 ? (
-                <span>{followedPeople.length}</span>
-              ) : null}
-            </button>
-          </div>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={section === "titles"}
+                className={`saved-switch-btn${
+                  section === "titles" ? " is-active" : ""
+                }`}
+                onClick={() => setSection("titles")}
+              >
+                Фільми й серіали
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={section === "people"}
+                className={`saved-switch-btn${
+                  section === "people" ? " is-active" : ""
+                }`}
+                onClick={() => setSection("people")}
+              >
+                Люди
+                {followedPeople.length > 0 ? (
+                  <span>{followedPeople.length}</span>
+                ) : null}
+              </button>
+            </div>
+          ) : null}
 
-          {section === "people" ? (
+          {showSectionSwitch && section === "people" ? (
             <Reveal>
               <PeopleSection />
             </Reveal>

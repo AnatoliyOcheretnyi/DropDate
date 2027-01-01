@@ -46,6 +46,39 @@ describe("posters", () => {
       ),
     ).toEqual([7, 2, 3]);
   });
+  it("prefers Ukrainian titles and highest voteCount when present, without duplicates", () => {
+    const groups = [
+      [
+        { ...item(1, "2020"), title: "English Hit", voteCount: 10000 },
+        { ...item(2, "2021"), title: "Мало голосів", voteCount: 200 },
+        { ...item(3, "2022"), title: "Дюна", voteCount: 5000 },
+        { ...item(3, "2022"), title: "Дюна", voteCount: 5000 },
+      ],
+      [
+        { ...item(4, "2010"), title: "English B", vote_count: 8000 },
+        { ...item(5, "2015"), title: "Інтерстеллар", vote_count: 9000 },
+      ],
+    ];
+    expect(ids(selectPosters(groups, new Set(), 4, 2027))).toEqual([
+      3, 5, 4, 2,
+    ]);
+  });
+
+  it("keeps incoming order when voteCount is absent", () => {
+    const groups = [
+      [
+        { ...item(1, "2020"), title: "First English" },
+        { ...item(2, "2021"), title: "Друга українська" },
+      ],
+      [
+        { ...item(3, "2010"), title: "Third English" },
+        { ...item(4, "2015"), title: "Четверта українська" },
+      ],
+    ];
+    expect(ids(selectPosters(groups, new Set(), 4, 2027))).toEqual([
+      1, 3, 2, 4,
+    ]);
+  });
 });
 
 describe("similar titles", () => {

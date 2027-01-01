@@ -1,10 +1,10 @@
 "use client";
 
 import { requestApi } from "../../../shared/api/http";
-import type { Suggestion } from "../../../shared/lib/release";
+import type { DiscoverSuggestion } from "../utils/tastePicker";
 
 type DiscoverPayload = {
-  results: Suggestion[];
+  results: DiscoverSuggestion[];
   page: number;
   hasMore: boolean;
 };
