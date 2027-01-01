@@ -372,7 +372,7 @@ export function Header({ savedCount }: Props) {
           )}
         </div>
       </div>
-      <AuthModal isOpen={isAuthOpen} onClose={() => setIsAuthOpen(false)} />
+      <AuthModal isOpen={isAuthOpen} initialMode="login" onClose={() => setIsAuthOpen(false)} />
     </header>
       {/* Outside the header: a filtered or sticky parent would capture the
           fixed position and pull the bar to the top of the screen. */}

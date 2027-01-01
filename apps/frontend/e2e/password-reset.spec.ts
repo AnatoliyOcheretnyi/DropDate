@@ -61,7 +61,7 @@ test("the reset link loses its token from the address and sends it once", async 
   await page.getByRole("main").getByRole("button", { name: "Увійти" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await expect(page).toHaveURL(/\/auth\/reset$/);
-  await page.getByRole("button", { name: "Забули пароль?" }).click();
+  await page.getByRole("button", { name: "Не пам’ятаєш пароль?" }).click();
   await expect(page.getByRole("button", { name: "Надіслати лист" })).toBeVisible();
   await page.keyboard.press("Escape");
 

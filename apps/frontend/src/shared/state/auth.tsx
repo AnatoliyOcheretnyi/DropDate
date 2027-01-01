@@ -6,6 +6,7 @@ import { create } from "zustand";
 import { useShallow } from "zustand/react/shallow";
 import { webApi } from "../api/http";
 import { backendFetch, type WakePolicy } from "../api/backendFetch";
+import { markSignedIn } from "../lib/signedInBefore";
 import { isNotSent, useWakeStore } from "./backendWake";
 
 type AuthUser = {
@@ -204,6 +205,7 @@ const useAuthStore = create<AuthStore>((set, get) => ({
       throw new AuthError("Auth request failed", undefined, response.status);
     }
 
+    markSignedIn();
     set({ user: result.user, accessToken: result.accessToken });
   },
   register: async (email: string, password: string) => {
@@ -243,6 +245,7 @@ const useAuthStore = create<AuthStore>((set, get) => ({
       throw new AuthError("Auth request failed", undefined, response.status);
     }
 
+    markSignedIn();
     set({ user: result.user, accessToken: result.accessToken });
     return { status: "ok" as const };
   },
@@ -324,6 +327,7 @@ const useAuthStore = create<AuthStore>((set, get) => ({
         throw new AuthTransientError("refresh returned invalid JSON");
       }
 
+      markSignedIn();
       set({ user: result.user, accessToken: result.accessToken });
     })().finally(() => {
       refreshInFlight = null;

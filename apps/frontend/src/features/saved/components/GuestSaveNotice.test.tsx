@@ -30,7 +30,8 @@ import { track } from "../../../shared/lib/analytics";
 import type { ListType } from "../../../shared/types/releases";
 
 vi.mock("../../../shared/lib/analytics", () => ({ track: vi.fn() }));
-vi.mock("next/navigation", () => ({ usePathname: () => "/search" }));
+let pathname = "/search";
+vi.mock("next/navigation", () => ({ usePathname: () => pathname }));
 vi.mock("../../../shared/api/http", () => ({
   webApi: { post: vi.fn(), request: vi.fn() },
   requestApi: vi.fn(),
@@ -804,4 +805,19 @@ describe("guest save notice", () => {
       { status: "error", operation: { payload: { listType: "favorite" } } },
     ]);
   });
+});
+
+it("does not offer a new account on the page that confirms one", async () => {
+  pathname = "/auth/verify";
+  queue(1, "watchlist");
+  await boot();
+  render(<GuestSaveNotice />);
+  expect(screen.queryByRole("button", { name: "Створити акаунт" })).toBeNull();
+  cleanup();
+
+  pathname = "/search";
+  render(<GuestSaveNotice />);
+  expect(
+    screen.getByRole("button", { name: "Створити акаунт" }),
+  ).toBeInTheDocument();
 });

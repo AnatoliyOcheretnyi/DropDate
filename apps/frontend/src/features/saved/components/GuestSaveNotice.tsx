@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
 import { useAuth } from "../../../shared/state/auth";
 import { AuthModal } from "../../../widgets/AuthModal";
 import { track } from "../../../shared/lib/analytics";
@@ -106,6 +107,8 @@ export function GuestSaveNotice() {
   const { user, accessToken, isLoading } = useAuth();
   const { items, owner, limitReached, storageUnavailable } = useGuestSaves();
   useGuestReleaseDates();
+  // The confirmation page asks to sign in itself, and the account exists.
+  const confirming = usePathname()?.startsWith("/auth/verify") ?? false;
   const writes = useSavedWrites((state) => state.writes);
   const [authMode, setAuthMode] = useState<"login" | "register" | null>(null);
   // The guest's notice stays hidden until there is another save to tell about.
@@ -300,7 +303,9 @@ export function GuestSaveNotice() {
     count > 0 &&
     (Boolean(own.failed) || !journalOffersRetry);
   const prompt =
-    guest && (limitReached || (visibleCount > 0 && latestSave > hiddenUpTo));
+    guest &&
+    !confirming &&
+    (limitReached || (visibleCount > 0 && latestSave > hiddenUpTo));
   const promptText = !visibleCount
     ? "Останній тайтл не зберегли"
     : storageUnavailable

@@ -1,6 +1,7 @@
 import { act, cleanup, render, renderHook, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthProvider, fetchWithAuth, useAuth } from "./auth";
+import { hasSignedInBefore } from "../lib/signedInBefore";
 import { markNotSent, useWakeStore } from "./backendWake";
 import { webApi } from "../api/http";
 
@@ -298,4 +299,42 @@ describe("session requests and a sleeping or missing backend", () => {
       expect(posts("/api/auth/refresh")).toBe(0);
     },
   );
+});
+
+describe("the mark of a browser that has signed in", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    vi.mocked(webApi.post).mockReset();
+  });
+
+  it("is set by a sign-in and survives signing out", async () => {
+    expect(hasSignedInBefore()).toBe(false);
+    const auth = await signIn();
+    expect(hasSignedInBefore()).toBe(true);
+    vi.mocked(webApi.post).mockResolvedValueOnce({ status: 204, data: {} });
+    await act(() => auth.current.logout());
+    expect(hasSignedInBefore()).toBe(true);
+  });
+
+  it("is set by a restored session, not by a guest's refusal", async () => {
+    const { result } = renderHook(() => useAuth());
+    vi.mocked(webApi.post).mockResolvedValueOnce({ status: 401, data: {} });
+    await act(() => result.current.refresh());
+    expect(hasSignedInBefore()).toBe(false);
+    vi.mocked(webApi.post).mockResolvedValueOnce(payload("token"));
+    await act(() => result.current.refresh());
+    expect(hasSignedInBefore()).toBe(true);
+    vi.mocked(webApi.post).mockResolvedValueOnce({ status: 204, data: {} });
+    await act(() => result.current.logout());
+  });
+
+  it("is not set while the registration waits for the letter", async () => {
+    const { result } = renderHook(() => useAuth());
+    vi.mocked(webApi.post).mockResolvedValueOnce({
+      status: 202,
+      data: { status: "verification_required" },
+    });
+    await act(() => result.current.register("me@example.com", "Abcdef1!"));
+    expect(hasSignedInBefore()).toBe(false);
+  });
 });

@@ -1,19 +1,37 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { copy } from "../shared/lib/strings";
+import { queueGuestSave, useGuestSaves } from "../features/saved/store/guestSaves";
+import { SIGNED_IN_KEY } from "../shared/lib/signedInBefore";
+import { AuthError } from "../shared/state/auth";
 import { AuthModal } from "./AuthModal";
+import { authCopy } from "./authCopy";
 
 const requestApi = vi.fn();
+const login = vi.fn();
+const register = vi.fn();
 vi.mock("../shared/api/http", () => ({
   requestApi: (config: unknown) => requestApi(config),
 }));
 vi.mock("../shared/state/auth", () => ({
-  AuthError: class extends Error {},
-  useAuth: () => ({ login: vi.fn(), register: vi.fn() }),
+  AuthError: class extends Error {
+    constructor(
+      message: string,
+      public code?: string,
+      public status?: number,
+    ) {
+      super(message);
+    }
+  },
+  useAuth: () => ({ login, register }),
 }));
 
 beforeEach(() => {
   requestApi.mockReset();
+  login.mockReset();
+  register.mockReset();
+  localStorage.clear();
+  useGuestSaves.setState({ items: [], owner: undefined });
 });
 afterEach(cleanup);
 
@@ -22,9 +40,9 @@ const click = (name: string) =>
   fireEvent.click(screen.getByRole("button", { name }));
 
 function openForgot(email = " Me@Example.com ") {
-  render(<AuthModal isOpen onClose={() => {}} />);
+  render(<AuthModal isOpen initialMode="login" onClose={() => {}} />);
   fireEvent.change(emailInput(), { target: { value: email } });
-  click(copy.auth.forgotLink);
+  click(authCopy.forgotLink);
 }
 
 it("keeps the typed address and shows the neutral text for a 202", async () => {
@@ -45,7 +63,7 @@ it("keeps the typed address and shows the neutral text for a 202", async () => {
   expect(screen.getByText(copy.auth.forgotSent)).toHaveFocus();
 
   click(copy.auth.forgotBack);
-  expect(screen.getByRole("button", { name: copy.auth.forgotLink })).toHaveFocus();
+  expect(screen.getByRole("button", { name: authCopy.forgotLink })).toHaveFocus();
 });
 
 it.each([
@@ -87,4 +105,252 @@ it("sends once and drops an answer that arrives after going back", async () => {
   click(copy.auth.forgotBack);
   await act(async () => answer({ ok: true, status: 202, payload: null }));
   expect(screen.queryByText(copy.auth.forgotSent)).toBeNull();
+});
+
+const passwordInput = () => screen.getByLabelText(copy.auth.passwordLabel);
+const title = () => document.getElementById(
+  screen.getByRole("dialog").getAttribute("aria-labelledby")!,
+)!;
+const type = (input: HTMLElement, value: string) =>
+  fireEvent.change(input, { target: { value } });
+const submit = () =>
+  act(async () => {
+    fireEvent.submit(passwordInput().closest("form")!);
+  });
+const open = (props: Partial<Parameters<typeof AuthModal>[0]> = {}) =>
+  render(<AuthModal isOpen onClose={() => {}} {...props} />);
+const failed = (code?: string, status?: number) =>
+  new (AuthError as unknown as new (
+    message: string,
+    code?: string,
+    status?: number,
+  ) => Error)("raw server text", code, status);
+const film = (tmdbId: number, mediaType: "movie" | "tv" = "movie") => ({
+  tmdbId,
+  mediaType,
+  title: `Тайтл ${tmdbId}`,
+  status: "released" as const,
+  nextRelease: "",
+});
+
+it("starts a new browser on a new account and a known one on sign-in", () => {
+  open();
+  expect(passwordInput()).toHaveAttribute("autocomplete", "new-password");
+  expect(emailInput()).toHaveAttribute("autocomplete", "email");
+  expect(screen.getByRole("dialog")).toHaveFocus();
+  cleanup();
+
+  localStorage.setItem(SIGNED_IN_KEY, "1");
+  open();
+  expect(passwordInput()).toHaveAttribute("autocomplete", "current-password");
+  cleanup();
+
+  open({ initialMode: "register" });
+  expect(passwordInput()).toHaveAttribute("autocomplete", "new-password");
+});
+
+it("says why in the heading", () => {
+  open();
+  expect(title()).toHaveTextContent(authCopy.generalReason);
+  cleanup();
+
+  open({ reason: "friends" });
+  expect(title()).toHaveTextContent(authCopy.friendsReason);
+  cleanup();
+
+  queueGuestSave(film(1), ["watchlist"]);
+  queueGuestSave(film(2), ["watchlist"]);
+  open();
+  expect(title()).toHaveTextContent("Збережи 2 фільми");
+  cleanup();
+
+  queueGuestSave(film(3, "tv"), ["watchlist"]);
+  open();
+  expect(title()).toHaveTextContent("Збережи 3 тайтли");
+  cleanup();
+
+  useGuestSaves.setState({ items: [] });
+  localStorage.clear();
+  queueGuestSave(film(4), ["follow"]);
+  open();
+  expect(title()).toHaveTextContent(authCopy.remindReason);
+});
+
+it("has one password field that can be shown, and rules that follow typing", () => {
+  open();
+  expect(document.querySelectorAll('input[name="password"]')).toHaveLength(1);
+  expect(document.querySelectorAll('input[type="password"]')).toHaveLength(1);
+  const rule = (text: string) => screen.getByText(text).closest("li")!;
+  expect(rule(authCopy.rules.upper)).toHaveTextContent(authCopy.ruleUnmet);
+  type(passwordInput(), "A");
+  expect(rule(authCopy.rules.upper)).toHaveTextContent(`: ${authCopy.ruleMet}`);
+  expect(rule(authCopy.rules.length)).toHaveTextContent(authCopy.ruleUnmet);
+  expect(passwordInput()).toHaveAccessibleDescription(/Щонайменше 8 символів/);
+
+  click(copy.auth.showPassword);
+  expect(passwordInput()).toHaveAttribute("type", "text");
+  click(copy.auth.hidePassword);
+  expect(passwordInput()).toHaveAttribute("type", "password");
+});
+
+it("links to the terms and the privacy policy without leaving the form", () => {
+  open();
+  for (const [name, href] of [
+    [authCopy.terms, "/terms"],
+    [authCopy.privacy, "/privacy"],
+  ]) {
+    const link = screen.getByRole("link", { name });
+    expect(link).toHaveAttribute("href", href);
+    expect(link).toHaveAttribute("target", "_blank");
+  }
+});
+
+it("puts each problem beside its field and focuses the first", async () => {
+  open();
+  await submit();
+  expect(emailInput()).toHaveFocus();
+  expect(emailInput()).toHaveAccessibleDescription(authCopy.emailEmpty);
+  expect(passwordInput()).toHaveAccessibleDescription(
+    new RegExp(authCopy.passwordEmpty),
+  );
+
+  // Correcting one field must not pull the focus to the other.
+  type(emailInput(), "me@example.com");
+  expect(emailInput()).toHaveFocus();
+  expect(emailInput()).toHaveAttribute("aria-invalid", "false");
+
+  type(passwordInput(), "abc");
+  await submit();
+  expect(passwordInput()).toHaveFocus();
+  expect(passwordInput()).toHaveAccessibleDescription(
+    new RegExp(authCopy.passwordUnmet),
+  );
+
+  type(passwordInput(), "Aa1!" + "x".repeat(69));
+  await submit();
+  expect(passwordInput()).toHaveAccessibleDescription(
+    new RegExp(copy.auth.errorPasswordTooLong),
+  );
+  expect(register).not.toHaveBeenCalled();
+});
+
+it("does not hold an old password to the new rules", async () => {
+  login.mockResolvedValue(undefined);
+  const onClose = vi.fn();
+  open({ initialMode: "login", onClose });
+  type(emailInput(), "me@example.com");
+  type(passwordInput(), "old");
+  await submit();
+  expect(login).toHaveBeenCalledWith("me@example.com", "old");
+  expect(onClose).toHaveBeenCalled();
+});
+
+it.each([
+  ["email_exists", 409, "email", copy.auth.errorEmailExists],
+  ["invalid_email", 400, "email", copy.auth.errorInvalidEmail],
+  ["weak_password", 400, "password", copy.auth.errorWeakPassword],
+  ["invalid_credentials", 401, "password", authCopy.wrongCredentials],
+  [undefined, 429, "form", copy.auth.errorTooManyRequests],
+  [undefined, 503, "form", copy.auth.errorServiceUnavailable],
+  [undefined, 404, "form", copy.auth.errorGeneric],
+])("answers %s %i beside the %s", async (code, status, place, text) => {
+  register.mockRejectedValue(failed(code, status));
+  open();
+  type(emailInput(), "me@example.com");
+  type(passwordInput(), "Abcdef1!");
+  await submit();
+
+  const alert = screen.getByRole("alert");
+  expect(alert).toHaveTextContent(text);
+  expect(screen.queryByText("raw server text")).toBeNull();
+  if (place === "form") expect(alert).toHaveFocus();
+  else {
+    const input = place === "email" ? emailInput() : passwordInput();
+    expect(input).toHaveFocus();
+    expect(input).toHaveAccessibleDescription(new RegExp(text.slice(0, 15)));
+  }
+});
+
+it("says where the letter went and sends it again", async () => {
+  register.mockResolvedValue({
+    status: "verification_required",
+    message: "verify your email to continue",
+  });
+  requestApi.mockResolvedValue({ ok: true, status: 202, payload: { status: "sent" } });
+  open();
+  type(emailInput(), " Me@Example.com ");
+  type(passwordInput(), "Abcdef1!");
+  await submit();
+
+  expect(screen.getByText("me@example.com")).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: copy.auth.verifyTitle })).toHaveFocus();
+  expect(screen.queryByText("verify your email to continue")).toBeNull();
+
+  await act(async () => click(copy.auth.verifyResend));
+  expect(requestApi).toHaveBeenCalledWith(
+    expect.objectContaining({
+      url: "/api/auth/verify/resend",
+      data: { email: "me@example.com" },
+    }),
+  );
+  expect(screen.getByRole("status")).toHaveTextContent(copy.auth.verifyResent);
+  const waiting = screen.getByRole("button", {
+    name: copy.auth.verifyResendCooldown(60),
+  });
+  expect(waiting).toHaveAttribute("aria-disabled", "true");
+  fireEvent.click(waiting);
+  expect(requestApi).toHaveBeenCalledTimes(1);
+
+  click(copy.auth.verifyBackLogin);
+  expect(emailInput()).toHaveFocus();
+  expect(passwordInput()).toHaveAttribute("autocomplete", "current-password");
+});
+
+it("does not claim a letter was sent to an unconfirmed address at sign-in", async () => {
+  login.mockRejectedValue(failed("email_not_verified", 403));
+  requestApi.mockResolvedValue({
+    ok: false,
+    status: 429,
+    payload: { details: { retryAfterSeconds: 42 } },
+  });
+  open({ initialMode: "login" });
+  type(emailInput(), "me@example.com");
+  type(passwordInput(), "Abcdef1!");
+  await submit();
+
+  expect(screen.getByRole("dialog")).toHaveTextContent(authCopy.unverifiedAfter);
+  expect(screen.getByRole("dialog")).not.toHaveTextContent(authCopy.sentTo);
+  await act(async () => click(copy.auth.verifyResend));
+  expect(screen.getByRole("status")).toHaveTextContent(authCopy.resendTooSoon);
+  expect(
+    screen.getByRole("button", { name: copy.auth.verifyResendCooldown(42) }),
+  ).toBeInTheDocument();
+
+  // A tab leaves the panel too.
+  click(copy.auth.submitRegister);
+  expect(passwordInput()).toBeInTheDocument();
+});
+
+it("keeps one sign-in at a time, also across closing and opening again", async () => {
+  let answer = () => {};
+  login.mockReturnValue(new Promise<void>((resolve) => (answer = resolve)));
+  const view = open({ initialMode: "login" });
+  type(emailInput(), "a@example.com");
+  type(passwordInput(), "first");
+  await submit();
+  expect(screen.getByRole("button", { name: copy.auth.loginTitle })).toBeDisabled();
+  expect(
+    screen.getByRole("button", { name: copy.auth.submitRegister }),
+  ).toBeDisabled();
+
+  view.rerender(<AuthModal isOpen={false} initialMode="login" onClose={() => {}} />);
+  view.rerender(<AuthModal isOpen initialMode="login" onClose={() => {}} />);
+  type(emailInput(), "b@example.com");
+  type(passwordInput(), "second");
+  await submit();
+  expect(login).toHaveBeenCalledTimes(1);
+
+  await act(async () => answer());
+  await submit();
+  expect(login).toHaveBeenCalledTimes(2);
 });

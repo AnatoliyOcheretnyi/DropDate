@@ -329,7 +329,11 @@ export function FriendTasteScreen() {
         />
       )}
 
-      <AuthModal isOpen={isAuthOpen} onClose={() => setIsAuthOpen(false)} />
+      <AuthModal
+        isOpen={isAuthOpen}
+        reason="play"
+        onClose={() => setIsAuthOpen(false)}
+      />
     </GameShell>
   );
 }

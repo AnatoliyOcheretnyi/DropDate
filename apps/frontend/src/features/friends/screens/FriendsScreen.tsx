@@ -513,7 +513,11 @@ export function FriendsScreen() {
             </div>
           )}
         </div>
-        <AuthModal isOpen={loginOpen} onClose={() => setLoginOpen(false)} />
+        <AuthModal
+          isOpen={loginOpen}
+          reason="friends"
+          onClose={() => setLoginOpen(false)}
+        />
       </AppPageShell>
     </main>
   );
