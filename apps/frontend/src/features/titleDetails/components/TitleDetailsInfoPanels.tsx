@@ -41,7 +41,7 @@ export function TitleDetailsInfoPanels({
     <section className="details-body details-section">
       <article className="details-info-card">
         <div className="details-section-head">
-          <p className="eyebrow">Про тайтл</p>
+          <p className="eyebrow">Про фільм чи серіал</p>
           <h2>Основна інформація</h2>
         </div>
         <div className="details-grid">
@@ -102,7 +102,7 @@ export function TitleDetailsInfoPanels({
         ) : (
           <>
             <p className="details-personal-copy">
-              Збережи тайтл, щоб стежити за релізом і вести власний прогрес.
+              Збережи фільм чи серіал, щоб стежити за релізом і вести власний прогрес.
             </p>
             <SavedListStatusBar
               selected={currentListTypes}

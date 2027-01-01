@@ -11,7 +11,7 @@ import { EXAMPLE_PHRASES } from "../../vibe/types";
  * It used to search titles, which is what the header field already does; the
  * placeholder promised a description and the Enter key delivered a title
  * search. Now the phrase goes to /vibe, and titles stay with the header. The
- * three shortcuts that lived here ("Здивуй мене", "Кіно-баттл", "За настроєм")
+ * three shortcuts that lived here ("Здивуй мене", "Кінодуель", "За настроєм")
  * moved out entirely: all three sit one screen below in "Відкрий щось нове".
  *
  * Focus changes nothing on purpose — no panel, no suggestions. The examples
@@ -60,7 +60,7 @@ export function HeroDiscoveryBar() {
           ref={inputRef}
           type="text"
           value={phrase}
-          placeholder="молодіжний жах, де багато крові…"
+          placeholder="легка комедія про дружбу…"
           aria-label="Опиши, що хочеш подивитись"
           onChange={(event) => setPhrase(event.target.value)}
         />

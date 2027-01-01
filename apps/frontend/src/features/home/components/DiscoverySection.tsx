@@ -264,7 +264,7 @@ export function DiscoverySection({
               <span className="discovery-tile__kicker">ОДИН КЛІК</span>
               <strong className="discovery-tile__title">Здивуй мене</strong>
               <span className="discovery-tile__hint">
-                Випадковий тайтл під твої фільтри.
+                Випадковий фільм чи серіал під твої фільтри.
               </span>
             </Link>
 

@@ -226,7 +226,7 @@ function BattleRound({ duel }: { duel?: PlayableDuel }) {
             mode={endless ? "survival" : "rounds"}
             metrics={
               endless
-                ? [{ label: "Стрік", value: `${streak}`, hot: streak >= 3 }]
+                ? [{ label: "Серія", value: `${streak}`, hot: streak >= 3 }]
                 : [
                     { label: "Питання", value: `${questionNumber} / ${totalQuestions}` },
                     { label: "Рахунок", value: `${score}` },
@@ -294,14 +294,14 @@ function BattleRound({ duel }: { duel?: PlayableDuel }) {
             endless
               ? bestStreak >= 10
                 ? "Вогонь! 🔥"
-                : "Стрік обірвався"
+                : "Серія обірвалась"
               : isOutOfLives
                 ? "Життя скінчились"
                 : "Гру завершено"
           }
           stats={
             endless
-              ? [{ label: "Твій стрік", value: bestStreak }]
+              ? [{ label: "Твоя серія", value: bestStreak }]
               : [
                   { label: "Правильних", value: `${score} / ${results.length}` },
                   { label: "Найкраща серія", value: bestStreak },

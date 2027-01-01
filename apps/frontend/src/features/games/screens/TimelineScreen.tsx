@@ -197,7 +197,7 @@ export function TimelineScreen() {
             <>
               <p className="timeline__hint">
                 Тисни на фільми в порядку виходу — від найстарішого до найновішого.
-                Тап по вибраній картці повертає її назад.
+                Натисни на вибрану картку, щоб повернути її назад.
               </p>
               <div className="timeline__pool">
                 {pool.map((card) => (

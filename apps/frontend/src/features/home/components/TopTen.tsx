@@ -40,7 +40,7 @@ export function TopTen({ items }: Props) {
           ? "/api/popular?limit=10"
           : `/api/trending?window=${period}&limit=10`;
       const response = await backendFetch(endpoint, { signal });
-      if (!response.ok) throw new Error("Чарт тимчасово недоступний");
+      if (!response.ok) throw new Error("Добірка тимчасово недоступна");
       const data = (await response.json()) as { movies: Suggestion[] };
       return { items: data.movies, period };
     },
@@ -58,7 +58,7 @@ export function TopTen({ items }: Props) {
       <div className="trend-inner">
         <header className="top-ten__head">
           <div>
-            <p className="new-releases__kicker">ПОПУЛЯРНЕ В TMDB</p>
+            <p className="new-releases__kicker">НАЙПОПУЛЯРНІШЕ</p>
             <h2 id="top-ten-title" className="new-releases__title">
               {displayedPeriod === "day"
                 ? "Популярне сьогодні"
@@ -87,11 +87,11 @@ export function TopTen({ items }: Props) {
         <div className="home-rail-status" role="status" aria-live="polite">
           {query.isFetching ? (
             <span className="home-rail-status__loading">
-              {ranked.length ? "Оновлюємо чарт…" : "Завантажуємо чарт…"}
+              {ranked.length ? "Оновлюємо добірку…" : "Завантажуємо добірку…"}
             </span>
           ) : query.isError ? (
             <p className="home-collection__status">
-              Не вдалося оновити чарт.{" "}
+              Не вдалося оновити добірку.{" "}
               <button
                 type="button"
                 className="home-collection__retry"
@@ -108,9 +108,9 @@ export function TopTen({ items }: Props) {
               <Icon name="chart-no-axes-column" size={20} />
             </span>
             <div className="section-empty__text">
-              <strong>Чарт ще формується</strong>
+              <strong>Добірка ще формується</strong>
               <p>
-                Добірка тимчасово недоступна. Спробуй дослідити кіно за
+                Поки тут порожньо. Спробуй дослідити кіно за
                 країнами.
               </p>
             </div>

@@ -18,7 +18,7 @@ const COLUMNS: LinkColumn[] = [
     links: [
       { href: "/calendar", label: "Календар релізів" },
       { href: "/mood", label: "Підбір за настроєм" },
-      { href: "/games/battle", label: "Кіно-баттл" },
+      { href: "/games/battle", label: "Кінодуель" },
       { href: "/saved", label: "Мій список" },
     ],
   },
@@ -82,7 +82,7 @@ export function Footer() {
 
         <div className="footer-bottom">
           <span className="footer-year">
-            © {year} {copy.appName} · Release radar for film and TV drops
+            © {year} {copy.appName} · Прем’єри фільмів і серіалів
           </span>
         </div>
       </div>
