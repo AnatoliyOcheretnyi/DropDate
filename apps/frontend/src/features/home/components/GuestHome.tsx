@@ -52,13 +52,19 @@ const MONTH = new Intl.DateTimeFormat("uk-UA", { day: "numeric", month: "long" }
 const monthOf = (date: Date) =>
   MONTH.formatToParts(date).find((part) => part.type === "month")?.value;
 
-/** The nearest premieres, in the server's order: by date, then by popularity. */
+/**
+ * The nearest premieres. The server orders by date, then by popularity, so the
+ * best known one of each day comes first; the rest only fill up a short list.
+ */
 const nearest = (items: Premiere[], today: Date) => {
   const first = toDateKey(today);
-  return items
+  const ahead = items
     .map((item) => toPremiereEvent(item, today))
-    .filter((event) => event.dateKey >= first)
-    .slice(0, ROWS);
+    .filter((event) => event.dateKey >= first);
+  const leads = ahead.filter((event, i) => event.dateKey !== ahead[i - 1]?.dateKey);
+  const rest = ahead.filter((event) => !leads.includes(event));
+  const chosen = new Set([...leads, ...rest].slice(0, ROWS));
+  return ahead.filter((event) => chosen.has(event));
 };
 
 function NearestPremieres() {

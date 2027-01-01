@@ -110,6 +110,17 @@ describe("GuestHome", () => {
     ).toBeTruthy();
   });
 
+  it("prefers a premiere of another day to a second one of the same day", async () => {
+    const at = (id: number, offset: number) => ({ ...films(id)[id - 1], releaseDate: day(offset) });
+    premieres = () =>
+      Response.json({ items: [at(1, 1), at(2, 1), at(3, 1), at(4, 2), at(5, 3), at(6, 4)] });
+    open();
+    await screen.findByRole("button", { name: "Нагадати: Прем'єра 1" });
+    expect(
+      screen.getAllByRole("button", { name: /^Нагадати: / }).map((b) => b.getAttribute("aria-label")),
+    ).toEqual([1, 2, 4, 5, 6].map((n) => `Нагадати: Прем'єра ${n}`));
+  });
+
   it("gives a saved title with a past date the date of today's premiere", async () => {
     savedItem = { nextRelease: day(-300) };
     open();
