@@ -2704,3 +2704,212 @@ a.continue-watching__done {
 :has(> .calendar-home__all) {
   flex-wrap: wrap;
 }
+
+/* ---- «Обери три улюблені» ---- */
+.taste-picker {
+  margin: 0 0 2.5rem;
+  text-align: center;
+  color: var(--dd-text);
+}
+
+.taste-picker h2,
+.taste-picker h3 {
+  margin: 0 0 0.4rem;
+  font-family: var(--font-display), var(--font-body), sans-serif;
+}
+
+.taste-picker__note {
+  margin: 0;
+  color: var(--dd-muted);
+  font-size: 0.9rem;
+}
+
+.taste-picker__grid,
+.taste-picker__results {
+  display: grid;
+  margin: 1.1rem 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+
+.taste-picker__grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem 0.5rem;
+}
+
+.taste-picker__poster {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--dd-text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.taste-picker__art {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+  border: 2px solid transparent;
+  border-radius: 0.7rem;
+  background: var(--dd-surface-2);
+}
+
+.taste-picker__art img {
+  object-fit: cover;
+}
+
+.taste-picker__poster[aria-pressed="true"] .taste-picker__art {
+  border-color: var(--dd-accent);
+}
+
+/* A mark besides the colour of the frame. */
+.taste-picker__poster[aria-pressed="true"] .taste-picker__art::after {
+  content: "✓";
+  position: absolute;
+  top: 0.35rem;
+  right: 0.35rem;
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  background: var(--dd-accent);
+  color: var(--dd-accent-ink);
+  font-weight: 700;
+}
+
+/* Only the picture is dimmed: the title stays readable. */
+.taste-picker__poster[aria-disabled="true"] {
+  cursor: default;
+}
+
+.taste-picker__poster[aria-disabled="true"] .taste-picker__art {
+  opacity: 0.4;
+}
+
+.taste-picker__title {
+  font-size: 0.78rem;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.taste-picker__year {
+  color: var(--dd-muted);
+  font-size: 0.72rem;
+}
+
+.taste-picker__actions,
+.taste-picker__state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.taste-picker__state p,
+.taste-picker__count {
+  margin: 0;
+}
+
+.taste-picker__button {
+  min-height: 44px;
+  padding: 0.6rem 1.2rem;
+  border: 1px solid var(--dd-border-strong);
+  border-radius: 0.8rem;
+  background: var(--dd-surface-1);
+  color: var(--dd-text);
+  cursor: pointer;
+}
+
+.taste-picker__button--primary {
+  border-color: var(--dd-accent);
+  background: var(--dd-accent);
+  color: var(--dd-accent-ink);
+  font-weight: 700;
+}
+
+.taste-picker__button:disabled {
+  border-color: var(--dd-border-strong);
+  background: var(--dd-surface-2);
+  color: var(--dd-muted);
+  cursor: default;
+}
+
+.taste-picker__result {
+  margin-top: 1.8rem;
+}
+
+.taste-picker__results {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.9rem 0.6rem;
+}
+
+.taste-picker__results > li {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.taste-picker__results .mood-card {
+  flex: 1;
+}
+
+.taste-picker__results .mood-card-title,
+.taste-picker__results .mood-card-reason {
+  overflow-wrap: anywhere;
+}
+
+.taste-picker__results .mood-card-actions {
+  flex-wrap: wrap;
+}
+
+.taste-picker__results .mood-card-picker {
+  flex: 1 1 100%;
+}
+
+.taste-picker__results .mood-card-action,
+.taste-picker__results .list-picker__button--compact,
+.taste-picker__results .list-popover__option {
+  min-height: 44px;
+}
+
+.taste-picker__results .mood-card-action {
+  flex: 1 1 100%;
+}
+
+.taste-picker__results .card-info-btn {
+  width: 44px;
+  height: 44px;
+}
+
+/* In the right-hand column the lists open leftwards, inside the screen. */
+@media (max-width: 639px) {
+  .taste-picker__results > li:nth-child(2n) .list-popover {
+    right: 0;
+    left: auto;
+  }
+}
+
+@media (min-width: 640px) {
+  .taste-picker__grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .taste-picker__results {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .taste-picker__results > li:nth-child(4n) .list-popover,
+  .taste-picker__results > li:nth-child(4n - 1) .list-popover {
+    right: 0;
+    left: auto;
+  }
+}

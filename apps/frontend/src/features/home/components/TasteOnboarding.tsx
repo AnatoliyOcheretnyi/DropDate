@@ -6,6 +6,12 @@ import { useTasteTournament } from "../../profile/hooks/useTasteTournament";
 import { useTasteOnboardingStatus } from "../hooks/useTasteOnboardingStatus";
 import type { TasteKind } from "../../profile/types";
 import { track } from "../../../shared/lib/analytics";
+import { useAuth } from "../../../shared/state/auth";
+import {
+  clearTasteTransfer,
+  syncTastePicks,
+  useTastePicks,
+} from "../store/tastePicks";
 
 const labels: Record<TasteKind, Record<string, string>> = {
   genre: {
@@ -56,12 +62,35 @@ export function TasteOnboarding({ forceOpen = false, emphasis = "inline" }: Prop
     snooze,
     complete,
   } = useTasteOnboardingStatus();
+  const { user } = useAuth();
+  const transfer = useTastePicks((state) => state.transfer);
+  // This account has just told its taste by picking titles: not asked again.
+  const toldByPicks =
+    !forced && transfer?.state === "sent" && transfer.userId === user?.id;
+  const snoozedForPicksRef = useRef(false);
   const previousStageRef = useRef<string | null>(null);
   const trackedStartRef = useRef(false);
   const [celebration, setCelebration] = useState<Celebration>(null);
 
+  const isSnoozed =
+    !forced &&
+    typeof status?.snoozedUntil === "string" &&
+    new Date(status.snoozedUntil).getTime() > Date.now();
+
   useEffect(() => {
-    if (!status?.stage) {
+    syncTastePicks();
+  }, []);
+
+  useEffect(() => {
+    if (!toldByPicks || !status || status.completed || isSnoozed) return;
+    if (snoozedForPicksRef.current) return;
+    snoozedForPicksRef.current = true;
+    // Without the server's word the mark stays for the next time.
+    snooze(90, clearTasteTransfer);
+  });
+
+  useEffect(() => {
+    if (!status?.stage || toldByPicks) {
       return;
     }
     const previous = previousStageRef.current;
@@ -76,7 +105,7 @@ export function TasteOnboarding({ forceOpen = false, emphasis = "inline" }: Prop
       track("taste_onboarding_completed");
     }
     previousStageRef.current = status.stage;
-  }, [status?.stage]);
+  }, [status?.stage, toldByPicks]);
 
   const currentKind = status?.stage === "country" ? "country" : "genre";
   const current = currentKind === "genre" ? genre : country;
@@ -85,11 +114,6 @@ export function TasteOnboarding({ forceOpen = false, emphasis = "inline" }: Prop
     Math.min(status?.genreComparisons ?? 0, comparisonTarget) +
     Math.min(status?.countryComparisons ?? 0, comparisonTarget);
   const totalTarget = (status?.targetComparisons ?? 8) * 2;
-  const isSnoozed =
-    !forced &&
-    typeof status?.snoozedUntil === "string" &&
-    new Date(status.snoozedUntil).getTime() > Date.now();
-
   const stageCopy = useMemo(() => {
     switch (status?.stage) {
       case "country":
@@ -113,7 +137,7 @@ export function TasteOnboarding({ forceOpen = false, emphasis = "inline" }: Prop
     }
   }, [status?.stage]);
 
-  if (isLoading) {
+  if (isLoading || toldByPicks) {
     return null;
   }
 

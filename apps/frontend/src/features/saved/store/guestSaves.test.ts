@@ -205,3 +205,23 @@ describe("guest save queue", () => {
     expect(readGuestSaves()).toEqual([]);
   });
 });
+
+describe("a choice made earlier", () => {
+  it("keeps its time, and does not age a newer save of the same title", () => {
+    localStorage.clear();
+    const title = {
+      tmdbId: 1,
+      mediaType: "movie" as const,
+      title: "Фільм",
+      status: "released",
+      nextRelease: "",
+    };
+    const earlier = Date.now() - 1000;
+    queueGuestSave(title, ["liked"], earlier);
+    expect(readGuestSaves()[0].at).toBe(earlier);
+    queueGuestSave(title, ["follow"]);
+    const fresh = readGuestSaves()[0].at;
+    queueGuestSave(title, ["watchlist"], earlier);
+    expect(readGuestSaves()[0].at).toBe(fresh);
+  });
+});

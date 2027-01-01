@@ -309,10 +309,14 @@ function refuse(queue: Queue): "full" {
   return "full";
 }
 
-/** Adds lists to a title. */
+/**
+ * Adds lists to a title. `at` is for a choice made earlier than now, so that it
+ * is not taken for a fresh one.
+ */
 export function queueGuestSave(
   title: GuestTitle,
   listTypes: ListType[],
+  at?: number,
 ): "queued" | "full" {
   const { items, owner } = readQueue();
   const existing = items.find((item) => isSameTitle(item, title));
@@ -336,7 +340,7 @@ export function queueGuestSave(
     ...(existing?.datesCheckedAt !== undefined && {
       datesCheckedAt: existing.datesCheckedAt,
     }),
-    at: Date.now(),
+    at: at === undefined ? Date.now() : Math.max(existing?.at ?? 0, at),
   };
   write(
     existing

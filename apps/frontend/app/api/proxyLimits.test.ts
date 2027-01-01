@@ -9,6 +9,7 @@ import * as daily from "./recommendations/daily/route";
 import * as challenges from "./games/challenges/route";
 import * as leaderboard from "./games/leaderboard/route";
 import * as similar from "./recommendations/similar/route";
+import * as discover from "./discover/route";
 import * as listItems from "./social/lists/items/route";
 import * as listMembers from "./social/lists/members/route";
 import * as publicList from "./social/public-list/route";
@@ -62,8 +63,9 @@ describe("proxy limits", () => {
       "recommendations/similar",
       similar.GET as Handler,
       "GET",
-      "?tmdbId=1&type=movie",
+      "?tmdbId=1&mediaType=movie",
     ],
+    ["discover", discover.GET as Handler, "GET", "?genres=drama"],
   ])(
     "%s answers 502 JSON when the backend cannot be reached",
     async (_name, handler, method, query) => {
@@ -79,4 +81,50 @@ describe("proxy limits", () => {
       expect(await response.json()).toHaveProperty("message");
     },
   );
+});
+
+// The site's visitors may share one quota of the backend.
+describe("public answers of the taste picker", () => {
+  it.each<[string, Handler, string, string]>([
+    [
+      "discover",
+      discover.GET as Handler,
+      "?genres=drama&page=2&x=1",
+      "/discover?genres=drama&page=2",
+    ],
+    [
+      "recommendations/similar",
+      similar.GET as Handler,
+      "?tmdbId=1&mediaType=tv",
+      "/recommendations/similar?tmdbId=1&mediaType=tv",
+    ],
+  ])(
+    "%s is cached for an hour and sent without the account",
+    async (_name, handler, query, sent) => {
+      const send = vi.fn<typeof fetch>(async () => new Response("{}"));
+      vi.stubGlobal("fetch", send);
+
+      await handler(
+        new NextRequest(`http://web.test/api/x${query}`, {
+          headers: { authorization: "Bearer t" },
+        }),
+      );
+
+      const [url, init] = send.mock.calls[0];
+      expect(String(url)).toBe(`http://localhost:8080${sent}`);
+      expect(init).toMatchObject({ next: { revalidate: 3600 } });
+      expect(init?.headers).not.toHaveProperty("authorization");
+    },
+  );
+
+  it("passes the backend's refusal on, and asks for a genre or a country", async () => {
+    const send = vi.fn(async () => new Response("{}", { status: 429 }));
+    vi.stubGlobal("fetch", send);
+
+    expect(
+      (await discover.GET(request("GET", "?genres=drama"))).status,
+    ).toBe(429);
+    expect((await discover.GET(request("GET", "?page=1"))).status).toBe(400);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
 });

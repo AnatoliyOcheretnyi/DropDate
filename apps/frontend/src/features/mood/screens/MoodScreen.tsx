@@ -11,6 +11,7 @@ import { useSavedReleases } from "../../saved/hooks/useSavedReleases";
 import { useMoodSession } from "../hooks/useMoodSession";
 import { MoodQuestionCard } from "../components/MoodQuestionCard";
 import { MoodResults } from "../components/MoodResults";
+import { TastePicker } from "../../home/components/TastePicker";
 import type { MoodPick } from "../api/mood";
 
 const DEPTHS: { id: string; title: string; description: string }[] = [
@@ -111,6 +112,9 @@ export function MoodScreen() {
       <section
         className={`mood-shell${status === "results" ? " mood-shell--wide" : ""}`}
       >
+        {/* Renders for a guest only. */}
+        {status === "config" && <TastePicker />}
+
         {status === "config" && (
           <div className="mood-intro">
             <p className="eyebrow">Підбір за настроєм</p>

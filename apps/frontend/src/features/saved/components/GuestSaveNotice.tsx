@@ -17,6 +17,7 @@ import {
   GUEST_SAVES_KEY,
   GUEST_SAVES_LIMIT,
   isSameTitle,
+  queueGuestSave,
   readGuestOwner,
   readGuestSaves,
   removeGuestLists,
@@ -26,6 +27,16 @@ import {
   visibleGuestSaves,
   type GuestSaveItem,
 } from "../store/guestSaves";
+import {
+  claimTasteTransfer,
+  clearTastePicks,
+  clearTasteTransfer,
+  markTasteMoved,
+  readTastePicks,
+  readTasteTransfer,
+  syncTastePicks,
+  TASTE_PICKS_KEY,
+} from "../../home/store/tastePicks";
 
 const ASK_AFTER_MS = 24 * 60 * 60 * 1000;
 const RESULT_TITLE = "Дозбережено";
@@ -61,6 +72,44 @@ function serverLists(
     lists.push(...own);
   }
   return lists;
+}
+
+/**
+ * The picks of «Обери три улюблені» join the queue as «Сподобалось», and from
+ * there go into an account like any other guest save. A verdict already queued
+ * stands; what does not fit stays picked until there is room. True when a pick
+ * was added to the queue.
+ */
+function queueTastePicks() {
+  let added = false;
+  let stale = false;
+  const moved = readTastePicks().filter((pick) => {
+    const queue = readGuestSaves();
+    const existing = queue.find((item) => isSameTitle(item, pick));
+    if (existing?.listTypes.some((list) => VERDICT_LISTS.includes(list)))
+      return true;
+    // Asking for one more would tell the guest that a save of theirs was lost.
+    if (!existing && queue.length >= GUEST_SAVES_LIMIT) return false;
+    const result = queueGuestSave(
+      {
+        tmdbId: pick.tmdbId,
+        mediaType: pick.mediaType,
+        title: pick.title,
+        status: "released",
+        nextRelease: "",
+        posterUrl: pick.posterUrl,
+      },
+      ["liked"],
+      pick.at,
+    );
+    if (result !== "queued") return false;
+    added = true;
+    // Each pick by itself: a newer save must not vouch for an old one.
+    stale ||= Date.now() - pick.at > ASK_AFTER_MS;
+    return true;
+  });
+  if (moved.length) markTasteMoved(moved, stale);
+  return added;
 }
 
 /** What the person does while signed in outranks what they queued as a guest. */
@@ -132,12 +181,15 @@ export function GuestSaveNotice() {
       // Without storage the notice simply comes back after a reload.
     }
     syncGuestSaves();
+    syncTastePicks();
     const unsubscribe = observeJournal(() => userRef.current);
     const onStorage = (event: StorageEvent) => {
       if (event.key === null || event.key === GUEST_SAVES_KEY) syncGuestSaves();
+      if (event.key === null || event.key === TASTE_PICKS_KEY) syncTastePicks();
     };
     const onSignOut = () => {
       clearGuestSaves();
+      clearTastePicks();
       setFlow(null);
       setResult(null);
     };
@@ -155,6 +207,7 @@ export function GuestSaveNotice() {
     runningFor.current = startId;
     setFlow({ userId: startId, phase: "running" });
     claimGuestSaves(startId);
+    claimTasteTransfer(startId);
 
     const sameUser = () => userRef.current === startId;
     const queued = (item: GuestSaveItem, listType: ListType) =>
@@ -249,6 +302,13 @@ export function GuestSaveNotice() {
       if (runningFor.current === startId) runningFor.current = null;
       if (sameUser()) setFlow({ userId: startId, phase: "ended", failed });
     }
+
+    // Picks a full queue had no room for follow as soon as there is some.
+    const holder = readGuestOwner();
+    if (failed || !sameUser() || (holder && holder !== startId)) return;
+    if (!queueTastePicks()) return;
+    if (readTasteTransfer()?.stale) setFlow({ userId: startId, phase: "ask" });
+    else await replay(startId);
   }, []);
 
   // Once per appearance of an account, by sign-in or boot; not on token refresh.
@@ -261,11 +321,17 @@ export function GuestSaveNotice() {
     }
     if (!hasToken || startedFor.current === userId) return;
     startedFor.current = userId;
+    queueTastePicks();
     const queue = syncGuestSaves();
     const owner = readGuestOwner();
-    if (!queue.length) setFlow({ userId, phase: "ended" });
-    else if (
+    if (!queue.length) {
+      // Nothing to send: a waiting mark must not speak for a later replay. A
+      // "sent" one stays until the taste step is snoozed.
+      if (readTasteTransfer()?.state === "queued") clearTasteTransfer();
+      setFlow({ userId, phase: "ended" });
+    } else if (
       (owner && owner !== userId) ||
+      readTasteTransfer()?.stale ||
       Date.now() - Math.max(...queue.map((item) => item.at)) > ASK_AFTER_MS
     )
       setFlow({ userId, phase: "ask" });
@@ -446,7 +512,13 @@ export function GuestSaveNotice() {
               </button>
             )}
             {(ask || retry) && (
-              <button type="button" onClick={act(clearGuestSaves)}>
+              <button
+                type="button"
+                onClick={act(() => {
+                  clearGuestSaves();
+                  clearTastePicks();
+                })}
+              >
                 Прибрати
               </button>
             )}

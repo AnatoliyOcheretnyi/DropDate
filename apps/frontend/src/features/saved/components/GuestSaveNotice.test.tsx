@@ -22,6 +22,13 @@ import {
   useGuestSaves,
 } from "../store/guestSaves";
 import { hydrateSavedWrites, useSavedWrites } from "../store/savedWrites";
+import {
+  readTastePicks,
+  syncTastePicks,
+  TASTE_PICKS_KEY,
+  toggleTastePick,
+  useTastePicks,
+} from "../../home/store/tastePicks";
 import { useSavedStore } from "../store/savedStore";
 import { AuthProvider, useAuth } from "../../../shared/state/auth";
 import { webApi } from "../../../shared/api/http";
@@ -820,4 +827,168 @@ it("does not offer a new account on the page that confirms one", async () => {
   expect(
     screen.getByRole("button", { name: "Створити акаунт" }),
   ).toBeInTheDocument();
+});
+
+describe("picks of «Обери три улюблені»", () => {
+  const pick = (tmdbId: number) =>
+    toggleTastePick({
+      tmdbId,
+      mediaType: "movie",
+      title: `Фільм ${tmdbId}`,
+    });
+  const picked = () => readTastePicks().map((item) => item.tmdbId);
+  const transfer = () => {
+    syncTastePicks();
+    return useTastePicks.getState().transfer;
+  };
+
+  it("go into the account as «Сподобалось», once", async () => {
+    pick(1);
+    pick(2);
+    render(<GuestSaveNotice />);
+    // Neither a notice nor a queued save before there is an account.
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    expect(queued()).toEqual([]);
+
+    await signIn();
+    await summary(2);
+    expect(posted()).toEqual([
+      [1, "liked"],
+      [2, "liked"],
+    ]);
+    expect(picked()).toEqual([]);
+    expect(queued()).toEqual([]);
+    expect(transfer()).toMatchObject({ state: "sent", userId: "viewer" });
+
+    await signOut();
+    expect(localStorage.getItem(TASTE_PICKS_KEY)).toBeNull();
+    await signIn("second", "other");
+    expect(posts).toHaveLength(2);
+  });
+
+  it("older than a day wait for a yes, and «Прибрати» drops them", async () => {
+    vi.useFakeTimers({ now: Date.now() - 2 * DAY, toFake: ["Date"] });
+    pick(1);
+    vi.useRealTimers();
+    render(<GuestSaveNotice />);
+    await signIn();
+    await screen.findByRole("button", { name: "Додати" });
+    expect(posts).toEqual([]);
+    expect(transfer()).toMatchObject({ state: "queued" });
+    fireEvent.click(screen.getByRole("button", { name: "Прибрати" }));
+    expect(queued()).toEqual([]);
+    expect(localStorage.getItem(TASTE_PICKS_KEY)).toBeNull();
+  });
+
+  it("are not given to another account unasked", async () => {
+    queue(9, "follow");
+    claimGuestSaves("viewer");
+    pick(1);
+    render(<GuestSaveNotice />);
+    await signIn("second");
+    await screen.findByRole("button", { name: "Додати" });
+    expect(posts).toEqual([]);
+    expect(queued()).toEqual([
+      [9, ["follow"]],
+      [1, ["liked"]],
+    ]);
+    fireEvent.click(screen.getByRole("button", { name: "Додати" }));
+    await summary(2);
+    expect(transfer()).toMatchObject({ state: "sent", userId: "second" });
+  });
+
+  it("leave a verdict already queued or in the account", async () => {
+    queue(1, "disliked");
+    server.set(2, ["watched"]);
+    pick(1);
+    pick(2);
+    render(<GuestSaveNotice />);
+    await signIn();
+    await summary(1);
+    expect(posted()).toEqual([[1, "disliked"]]);
+    expect(picked()).toEqual([]);
+    expect(queued()).toEqual([]);
+  });
+
+  const oldPick = (tmdbId: number) => {
+    vi.useFakeTimers({ now: Date.now() - 2 * DAY, toFake: ["Date"] });
+    pick(tmdbId);
+    vi.useRealTimers();
+  };
+
+  it("older than a day are asked about beside a fresh save, reload or not", async () => {
+    oldPick(1);
+    queue(9, "follow");
+    const view = render(<GuestSaveNotice />);
+    await signIn();
+    await screen.findByRole("button", { name: "Додати" });
+    view.unmount();
+
+    render(<GuestSaveNotice />);
+    await screen.findByRole("button", { name: "Додати" });
+    expect(posts).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: "Додати" }));
+    await summary(2);
+    expect(transfer()).toEqual(
+      expect.not.objectContaining({ stale: true }),
+    );
+  });
+
+  it("keep the mark of sent picks over a reload", async () => {
+    pick(1);
+    const view = render(<GuestSaveNotice />);
+    await signIn();
+    await summary(1);
+    view.unmount();
+
+    render(<GuestSaveNotice />);
+    expect(transfer()).toMatchObject({ state: "sent", userId: "viewer" });
+    expect(posts).toHaveLength(1);
+  });
+
+  const fillQueue = () => {
+    for (let id = 101; id <= 150; id += 1) {
+      queue(id, "follow");
+      server.set(id, ["follow"]);
+    }
+  };
+
+  it("follow in the same sign-in once a full queue has room", async () => {
+    fillQueue();
+    server.delete(101);
+    pick(1);
+    render(<GuestSaveNotice />);
+    await signIn();
+    await waitFor(() =>
+      expect(posted()).toEqual([
+        [101, "follow"],
+        [1, "liked"],
+      ]),
+    );
+    await waitFor(() => expect(queued()).toEqual([]));
+    expect(picked()).toEqual([]);
+    await signOut();
+    expect(posts).toHaveLength(2);
+  });
+
+  it("that are old and did not fit are asked about when there is room", async () => {
+    fillQueue();
+    oldPick(1);
+    render(<GuestSaveNotice />);
+    await signIn();
+    await screen.findByRole("button", { name: "Додати" });
+    expect(posts).toEqual([]);
+    expect(queued()).toEqual([[1, ["liked"]]]);
+  });
+
+  it("stay picked when the queue is full", async () => {
+    for (let id = 101; id <= 150; id += 1) queue(id, "follow");
+    pick(1);
+    onPost = () => json({}, 503);
+    render(<GuestSaveNotice />);
+    await signIn();
+    await retryButton();
+    expect(picked()).toEqual([1]);
+    expect(useGuestSaves.getState().limitReached).toBe(false);
+  });
 });
