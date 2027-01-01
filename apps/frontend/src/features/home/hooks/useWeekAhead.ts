@@ -4,6 +4,13 @@ import { useMemo, useSyncExternalStore } from "react";
 import type { ListType } from "../../../shared/types/releases";
 import type { Suggestion } from "../../../shared/lib/release";
 import { useSavedReleases } from "../../saved/hooks/useSavedReleases";
+import { premiereRange } from "../../calendar/api/premieres";
+import { usePremieres } from "../../calendar/hooks/usePremieres";
+import {
+  addDays,
+  parseLocalDay,
+  toDateKey,
+} from "../../calendar/utils/localDay";
 
 /**
  * Lists that mean "I am waiting for this". Status lists (watched, favorite,
@@ -22,6 +29,10 @@ export type WeekEvent = {
   posterUrl?: string;
   backdropUrl?: string;
   isSeries: boolean;
+  /** A title the person is waiting for. */
+  isOwn: boolean;
+  /** Only for a new season, from the second on. */
+  season?: number;
 };
 
 export type WeekDay = {
@@ -39,17 +50,6 @@ const DAY_FMT = new Intl.DateTimeFormat("uk-UA", { day: "numeric", month: "long"
 const startOfDay = (date: Date) =>
   new Date(date.getFullYear(), date.getMonth(), date.getDate());
 
-const addDays = (date: Date, amount: number) => {
-  const next = new Date(date);
-  next.setDate(next.getDate() + amount);
-  return next;
-};
-
-const toDateKey = (date: Date) =>
-  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(
-    date.getDate()
-  ).padStart(2, "0")}`;
-
 const stripDot = (value: string) => value.replace(/\.$/, "");
 
 const noSubscription = () => () => {};
@@ -57,7 +57,8 @@ const currentDayKey = () => toDateKey(new Date());
 const unknownDayKey = () => null;
 
 /**
- * The seven days starting today, filled from the user's tracked titles.
+ * The seven days starting today, filled from the user's tracked titles, or with
+ * the public premieres when none of those falls within the week.
  *
  * This is a rolling window, not the Monday-based calendar week the /calendar
  * screen shows: on the home page "what's coming" should start now, not on a
@@ -68,17 +69,25 @@ const unknownDayKey = () => null;
  * browser; otherwise React reports a hydration mismatch and redraws the page.
  */
 export function useWeekAhead() {
-  const { saved, isReady } = useSavedReleases();
+  const {
+    saved,
+    isReady: isListReady,
+    isSavedLoaded,
+    savedError,
+    isSavedRetrying,
+    retrySaved,
+  } = useSavedReleases();
+  // Before this the list is unknown, which is not the same as empty.
+  const isReady = isListReady && isSavedLoaded;
 
   const dayKey = useSyncExternalStore(noSubscription, currentDayKey, unknownDayKey);
 
-  return useMemo(() => {
-    const isDayKnown = dayKey !== null;
-    const today = startOfDay(new Date());
-    const todayKey = toDateKey(today);
+  const own = useMemo(() => {
+    // Moves on in a tab left open past midnight.
+    const today = parseLocalDay(dayKey ?? undefined) ?? startOfDay(new Date());
     const horizon = addDays(today, DAYS - 1);
-
     const byDay = new Map<string, WeekEvent[]>();
+    const ids = new Set<string>();
     let trackedCount = 0;
     let nearest: Date | null = null;
 
@@ -88,15 +97,14 @@ export function useWeekAhead() {
         return;
       }
       trackedCount += 1;
+      const mediaType =
+        item.mediaType || (item.type === "movie" ? "movie" : "tv");
+      ids.add(`${mediaType}:${item.tmdbId}`);
 
-      if (!item.nextRelease) {
+      const day = parseLocalDay(item.nextRelease);
+      if (!day) {
         return;
       }
-      const parsed = new Date(item.nextRelease);
-      if (Number.isNaN(parsed.getTime())) {
-        return;
-      }
-      const day = startOfDay(parsed);
       if (day >= today && (nearest === null || day < nearest)) {
         nearest = day;
       }
@@ -108,19 +116,54 @@ export function useWeekAhead() {
       const event: WeekEvent = {
         id: item.id,
         tmdbId: item.tmdbId,
-        mediaType: item.mediaType || (item.type === "movie" ? "movie" : "tv"),
+        mediaType,
         title: item.title,
         posterUrl: item.posterUrl,
         backdropUrl: item.backdropUrl,
         isSeries: item.type !== "movie",
+        isOwn: true,
       };
-      const bucket = byDay.get(key);
-      if (bucket) {
-        bucket.push(event);
-      } else {
-        byDay.set(key, [event]);
-      }
+      byDay.set(key, [...(byDay.get(key) ?? []), event]);
     });
+
+    return { byDay, ids, trackedCount, nearest: nearest as Date | null };
+  }, [saved, dayKey]);
+
+  // Asked for only once the day is the reader's own and the list has settled.
+  const needsPremieres =
+    dayKey !== null && own.byDay.size === 0 && (isReady || savedError);
+  const today = startOfDay(new Date());
+  const premieres = usePremieres(
+    premiereRange(today, addDays(today, DAYS - 1), today),
+    needsPremieres,
+  );
+  const items = needsPremieres ? premieres.items : undefined;
+
+  return useMemo(() => {
+    const isDayKnown = dayKey !== null;
+    const today = startOfDay(new Date());
+    const todayKey = toDateKey(today);
+
+    const premieresByDay = new Map<string, WeekEvent[]>();
+    items?.forEach((item) => {
+      const day = parseLocalDay(item.releaseDate)!;
+      const key = toDateKey(day);
+      premieresByDay.set(key, [
+        ...(premieresByDay.get(key) ?? []),
+        {
+          id: `premiere:${item.mediaType}:${item.id}:${item.season ?? 0}`,
+          tmdbId: item.id,
+          mediaType: item.mediaType,
+          title: item.title,
+          posterUrl: item.posterUrl,
+          backdropUrl: item.backdropUrl,
+          isSeries: item.mediaType === "tv",
+          isOwn: own.ids.has(`${item.mediaType}:${item.id}`),
+          season: item.season,
+        },
+      ]);
+    });
+    const byDay = own.byDay.size > 0 ? own.byDay : premieresByDay;
 
     const days: WeekDay[] = Array.from({ length: DAYS }, (_, index) => {
       const date = addDays(today, index);
@@ -139,6 +182,24 @@ export function useWeekAhead() {
       };
     });
 
-    return { days, trackedCount, nearestRelease: nearest as Date | null, isReady };
-  }, [saved, isReady, dayKey]);
+    return {
+      days,
+      trackedCount: own.trackedCount,
+      nearestRelease: own.nearest,
+      isReady,
+      savedError,
+      isSavedRetrying,
+      retrySaved,
+      /** Null while the week shows the person's own titles. */
+      premieres: needsPremieres || (!isReady && !savedError && own.byDay.size === 0)
+        ? {
+            // Cached data may answer before the saved list has settled.
+            state: needsPremieres ? premieres.state : ("loading" as const),
+            partial: premieres.partial,
+            isFetching: premieres.isFetching,
+            retry: premieres.retry,
+          }
+        : null,
+    };
+  }, [own, items, isReady, dayKey, savedError, isSavedRetrying, retrySaved, needsPremieres, premieres.state, premieres.partial, premieres.isFetching, premieres.retry]);
 }

@@ -75,7 +75,7 @@ for (const width of [320, 1280]) {
       page.screenshot({ path: testInfo.outputPath(`${name}-${width}.png`) });
 
     await page.goto("/title/movie/7");
-    const panel = page.locator(".details-personal-card");
+    const panel = page.locator(".details-primary-actions");
     await panel.scrollIntoViewIfNeeded();
     await panel.getByRole("button", { name: "Хочу подивитись" }).click();
     const notice = page.locator(".saved-sync-notice");
@@ -107,7 +107,7 @@ for (const width of [320, 1280]) {
     await fits(page);
     await shot("saved");
 
-    await page.goto("/calendar");
+    await page.goto("/calendar?view=my");
     await expect(page.getByText("Календар поки порожній")).toHaveCount(0);
     await fits(page);
     await shot("calendar");
@@ -154,7 +154,7 @@ test("a film saved without a date gets one in the background", async ({
       }),
     ),
   );
-  await page.goto("/calendar");
+  await page.goto("/calendar?view=my");
   await expect
     .poll(async () => (await stored(page))?.items[0].nextRelease)
     .toBe("2027-01-15");
@@ -232,7 +232,7 @@ test("a card save gets a date everywhere, is changed and is replayed once after 
   await page.screenshot({ path: testInfo.outputPath("strip-320.png") });
   await page.unroute(others);
 
-  await page.goto("/calendar");
+  await page.goto("/calendar?view=my");
   await expect(page.getByText(UPCOMING).first()).toBeAttached();
 
   await page.goto("/games/wheel");
@@ -246,7 +246,7 @@ test("a card save gets a date everywhere, is changed and is replayed once after 
   // The choice is changed on the title page: only what is left is replayed.
   await page.goto("/title/movie/7");
   await page
-    .locator(".details-personal-card")
+    .locator(".details-primary-actions")
     .getByRole("button", { name: "Переглянуто" })
     .click();
   await expect
@@ -308,7 +308,7 @@ test("a guest's own verdict, taken back, leaves the owner's one to be replayed",
 
   await page.goto("/title/movie/7");
   const watched = page
-    .locator(".details-personal-card")
+    .locator(".details-primary-actions")
     .getByRole("button", { name: "Переглянуто" });
   await expect(watched).toHaveAttribute("aria-pressed", "false");
   await watched.click();

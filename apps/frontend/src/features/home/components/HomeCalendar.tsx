@@ -2,6 +2,7 @@
 import { MovieInfoButton } from "../../../shared/ui/MovieInfoButton";
 
 import Link from "next/link";
+import { useRef } from "react";
 import { CoverImage } from "../../../shared/ui/CoverImage";
 import { Icon } from "../../../shared/ui/Icon";
 import { useWeekAhead, type WeekDay } from "../hooks/useWeekAhead";
@@ -31,6 +32,27 @@ const nearestLabel = (nearest: Date | null) => {
   return RELATIVE_FMT.format(diff, "day");
 };
 
+function RetryButton({
+  isRetrying,
+  onRetry,
+}: {
+  isRetrying: boolean;
+  onRetry: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      className="calendar-home__retry"
+      aria-disabled={isRetrying || undefined}
+      onClick={() => {
+        if (!isRetrying) onRetry();
+      }}
+    >
+      {isRetrying ? "Пробуємо…" : "Спробувати ще"}
+    </button>
+  );
+}
+
 function DayColumn({ day }: { day: WeekDay }) {
   return (
     <div className={`calendar-home__day${day.isToday ? " is-today" : ""}`}>
@@ -43,11 +65,11 @@ function DayColumn({ day }: { day: WeekDay }) {
 
       <div className="calendar-home__events">
         {day.events.length === 0 ? (
-          // The empty day is part of the design, not a gap to hide: a week with
-          // nothing coming should look calm rather than broken.
+          // The empty day keeps its column and stays quiet: seven captions
+          // saying the same thing would read as a broken week.
           <div className="calendar-home__empty">
             <Icon name="moon" size={18} />
-            <span>Релізів немає</span>
+            <span className="visually-hidden">Порожньо</span>
           </div>
         ) : (
           day.events.map((event) => {
@@ -65,8 +87,17 @@ function DayColumn({ day }: { day: WeekDay }) {
                 </span>
                 <span className="calendar-home__event-title">{event.title}</span>
                 <span className="calendar-home__event-meta">
-                  {event.isSeries ? "СЕРІАЛ" : "ФІЛЬМ"}
+                  {event.season && event.season > 1
+                    ? `СЕЗОН ${event.season}`
+                    : event.isSeries
+                      ? "СЕРІАЛ"
+                      : "ФІЛЬМ"}
                 </span>
+                {event.isOwn ? (
+                  <span className="calendar-home__event-own">
+                    У твоєму списку
+                  </span>
+                ) : null}
               </>
             );
             return (
@@ -79,7 +110,11 @@ function DayColumn({ day }: { day: WeekDay }) {
                     <Link
                       className="calendar-home__event-link"
                       href={`/title/${event.mediaType}/${event.tmdbId}`}
-                      aria-label={event.title}
+                      aria-label={
+                        event.isOwn
+                          ? `${event.title}, у твоєму списку`
+                          : event.title
+                      }
                     >
                       {content}
                     </Link>
@@ -102,7 +137,16 @@ function DayColumn({ day }: { day: WeekDay }) {
 }
 
 export function HomeCalendar({ isSignedIn }: Props) {
-  const { days, trackedCount, nearestRelease, isReady } = useWeekAhead();
+  const {
+    days,
+    trackedCount,
+    nearestRelease,
+    isReady,
+    savedError,
+    isSavedRetrying,
+    retrySaved,
+    premieres,
+  } = useWeekAhead();
   // A guest's saves are tracked too, and are listed in the same place.
   const hasList = isSignedIn || trackedCount > 0;
   const tracked = new Intl.PluralRules("uk").select(trackedCount) === "one"
@@ -110,6 +154,31 @@ export function HomeCalendar({ isSignedIn }: Props) {
     : "тайтлами";
 
   const nearest = nearestLabel(nearestRelease);
+  const showsPremieres = premieres?.state === "ready" &&
+    days.some((day) => day.events.length > 0);
+
+  // Where focus goes when a retry button is gone.
+  const weekRef = useRef<HTMLDivElement>(null);
+  const retry = async (run: () => Promise<boolean>) => {
+    if (await run()) weekRef.current?.focus();
+  };
+
+  // One message for a week with nothing in it, worded by what is really known.
+  const isEmptyWeek = days.every((day) => day.events.length === 0);
+  let emptyMessage: string | null = null;
+  if (isEmptyWeek && premieres) {
+    if (premieres.state === "ready") {
+      emptyMessage = premieres.partial
+        ? "Список прем’єр поки неповний"
+        : "Прем’єр на цей тиждень не знайдено";
+    } else if (premieres.state === "unavailable") {
+      emptyMessage = "У твоєму списку цього тижня релізів немає";
+    } else if (premieres.state === "error") {
+      emptyMessage = "Не вдалося завантажити прем’єри";
+    }
+  }
+  const canRetryPremieres =
+    premieres?.state === "error" || Boolean(premieres?.partial);
 
   return (
     <section className="calendar-home trend-bleed" aria-labelledby="calendar-home-title">
@@ -132,24 +201,55 @@ export function HomeCalendar({ isSignedIn }: Props) {
             <Icon name="bookmark-check" size={17} />
           </span>
           <p>
-            {trackedCount > 0
-              ? `Ти стежиш за ${trackedCount} ${tracked}${
-                  nearest ? ` — найближчий реліз ${nearest}` : ""
-                }`
-              : isReady
-                ? "Ти ще ні за чим не стежиш — додай тайтл, і його реліз зʼявиться тут"
-                : "Тут зʼявляться релізи тайтлів, за якими ти стежиш"}
+            {savedError
+              ? "Не вдалося завантажити твій список"
+              : trackedCount > 0
+                ? `Ти стежиш за ${trackedCount} ${tracked}${
+                    nearest ? ` — найближчий реліз ${nearest}` : ""
+                  }${showsPremieres ? ". Нижче — прем’єри тижня" : ""}`
+                : isReady
+                  ? showsPremieres
+                    ? "Ти ще ні за чим не стежиш — нижче прем’єри тижня"
+                    : "Ти ще ні за чим не стежиш — додай фільм чи серіал, і реліз зʼявиться тут"
+                  : "Тут зʼявляться релізи фільмів і серіалів, за якими ти стежиш"}
           </p>
+          {savedError ? (
+            <RetryButton
+              isRetrying={isSavedRetrying}
+              onRetry={() => retry(async () => (await retrySaved()).isSuccess)}
+            />
+          ) : null}
           <Link href={hasList ? "/saved" : "/calendar"} className="calendar-home__strip-link">
             <span>{hasList ? "Мій список" : "Календар"}</span>
             <Icon name="arrow-right" size={15} />
           </Link>
         </div>
 
-        <div className="calendar-home__week">
-          {days.map((day) => (
-            <DayColumn key={day.dateKey} day={day} />
-          ))}
+        {premieres?.state === "loading" && isEmptyWeek ? (
+          <p className="calendar-home__status" role="status">
+            Завантажуємо прем&apos;єри…
+          </p>
+        ) : null}
+
+        <div ref={weekRef} tabIndex={-1}>
+          {emptyMessage || (canRetryPremieres && premieres) ? (
+            <div className="calendar-home__status">
+              <span>{emptyMessage ?? "Показано не все."}</span>
+              {canRetryPremieres && premieres ? (
+                <RetryButton
+                  isRetrying={premieres.isFetching}
+                  onRetry={() => retry(premieres.retry)}
+                />
+              ) : null}
+            </div>
+          ) : null}
+          {emptyMessage ? null : (
+            <div className="calendar-home__week">
+              {days.map((day) => (
+                <DayColumn key={day.dateKey} day={day} />
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </section>

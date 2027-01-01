@@ -11,8 +11,12 @@ import { useAuth } from "../../../shared/state/auth";
 import type { NotificationsResponse } from "../../notifications/types/notifications";
 import { useSavedReleases } from "../../saved/hooks/useSavedReleases";
 import { fetchCalendarDates } from "../api/calendarDates";
+import { premiereRange } from "../api/premieres";
+import { addDays, parseLocalDay, toDateKey } from "../utils/localDay";
+import { usePremieres } from "./usePremieres";
 
 export type CalendarMode = "week" | "month";
+export type CalendarView = "all" | "my";
 
 // Lists that represent titles the user is tracking / plans to watch, i.e. the
 // "subscriptions" the calendar is built from. Status lists (favorite/watched/
@@ -21,15 +25,10 @@ const SUBSCRIPTION_LISTS: ListType[] = ["follow", "watchlist"];
 // How many undated subscriptions get a fresh date looked up at once.
 const DATE_LOOKUP_LIMIT = 20;
 
-const isSubscription = (item: SavedRelease) =>
+export const isSubscription = (item: SavedRelease) =>
   (item.listTypes?.length ? item.listTypes : (["follow"] as ListType[])).some(
     (list) => SUBSCRIPTION_LISTS.includes(list)
   );
-
-const parseDate = (value?: string) => {
-  const parsed = value ? new Date(value) : null;
-  return parsed && !Number.isNaN(parsed.getTime()) ? parsed : null;
-};
 
 export type CalendarEvent = {
   id: string;
@@ -42,6 +41,9 @@ export type CalendarEvent = {
   status: SavedRelease["status"];
   date: Date;
   dateKey: string;
+  /** From the public premieres list, not from the person's own lists. */
+  premiere?: boolean;
+  season?: number;
 };
 
 export type CalendarDay = {
@@ -70,12 +72,6 @@ const startOfDay = (date: Date) =>
 
 const startOfToday = () => startOfDay(new Date());
 
-const addDays = (date: Date, amount: number) => {
-  const next = new Date(date);
-  next.setDate(next.getDate() + amount);
-  return next;
-};
-
 // Monday-first start of the week containing `date`.
 const startOfWeek = (date: Date) => {
   const start = startOfDay(date);
@@ -87,22 +83,54 @@ const startOfWeek = (date: Date) => {
 const startOfMonth = (date: Date) =>
   new Date(date.getFullYear(), date.getMonth(), 1);
 
-const toDateKey = (date: Date) =>
-  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(
-    date.getDate()
-  ).padStart(2, "0")}`;
-
 const capitalize = (value: string) =>
   value.length === 0 ? value : value[0].toUpperCase() + value.slice(1);
 
-export function useCalendarReleases() {
+export function useCalendarReleases(view: CalendarView = "my") {
   const { saved, savedCount, isReady, isRemoteReady } = useSavedReleases();
   const { user, accessToken, isLoading } = useAuth();
   const [mode, setMode] = useState<CalendarMode>("month");
   const [anchor, setAnchor] = useState<Date>(() => startOfToday());
+  // The day picked in the month grid.
+  const [focusedKey, setFocusedKey] = useState<string | null>(null);
 
   const today = useMemo(() => startOfToday(), []);
   const todayKey = useMemo(() => toDateKey(today), [today]);
+
+  const range = useMemo(() => {
+    const start =
+      mode === "week" ? startOfWeek(anchor) : startOfMonth(anchor);
+    const end =
+      mode === "week"
+        ? addDays(start, 6)
+        : new Date(anchor.getFullYear(), anchor.getMonth() + 1, 0);
+    return premiereRange(start, end, today);
+  }, [anchor, mode, today]);
+  const premieres = usePremieres(range, view === "all");
+  const premiereItems = premieres.items;
+
+  const premiereEvents = useMemo<CalendarEvent[]>(() => {
+    const collected = new Map<string, CalendarEvent>();
+    premiereItems?.forEach((item) => {
+      const date = parseLocalDay(item.releaseDate)!;
+      const id = `premiere:${item.mediaType}:${item.id}:${item.season ?? 0}`;
+      collected.set(id, {
+        id,
+        tmdbId: item.id,
+        mediaType: item.mediaType,
+        title: item.title,
+        posterUrl: item.posterUrl,
+        backdropUrl: item.backdropUrl,
+        type: item.mediaType === "movie" ? "movie" : "series",
+        status: date < today ? "released" : "upcoming",
+        date,
+        dateKey: toDateKey(date),
+        premiere: true,
+        season: item.season,
+      });
+    });
+    return Array.from(collected.values());
+  }, [premiereItems, today]);
 
   // Past releases are pulled from the persistent notifications log so they keep
   // showing on the calendar even after the title is removed from subscriptions
@@ -130,7 +158,7 @@ export function useCalendarReleases() {
       saved
         .filter(
           (item) =>
-            isSubscription(item) && item.tmdbId && !parseDate(item.nextRelease)
+            isSubscription(item) && item.tmdbId && !parseLocalDay(item.nextRelease)
         )
         .sort((a, b) => a.id.localeCompare(b.id))
         .slice(0, DATE_LOOKUP_LIMIT),
@@ -165,18 +193,18 @@ export function useCalendarReleases() {
       if (!isSubscription(item)) {
         return;
       }
-      let parsed = parseDate(item.nextRelease);
+      let parsed = parseLocalDay(item.nextRelease);
       let status = item.status;
       if (!parsed) {
         // A series may answer with an episode that has already aired.
-        const fresh = parseDate(freshDates?.[item.id]);
-        if (!fresh || startOfDay(fresh) < today) {
+        const fresh = parseLocalDay(freshDates?.[item.id]);
+        if (!fresh || fresh < today) {
           return;
         }
         parsed = fresh;
         status = "upcoming";
       }
-      const localDate = startOfDay(parsed);
+      const localDate = parsed;
       collected.push({
         id: item.id,
         tmdbId: item.tmdbId,
@@ -202,11 +230,10 @@ export function useCalendarReleases() {
       if (item.mediaType === "social" || !item.releaseDate) {
         return;
       }
-      const parsed = new Date(item.releaseDate);
-      if (Number.isNaN(parsed.getTime())) {
+      const localDate = parseLocalDay(item.releaseDate);
+      if (!localDate) {
         return;
       }
-      const localDate = startOfDay(parsed);
       collected.push({
         id: `history:${item.id}`,
         tmdbId: item.tmdbId,
@@ -223,7 +250,7 @@ export function useCalendarReleases() {
     return collected;
   }, [historyItems]);
 
-  const events = useMemo<CalendarEvent[]>(() => {
+  const ownEvents = useMemo<CalendarEvent[]>(() => {
     const map = new Map<string, CalendarEvent>();
     const put = (event: CalendarEvent) => {
       const dedupKey = `${event.tmdbId ?? event.title}:${event.mediaType}:${event.dateKey}`;
@@ -238,6 +265,8 @@ export function useCalendarReleases() {
     return Array.from(map.values());
   }, [subscriptionEvents, historyEvents]);
 
+  const events = view === "all" ? premiereEvents : ownEvents;
+
   const eventsByDay = useMemo(() => {
     const map = new Map<string, CalendarEvent[]>();
     events.forEach((event) => {
@@ -248,11 +277,14 @@ export function useCalendarReleases() {
         map.set(event.dateKey, [event]);
       }
     });
-    map.forEach((bucket) =>
-      bucket.sort((a, b) => a.title.localeCompare(b.title, "uk"))
-    );
+    // The server already orders premieres by how much they are awaited.
+    if (view === "my") {
+      map.forEach((bucket) =>
+        bucket.sort((a, b) => a.title.localeCompare(b.title, "uk"))
+      );
+    }
     return map;
-  }, [events]);
+  }, [events, view]);
 
   const buildDay = useCallback(
     (date: Date, monthRef: number): CalendarDay => {
@@ -329,6 +361,7 @@ export function useCalendarReleases() {
 
   const goToNextRelease = useCallback(() => {
     if (nextReleaseDate) {
+      setFocusedKey(null);
       setAnchor(nextReleaseDate);
     }
   }, [nextReleaseDate]);
@@ -350,6 +383,7 @@ export function useCalendarReleases() {
   }, []);
 
   const goPrev = useCallback(() => {
+    setFocusedKey(null);
     setAnchor((current) =>
       mode === "week"
         ? addDays(current, -7)
@@ -358,6 +392,7 @@ export function useCalendarReleases() {
   }, [mode]);
 
   const goNext = useCallback(() => {
+    setFocusedKey(null);
     setAnchor((current) =>
       mode === "week"
         ? addDays(current, 7)
@@ -365,11 +400,15 @@ export function useCalendarReleases() {
     );
   }, [mode]);
 
-  const goToday = useCallback(() => setAnchor(startOfToday()), []);
+  const goToday = useCallback(() => {
+    setFocusedKey(null);
+    setAnchor(startOfToday());
+  }, []);
 
   const focusDay = useCallback((date: Date) => {
     setMode("week");
     setAnchor(startOfDay(date));
+    setFocusedKey(toDateKey(date));
   }, []);
 
   const isTodayInView = useMemo(
@@ -398,5 +437,7 @@ export function useCalendarReleases() {
     goNext,
     goToday,
     focusDay,
+    focusedKey,
+    premieres,
   };
 }

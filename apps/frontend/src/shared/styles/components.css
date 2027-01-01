@@ -983,3 +983,7 @@ button[data-saved-wait][data-saved-wait]:disabled {
   opacity: 1;
   cursor: default;
 }
+
+.list-popover__option {
+  min-height: 44px;
+}

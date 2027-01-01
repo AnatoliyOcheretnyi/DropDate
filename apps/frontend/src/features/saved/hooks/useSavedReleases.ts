@@ -237,6 +237,12 @@ export function useSavedReleases() {
     ? isRemoteReady
     : !isAuthLoading && (Boolean(user) || isQueueRead);
 
+  // The account's list never arrived. Stays true while a retry is on its way.
+  const savedError =
+    isAuthed &&
+    savedRemoteQuery.data === undefined &&
+    savedRemoteQuery.errorUpdateCount > 0;
+
   const addRemoteMutation = useMutation({
     mutationFn: ({
       alsoRemove,
@@ -695,6 +701,9 @@ export function useSavedReleases() {
     isReady,
     isRemoteReady,
     isSavedLoaded,
+    savedError,
+    isSavedRetrying: savedError && savedRemoteQuery.isFetching,
+    retrySaved: savedRemoteQuery.refetch,
     addRelease,
     removeRelease,
     isReleaseSaved,
