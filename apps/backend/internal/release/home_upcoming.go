@@ -39,11 +39,12 @@ type buildHealth struct {
 }
 
 // A single title that always fails must not keep the whole result from being
-// cached, so details count only when more than a quarter of them fail, or when
-// failures left nothing at all.
+// cached, so failed details count only when there is more than one for every four
+// titles found. Checks that merely ruled out released titles do not dilute them.
+// A title that two lists offer is asked twice and can fail twice, so a short
+// result may be retried sooner than needed.
 func (h *buildHealth) degraded(found int) bool {
-	failures := h.detailFailures.Load()
-	return h.listFailed.Load() || failures*4 > h.detailCalls.Load() || found == 0 && failures > 0
+	return h.listFailed.Load() || int(h.detailFailures.Load())*4 > found
 }
 
 func (h *buildHealth) add(other *buildHealth) {

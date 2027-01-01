@@ -478,6 +478,20 @@ func TestCollectByDetailsPublishesItsOwnCopies(t *testing.T) {
 	}
 }
 
+func TestReleasedTitlesDoNotHideFailures(t *testing.T) {
+	// 28 checks: 20 titles were already out, 7 failed, one was found.
+	health := &buildHealth{}
+	health.detailCalls.Store(28)
+	health.detailFailures.Store(7)
+	if !health.degraded(1) {
+		t.Fatal("one title beside seven failures counts as a good result")
+	}
+	health.detailFailures.Store(1)
+	if health.degraded(7) {
+		t.Fatal("a single failing title keeps the result from being cached")
+	}
+}
+
 func TestUpcomingSaysWhenItIsCutShort(t *testing.T) {
 	p := &slowSource{detailsDelay: 200 * time.Millisecond}
 	s := slowService(p)
