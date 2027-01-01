@@ -209,6 +209,10 @@ test("without a network: the saved list, the game, and the way back", async ({
   await expect(page.locator(".offline-notice")).toHaveText(
     "Немає мережі. Зміни можуть не зберегтися.",
   );
+  // The strip moves the header down instead of lying on it.
+  const strip = (await page.locator(".offline-notice").boundingBox())!;
+  const header = (await page.locator(".site-header").boundingBox())!;
+  expect(header.y).toBeGreaterThanOrEqual(strip.y + strip.height - 1);
   // A link inside the open page, which Next turns into a page load.
   await page
     .locator(".site-footer")
@@ -335,4 +339,61 @@ test("signing out takes the list and its posters off the device", async ({
   await expect(
     page.getByText("На цьому пристрої поки немає збереженого списку."),
   ).toBeVisible();
+});
+
+test("a guest's own list and its posters are there without a network", async ({
+  page,
+  context,
+  link,
+}) => {
+  await stub(context, link);
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      "dropdate:guest-saves:v1",
+      JSON.stringify({
+        v: 1,
+        items: [
+          {
+            tmdbId: 9,
+            mediaType: "movie",
+            title: "Гостьовий фільм",
+            status: "upcoming",
+            nextRelease: "2099-07-01",
+            posterUrl: "https://image.tmdb.org/t/p/w500/dune.png",
+            listTypes: ["watchlist"],
+            at: Date.now(),
+          },
+        ],
+      }),
+    ),
+  );
+  await page.goto("/changelog");
+  await expect
+    .poll(async () => (await cached(page))["dd-posters-v1"])
+    .toEqual([POSTER]);
+  await setNetwork(context, link, false);
+  await page.goto("/saved");
+  await expect(heading(page)).toHaveText("Немає мережі");
+  await expect(page.getByText("Гостьовий фільм")).toBeVisible();
+});
+
+test("a new release replaces the cache of the old one", async ({
+  page,
+  context,
+  link,
+}) => {
+  await stub(context, link);
+  await page.goto("/changelog");
+  const shells = async () =>
+    Object.keys(await cached(page)).filter((name) => name.includes("shell"));
+  await expect.poll(async () => (await shells()).length).toBe(1);
+  const old = await shells();
+
+  await page.evaluate(() =>
+    navigator.serviceWorker.register("/sw.js?build=next", {
+      updateViaCache: "none",
+    }),
+  );
+  await expect.poll(shells).toEqual(["dd-shell-next"]);
+  expect(old).not.toEqual(["dd-shell-next"]);
 });

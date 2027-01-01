@@ -105,6 +105,7 @@ const toAuthResult = (payload: AuthPayload | null): AuthResult | null => {
 };
 
 let refreshInFlight: Promise<void> | null = null;
+let logoutInFlight: Promise<boolean> | null = null;
 let sessionGeneration = 0;
 let cancelRecovery: (() => void) | null = null;
 
@@ -249,35 +250,47 @@ const useAuthStore = create<AuthStore>((set, get) => ({
     set({ user: result.user, accessToken: result.accessToken });
     return { status: "ok" as const };
   },
-  logout: async () => {
+  logout: () => {
+    if (logoutInFlight) return logoutInFlight;
     sessionGeneration += 1;
     set({ logoutFailed: false });
-    let ended = false;
-    try {
-      const { status } = await webApi.post(
-        "/api/auth/logout",
-        {},
-        {
-          headers: { "content-type": "application/json" },
-          validateStatus: () => true,
-        },
-      );
-      // 401 and 403: there is no session left to end.
-      ended = (status >= 200 && status < 300) || status === 401 || status === 403;
-    } catch {
-      // No answer: the session cookie may still be valid.
-    }
-    if (!ended) {
-      // Only the server can drop the cookie; a guest view would be a lie.
-      set({ logoutFailed: true });
-      return false;
-    }
-    clearOfflineList();
-    set({ user: null, accessToken: null });
-    if (typeof window !== "undefined") {
-      window.dispatchEvent(new Event("saved:clear"));
-    }
-    return true;
+    // A refresh and a sign-out must not overlap: the refresh answer carries a new
+    // session cookie, which would outlive the session that is being ended.
+    const pendingRefresh = refreshInFlight;
+    logoutInFlight = (async () => {
+      let ended = false;
+      await pendingRefresh?.catch(() => {});
+      try {
+        const { status } = await webApi.post(
+          "/api/auth/logout",
+          {},
+          {
+            headers: { "content-type": "application/json" },
+            validateStatus: () => true,
+          },
+        );
+        // 401 and 403: there is no session left to end.
+        ended = (status >= 200 && status < 300) || status === 401 || status === 403;
+      } catch {
+        // No answer: the session cookie may still be valid.
+      }
+      if (!ended) {
+        // Only the server can drop the cookie; a guest view would be a lie.
+        set({ logoutFailed: true });
+        return false;
+      }
+      // Drops the refresh that has been waiting for this.
+      sessionGeneration += 1;
+      clearOfflineList();
+      set({ user: null, accessToken: null });
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new Event("saved:clear"));
+      }
+      return true;
+    })().finally(() => {
+      logoutInFlight = null;
+    });
+    return logoutInFlight;
   },
   refresh: () => {
     // Multiple requests can discover expiry together. Rotate the refresh
@@ -287,6 +300,10 @@ const useAuthStore = create<AuthStore>((set, get) => ({
     refreshInFlight = (async () => {
       if (get().isVerifyRoute) {
         return;
+      }
+      if (logoutInFlight) {
+        await logoutInFlight;
+        if (generation !== sessionGeneration) return;
       }
 
       let response;

@@ -90,7 +90,7 @@ function load({
     Object.fromEntries(
       [...stores].map(([name, entries]) => [name, [...entries.keys()]]),
     );
-  return { stores, self, fetch, dispatch, respond, stored, handlers };
+  return { stores, caches, self, fetch, dispatch, respond, stored, handlers };
 }
 
 const posters = (worker: ReturnType<typeof load>, urls: unknown[]) =>
@@ -245,5 +245,25 @@ describe("service worker", () => {
     expect(worker.self.registration.unregister).toHaveBeenCalled();
     expect(worker.handlers.fetch).toBeUndefined();
     expect(worker.handlers.message).toBeUndefined();
+  });
+
+  it("does not take what a redirect led to for a file or a poster", async () => {
+    const redirected = (body: string) =>
+      Object.defineProperty(new Response(body), "redirected", { value: true });
+    const worker = load({
+      network: async (url) =>
+        url === "/offline" ? new Response(HTML) : redirected("<html>"),
+    });
+    await expect(worker.dispatch("install")).rejects.toThrow("cannot cache");
+    await posters(worker, [POSTER(1)]);
+    expect(Object.values(worker.stored()).flat()).toEqual([]);
+  });
+
+  it("goes to the network when the browser's storage is broken", async () => {
+    const worker = load();
+    worker.caches.open.mockRejectedValue(new Error("UnknownError"));
+    for (const url of [`/_next/${JS}`, POSTER(1)]) {
+      expect(await (await worker.respond(url))!.text()).toBe("file");
+    }
   });
 });

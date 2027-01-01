@@ -1015,7 +1015,7 @@ body:has(.page--world) .site-footer {
   justify-content: flex-start;
   gap: 14px;
   position: sticky;
-  top: 6px;
+  top: calc(6px + var(--offline-strip, 0px));
   z-index: 2;
   border: 1px solid var(--border);
   border-radius: 16px;

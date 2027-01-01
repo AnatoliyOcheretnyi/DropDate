@@ -123,10 +123,10 @@ describe("authenticated discovery requests after session expiry", () => {
       refresh = auth.current.refresh();
     });
     vi.mocked(webApi.post).mockResolvedValueOnce({ status: 204, data: {} });
-    await act(() => auth.current.logout());
     await act(async () => {
+      const leaving = auth.current.logout();
       resolveRefresh(payload("late-token"));
-      await refresh;
+      await Promise.all([refresh, leaving]);
     });
     expect(auth.current.user).toBeNull();
     expect(auth.current.accessToken).toBeNull();
@@ -320,6 +320,65 @@ describe("the offline list follows the session", () => {
     vi.mocked(webApi.post).mockResolvedValueOnce({ status: 204, data: {} });
     await act(() => auth.current.logout());
     expect(stored()).toBeNull();
+  });
+
+  const held = () => {
+    const sent: string[] = [];
+    const answers: Record<string, (value: unknown) => void> = {};
+    vi.mocked(webApi.post).mockImplementation((url) => {
+      sent.push(String(url));
+      return new Promise((resolve) => (answers[String(url)] = resolve));
+    });
+    return { sent, answers };
+  };
+
+  // The answer to a refresh sets a cookie, so none may be on its way together
+  // with a sign-out: the browser would be signed in again after a reload.
+  it("sends no refresh that is asked for during a sign-out", async () => {
+    const auth = await signIn();
+    const { sent, answers } = held();
+    await act(async () => {
+      const leaving = auth.current.logout();
+      const late = auth.current.refresh();
+      await vi.waitFor(() => expect(sent).toEqual(["/api/auth/logout"]));
+      answers["/api/auth/logout"]({ status: 204, data: {} });
+      await Promise.all([leaving, late]);
+    });
+    expect(sent).toEqual(["/api/auth/logout"]);
+    expect(auth.current.user).toBeNull();
+    expect(stored()).toBeNull();
+  });
+
+  it("signs out only after a refresh on its way has been answered", async () => {
+    const auth = await signIn();
+    const { sent, answers } = held();
+    await act(async () => {
+      const early = auth.current.refresh();
+      const leaving = auth.current.logout();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(sent).toEqual(["/api/auth/refresh"]);
+      answers["/api/auth/refresh"](payload("rotated-token"));
+      await vi.waitFor(() => expect(sent).toContain("/api/auth/logout"));
+      answers["/api/auth/logout"]({ status: 204, data: {} });
+      await Promise.all([early, leaving]);
+    });
+    expect(auth.current.user).toBeNull();
+    expect(stored()).toBeNull();
+  });
+
+  it("refreshes after a sign-out that got no answer", async () => {
+    const auth = await signIn();
+    vi.mocked(webApi.post)
+      .mockRejectedValueOnce(new Error("Network Error"))
+      .mockResolvedValueOnce(payload("fresh-token"));
+    await act(async () => {
+      const leaving = auth.current.logout();
+      const late = auth.current.refresh();
+      expect(await leaving).toBe(false);
+      await late;
+    });
+    expect(auth.current.accessToken).toBe("fresh-token");
+    expect(stored()).toMatchObject({ userId: "u1" });
   });
 
   it.each([401, 403])("goes when a refresh is answered %s", async (status) => {

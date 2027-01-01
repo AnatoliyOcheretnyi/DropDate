@@ -180,11 +180,19 @@ a {
   animation: route-state-spin 0.8s linear infinite;
 }
 
-/* A thin strip on top. It takes no clicks: the header under it stays usable. */
+/* A thin strip on top; the page and its sticky header move down by its height. */
+body:has(.offline-notice) {
+  --offline-strip: calc(1.65rem + env(safe-area-inset-top));
+  padding-top: var(--offline-strip);
+}
+body:has(.offline-notice) .site-header {
+  top: var(--offline-strip);
+}
 .offline-notice {
   position: fixed;
   z-index: 10000;
   inset: 0 0 auto;
+  min-height: var(--offline-strip);
   padding: calc(0.25rem + env(safe-area-inset-top)) 0.75rem 0.25rem;
   border-bottom: 1px solid rgba(255, 199, 106, 0.45);
   background: rgba(20, 15, 8, 0.96);

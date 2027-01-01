@@ -225,7 +225,8 @@ export function useSavedReleases() {
     if (user?.id && savedRemoteQuery.data) {
       writeOfflineList(user.id, savedRemoteQuery.data);
     }
-  }, [user?.id, savedRemoteQuery.data]);
+    // A new token too: another tab's ended session may have taken the list away.
+  }, [user?.id, accessToken, savedRemoteQuery.data]);
 
   const savedById = useMemo(() => {
     const index = new Map<string, SavedRelease>();

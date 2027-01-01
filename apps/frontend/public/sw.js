@@ -37,7 +37,7 @@ async function precache() {
   await Promise.all(
     files.map(async (url) => {
       const file = await fetch(url, { credentials: "omit" });
-      if (file.status !== 200) throw new Error(`cannot cache ${url}`);
+      if (file.status !== 200 || file.redirected) throw new Error(`cannot cache ${url}`);
       await cache.put(url, file);
     }),
   );
@@ -45,8 +45,13 @@ async function precache() {
 }
 
 async function fromCache(name, request) {
-  const cache = await caches.open(name);
-  return cache.match(request, { ignoreVary: true });
+  try {
+    const cache = await caches.open(name);
+    return await cache.match(request, { ignoreVary: true });
+  } catch {
+    // Broken storage must not cost the site its scripts while online.
+    return undefined;
+  }
 }
 
 self.addEventListener("install", (event) => {
@@ -128,7 +133,7 @@ async function syncPosters(urls, mine) {
         cache: "reload",
       });
       if (mine !== generation) return;
-      if (poster.ok) await cache.put(url, poster);
+      if (poster.ok && !poster.redirected) await cache.put(url, poster);
     } catch {
       // One poster, or a full quota, must not cost the others.
     }

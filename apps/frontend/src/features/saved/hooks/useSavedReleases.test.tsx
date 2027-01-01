@@ -545,4 +545,21 @@ describe("the list kept for offline use", () => {
     await idle();
     await waitFor(() => expect(kept().items).toEqual([]));
   });
+
+  it("comes back with the next token after another tab took it away", async () => {
+    await loaded(["watchlist"]);
+    await waitFor(() => expect(kept()?.items).toHaveLength(1));
+    localStorage.removeItem("dropdate:offline-list:v1");
+
+    vi.mocked(webApi.post).mockResolvedValueOnce({
+      status: 200,
+      data: {
+        accessToken: "next-token",
+        user: { id: "viewer", email: "viewer@example.com" },
+      },
+    });
+    const auth = renderHook(() => useAuth()).result;
+    await act(() => auth.current.refresh());
+    await waitFor(() => expect(kept()?.items).toHaveLength(1));
+  });
 });
