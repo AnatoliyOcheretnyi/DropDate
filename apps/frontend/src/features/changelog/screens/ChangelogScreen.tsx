@@ -5,6 +5,8 @@ import { AppPageShell } from "../../../widgets/AppPageShell";
 import { useSavedReleases } from "../../saved/hooks/useSavedReleases";
 import { changelogEntries } from "../data/releases";
 
+const OPEN_BY_DEFAULT_COUNT = 3;
+
 export function ChangelogScreen() {
   const router = useRouter();
   const { savedCount } = useSavedReleases();
@@ -21,57 +23,53 @@ export function ChangelogScreen() {
       >
         <section className="changelog-page">
           <div className="changelog-hero">
-            <p className="eyebrow">Що нового</p>
-            <h1>Changelog DropDate</h1>
+            <p className="eyebrow">Оновлення DropDate</p>
+            <h1>Що нового</h1>
             <p>
-              Тут зібрані зміни по веб-версії DropDate: що реально з’явилося в
-              продукті, без технічних bump-ів, які нічого не змінювали для
-              користувача.
+              Тут зібрано, що змінилося на сайті DropDate — лише те, що
+              помітно для тебе.
             </p>
           </div>
 
           <div className="changelog-list">
-            {changelogEntries.map((entry) => (
-              <article key={entry.version} className="changelog-card">
-                <div className="changelog-card__head">
-                  <div>
-                    <p className="changelog-card__date">{entry.releasedAt}</p>
-                    <h2>{entry.version}</h2>
-                    <strong>{entry.title}</strong>
-                  </div>
-                  <div className="changelog-card__versions">
-                    {entry.frontendVersion ? (
-                      <span>Frontend {entry.frontendVersion}</span>
+            {changelogEntries.map((entry, index) => {
+              const items = [...entry.frontend, ...entry.backend];
+              const isOpenByDefault = index < OPEN_BY_DEFAULT_COUNT;
+
+              return (
+                <details
+                  key={entry.version}
+                  className="changelog-card"
+                  open={isOpenByDefault}
+                >
+                  <summary className="changelog-card__summary-toggle">
+                    <div className="changelog-card__head">
+                      <p className="changelog-card__date">{entry.releasedAt}</p>
+                      <h2>{entry.title}</h2>
+                      <span className="changelog-card__version">
+                        {entry.version}
+                      </span>
+                    </div>
+                    <span
+                      className="changelog-card__chevron"
+                      aria-hidden="true"
+                    />
+                  </summary>
+
+                  <div className="changelog-card__body">
+                    <p className="changelog-card__summary">{entry.summary}</p>
+
+                    {items.length > 0 ? (
+                      <ul className="changelog-card__items">
+                        {items.map((item) => (
+                          <li key={item}>{item}</li>
+                        ))}
+                      </ul>
                     ) : null}
-                    {entry.backendVersion ? (
-                      <span>Backend {entry.backendVersion}</span>
-                    ) : null}
                   </div>
-                </div>
-
-                <p className="changelog-card__summary">{entry.summary}</p>
-
-                <div className="changelog-card__grid">
-                  <section className="changelog-section">
-                    <p className="trend-kicker">Frontend</p>
-                    <ul>
-                      {entry.frontend.map((item) => (
-                        <li key={item}>{item}</li>
-                      ))}
-                    </ul>
-                  </section>
-
-                  <section className="changelog-section">
-                    <p className="trend-kicker">Backend</p>
-                    <ul>
-                      {entry.backend.map((item) => (
-                        <li key={item}>{item}</li>
-                      ))}
-                    </ul>
-                  </section>
-                </div>
-              </article>
-            ))}
+                </details>
+              );
+            })}
           </div>
         </section>
       </AppPageShell>
