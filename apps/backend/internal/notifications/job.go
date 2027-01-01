@@ -83,6 +83,8 @@ func (n *ReleaseNotifier) runOnce(ctx context.Context) {
 
 	now := time.Now().UTC()
 	cache := make(map[string]release.Details)
+	// The day each followed film opens, asked once per run.
+	premieres := make(map[string]string)
 	for _, item := range items {
 		key := fmt.Sprintf("%d:%s", item.TMDBID, item.MediaType)
 		details, ok := cache[key]
@@ -92,9 +94,10 @@ func (n *ReleaseNotifier) runOnce(ctx context.Context) {
 				continue
 			}
 			cache[key] = details
+			premieres[key] = n.releases.InCinemas(ctx, details).ReleaseDate
 		}
 
-		input, ok := buildNotificationInput(item, details, now)
+		input, ok := buildNotificationInput(item, details, premieres[key], now)
 		if !ok {
 			continue
 		}
@@ -102,11 +105,19 @@ func (n *ReleaseNotifier) runOnce(ctx context.Context) {
 			n.logger.Printf("notifications: insert failed for %s: %v", key, err)
 		}
 	}
-	n.runPeople(ctx, now)
+	n.runPeople(ctx, now, premieres)
 	n.logger.Printf("notifications job finished: checked=%d", len(items))
 }
 
-func (n *ReleaseNotifier) runPeople(ctx context.Context, now time.Time) {
+// A followed person's film is asked about when its general date is this close:
+// a filmography is too long to ask about whole. A date the run already knows is
+// used whatever the film's age.
+const (
+	personFilmYearsBack  = 2
+	personFilmYearsAhead = 1
+)
+
+func (n *ReleaseNotifier) runPeople(ctx context.Context, now time.Time, premieres map[string]string) {
 	if n.people == nil {
 		return
 	}
@@ -129,14 +140,35 @@ func (n *ReleaseNotifier) runPeople(ctx context.Context, now time.Time) {
 			if credit.Role != follow.Role || credit.ReleaseDate == "" {
 				continue
 			}
-			releaseDate, err := time.Parse(time.DateOnly, credit.ReleaseDate)
-			if err != nil || releaseDate.After(now) || releaseDate.Before(now.AddDate(0, 0, -7)) {
+			general, err := time.Parse(time.DateOnly, credit.ReleaseDate)
+			if err != nil {
+				continue
+			}
+			releaseDate := general
+			if credit.MediaType == "movie" {
+				key := fmt.Sprintf("%d:%s", credit.TMDBID, credit.MediaType)
+				premiere, ok := premieres[key]
+				if !ok {
+					if general.Before(now.AddDate(-personFilmYearsBack, 0, 0)) || general.After(now.AddDate(personFilmYearsAhead, 0, 0)) {
+						continue
+					}
+					premiere = n.releases.InCinemas(ctx, release.Details{
+						ID: credit.TMDBID, MediaType: credit.MediaType, ReleaseDate: credit.ReleaseDate,
+					}).ReleaseDate
+					premieres[key] = premiere
+				}
+				if releaseDate, err = time.Parse(time.DateOnly, premiere); err != nil {
+					continue
+				}
+			}
+			if releaseDate.After(now) || releaseDate.Before(now.AddDate(0, 0, -7)) {
 				continue
 			}
 			_, err = n.events.CreateIfMissing(ctx, CreateInput{
 				UserID: follow.UserID, TMDBID: credit.TMDBID, MediaType: credit.MediaType,
 				Title: credit.Title, EventType: "person_release",
-				EventKey:    fmt.Sprintf("person:%d:%s:%s", follow.PersonID, follow.Role, releaseDate.Format(time.DateOnly)),
+				// By the general date, for the same reason as movieEventKey.
+				EventKey:    fmt.Sprintf("person:%d:%s:%s", follow.PersonID, follow.Role, general.Format(time.DateOnly)),
 				ReleaseDate: &releaseDate, PosterURL: credit.PosterURL,
 			})
 			if err != nil {
@@ -149,6 +181,7 @@ func (n *ReleaseNotifier) runPeople(ctx context.Context, now time.Time) {
 func buildNotificationInput(
 	item saved.FollowItem,
 	details release.Details,
+	premiere string,
 	now time.Time,
 ) (CreateInput, bool) {
 	title := details.Title
@@ -166,7 +199,7 @@ func buildNotificationInput(
 
 	date := details.LastAirDate
 	if item.MediaType == "movie" {
-		date = details.ReleaseDate
+		date = premiere
 	}
 	releaseDate, err := time.Parse(time.DateOnly, date)
 	today := now.UTC().Truncate(24 * time.Hour)
@@ -181,7 +214,7 @@ func buildNotificationInput(
 			MediaType:   item.MediaType,
 			Title:       title,
 			EventType:   "movie_release",
-			EventKey:    fmt.Sprintf("movie:%s", releaseDate.Format("2006-01-02")),
+			EventKey:    movieEventKey(details.ReleaseDate, releaseDate),
 			ReleaseDate: &releaseDate,
 			PosterURL:   poster,
 			BackdropURL: backdrop,
@@ -222,4 +255,14 @@ func buildNotificationInput(
 		PosterURL:     poster,
 		BackdropURL:   backdrop,
 	}, true
+}
+
+// movieEventKey names the event by the general date, as the notifications that
+// are already stored do: by the premiere date a film announced before would be
+// announced again.
+func movieEventKey(general string, premiere time.Time) string {
+	if _, err := time.Parse(time.DateOnly, general); err != nil {
+		general = premiere.Format(time.DateOnly)
+	}
+	return "movie:" + general
 }
