@@ -128,6 +128,11 @@ export function CalendarScreen() {
   const view: CalendarView | undefined =
     asked === "all" || asked === "my" ? asked : defaultView;
 
+  const isPhone = useSyncExternalStore(
+    subscribeToWidth,
+    isPhoneWidth,
+    isPhoneOnServer
+  );
   const {
     mode,
     setMode,
@@ -148,12 +153,7 @@ export function CalendarScreen() {
     focusDay,
     focusedKey,
     premieres,
-  } = useCalendarReleases(view ?? "my");
-  const isPhone = useSyncExternalStore(
-    subscribeToWidth,
-    isPhoneWidth,
-    isPhoneOnServer
-  );
+  } = useCalendarReleases(view ?? "my", isPhone ? "week" : "month");
 
   const choose = (next: CalendarView) => {
     const params = new URLSearchParams(searchParams.toString());
@@ -332,16 +332,26 @@ export function CalendarScreen() {
               <>
                 <h1>Мої підписки за датами</h1>
                 <p>
-                  Усе, за чим ти стежиш, розкладено по днях — щоб не пропустити
-                  жодної прем&apos;єри чи нової серії.
+                  <span className="calendar-hero-lead--desktop">
+                    Усе, за чим ти стежиш, розкладено по днях — щоб не пропустити
+                    жодної прем&apos;єри чи нової серії.
+                  </span>
+                  <span className="calendar-hero-lead--phone">
+                    Усе, за чим ти стежиш, по днях.
+                  </span>
                 </p>
               </>
             ) : (
               <>
                 <h1>Прем&apos;єри за датами</h1>
                 <p>
-                  Нові фільми, серіали та сезони по днях. Натисни «Нагадати»,
-                  щоб не пропустити своє.
+                  <span className="calendar-hero-lead--desktop">
+                    Нові фільми, серіали та сезони по днях. Натисни «Нагадати»,
+                    щоб не пропустити своє.
+                  </span>
+                  <span className="calendar-hero-lead--phone">
+                    Тисни «Нагадати» — не пропустиш.
+                  </span>
                 </p>
               </>
             )}

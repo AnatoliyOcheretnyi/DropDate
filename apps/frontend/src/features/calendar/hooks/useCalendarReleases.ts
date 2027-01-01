@@ -88,10 +88,17 @@ const startOfMonth = (date: Date) =>
 const capitalize = (value: string) =>
   value.length === 0 ? value : value[0].toUpperCase() + value.slice(1);
 
-export function useCalendarReleases(view: CalendarView = "my") {
+export function useCalendarReleases(
+  view: CalendarView = "my",
+  defaultMode: CalendarMode = "month"
+) {
   const { saved, savedCount, isReady, isRemoteReady } = useSavedReleases();
   const { user, accessToken, isLoading } = useAuth();
-  const [mode, setMode] = useState<CalendarMode>("month");
+  const [chosenMode, setChosenMode] = useState<CalendarMode | null>(null);
+  const mode = chosenMode ?? defaultMode;
+  const setMode = useCallback((next: CalendarMode) => {
+    setChosenMode(next);
+  }, []);
   const [anchor, setAnchor] = useState<Date>(() => startOfToday());
   // The day picked in the month grid.
   const [focusedKey, setFocusedKey] = useState<string | null>(null);
@@ -418,7 +425,7 @@ export function useCalendarReleases(view: CalendarView = "my") {
   }, []);
 
   const focusDay = useCallback((date: Date) => {
-    setMode("week");
+    setChosenMode("week");
     setAnchor(startOfDay(date));
     setFocusedKey(toDateKey(date));
   }, []);

@@ -36,6 +36,10 @@
   color: var(--text-muted);
 }
 
+.calendar-hero-lead--phone {
+  display: none;
+}
+
 .calendar-hero-side {
   display: flex;
   gap: 0.75rem;
@@ -629,12 +633,13 @@
 .calendar-agenda__earlier[open] {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: 0.35rem;
 }
 
 .calendar-agenda h2 {
   margin: 0;
-  font-size: 0.95rem;
+  font-size: 0.85rem;
+  line-height: 1.2;
   color: var(--text-muted);
 }
 
@@ -689,25 +694,41 @@
 .calendar-agenda ul {
   display: flex;
   flex-direction: column;
-  gap: 0.6rem;
+  gap: 0.25rem;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
+.calendar-agenda__more {
+  width: 100%;
+  min-height: 44px;
+  padding: 0.35rem 1rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 0.7rem;
+  background: transparent;
+  color: var(--accent-strong);
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
 .calendar-row {
   display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  padding: 0.6rem;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.125rem 0.45rem;
   border: 1px solid var(--border);
-  border-radius: 0.9rem;
+  border-radius: 0.7rem;
   background: var(--card-bg);
+  min-width: 0;
 }
 
 .calendar-row__link {
   display: flex;
-  gap: 0.75rem;
+  align-items: center;
+  flex: 1;
+  gap: 0.4rem;
   min-width: 0;
   text-decoration: none;
 }
@@ -715,14 +736,15 @@
 .calendar-row__poster {
   position: relative;
   flex-shrink: 0;
-  width: 64px;
-  height: 96px;
+  width: 30px;
+  height: 45px;
   display: grid;
   place-items: center;
   overflow: hidden;
-  border-radius: 0.5rem;
+  border-radius: 0.35rem;
   background: rgba(255, 255, 255, 0.08);
   color: var(--text-muted);
+  font-size: 0.85rem;
 }
 
 .calendar-row__poster img {
@@ -733,22 +755,47 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 0.25rem;
+  flex: 1;
+  gap: 0.05rem;
   min-width: 0;
 }
 
 .calendar-row__title {
+  font-size: 0.8rem;
   font-weight: 600;
+  line-height: 1.15;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
   overflow-wrap: anywhere;
 }
 
+.calendar-row__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.1rem 0.35rem;
+  min-width: 0;
+}
+
 .calendar-row__kind {
-  font-size: 0.85rem;
+  font-size: 0.7rem;
+  line-height: 1.15;
   color: var(--text-muted);
 }
 
+.calendar-row .calendar-own {
+  font-size: 0.68rem;
+  line-height: 1.15;
+}
+
 .calendar-row .calendar-remind {
-  align-self: stretch;
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 0 0.55rem;
+  font-size: 0.78rem;
+  white-space: nowrap;
 }
 
 /* Responsive -------------------------------------------------------------- */
@@ -768,8 +815,78 @@
 }
 
 @media (max-width: 620px) {
+  main.page--calendar {
+    gap: 0.75rem;
+  }
+
+  .calendar {
+    gap: 0.5rem;
+  }
+
+  .calendar-hero {
+    padding: 0.5rem 0.85rem;
+    border-radius: 1.05rem;
+    gap: 0.45rem;
+  }
+
+  .calendar-hero-copy {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .calendar-hero-copy .eyebrow {
+    display: none;
+  }
+
+  .calendar-hero-copy h1 {
+    margin: 0;
+    font-size: 1.15rem;
+    line-height: 1.15;
+  }
+
+  .calendar-hero-copy p:not(.eyebrow) {
+    margin: 0.15rem 0 0;
+    max-width: 100%;
+    font-size: 0.8rem;
+    line-height: 1.25;
+  }
+
+  .calendar-hero-lead--desktop {
+    display: none;
+  }
+
+  .calendar-hero-lead--phone {
+    display: inline;
+  }
+
+  .calendar-hero-side {
+    width: 100%;
+    gap: 0.4rem;
+  }
+
+  .calendar-stat {
+    min-width: 0;
+    flex: 1;
+    padding: 0.35rem 0.65rem;
+    border-radius: 0.75rem;
+    flex-direction: row;
+    align-items: baseline;
+    justify-content: center;
+    gap: 0.35rem;
+  }
+
+  .calendar-stat strong {
+    font-size: 1rem;
+  }
+
+  .calendar-mode {
+    padding: 0.15rem;
+    gap: 0.15rem;
+  }
+
   .calendar-toolbar {
     justify-content: center;
+    gap: 0.4rem;
   }
 
   /* The arrows, the period and «Сьогодні» do not fit one row at 320px. */
@@ -778,4 +895,14 @@
     justify-content: center;
   }
 
+  .calendar-summary {
+    margin: -0.15rem 0 0;
+    font-size: 0.8rem;
+    line-height: 1.2;
+  }
+
+  .calendar-agenda,
+  .calendar-agenda__day {
+    gap: 0.35rem;
+  }
 }

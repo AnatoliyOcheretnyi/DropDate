@@ -231,6 +231,16 @@ it("lists the days on a phone and saves a guest's reminder", async () => {
   show();
 
   const title = await screen.findByText("Серіал року");
+  expect(screen.getByRole("tab", { name: "Тиждень" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  expect(
+    screen.getByText("Тисни «Нагадати» — не пропустиш."),
+  ).toBeInTheDocument();
+  expect(mocks.premieres).toHaveBeenCalledWith(
+    "/api/premieres?from=2027-01-11&to=2027-01-17&type=all",
+  );
   const row = title.closest("li")!;
   expect(within(row).getByText("Сезон 3")).toBeInTheDocument();
   expect(screen.getByText(/Сьогодні тут тихо/)).toBeInTheDocument();
@@ -287,6 +297,59 @@ it.each([
   expect(readGuestSaves()[0].nextRelease).toBe(after);
   fireEvent.click(within(dialog).getByRole("button", { name: "Готово" }));
   expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+it("keeps the person's mode choice on a phone after switching to month", async () => {
+  phone = true;
+  show();
+
+  await screen.findByText("Прем’єра");
+  expect(screen.getByRole("tab", { name: "Тиждень" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  fireEvent.click(screen.getByRole("tab", { name: "Місяць" }));
+  expect(screen.getByRole("tab", { name: "Місяць" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await waitFor(() =>
+    expect(mocks.premieres).toHaveBeenCalledWith(
+      "/api/premieres?from=2026-12-28&to=2027-01-31&type=all",
+    ),
+  );
+});
+
+it("shows up to three premieres per day on a phone and expands the rest", async () => {
+  phone = true;
+  const friday = Array.from({ length: 5 }, (_, index) => ({
+    ...film,
+    id: 100 + index,
+    title: `Фільм ${index + 1}`,
+    releaseDate: "2027-01-15",
+  }));
+  const saturday = [
+    { ...film, id: 201, title: "Субота 1", releaseDate: "2027-01-16" },
+    { ...film, id: 202, title: "Субота 2", releaseDate: "2027-01-16" },
+  ];
+  mocks.premieres.mockImplementation(answer([...friday, ...saturday]));
+  show();
+
+  expect(await screen.findByText("Фільм 1")).toBeInTheDocument();
+  expect(screen.getByText("Фільм 2")).toBeInTheDocument();
+  expect(screen.getByText("Фільм 3")).toBeInTheDocument();
+  expect(screen.queryByText("Фільм 4")).toBeNull();
+  expect(screen.queryByText("Фільм 5")).toBeNull();
+  expect(screen.getByText("Субота 1")).toBeInTheDocument();
+  expect(screen.getByText("Субота 2")).toBeInTheDocument();
+
+  const more = screen.getByRole("button", { name: "Ще 2" });
+  expect(more).toHaveAttribute("aria-expanded", "false");
+  fireEvent.click(more);
+
+  expect(screen.getByText("Фільм 4")).toBeInTheDocument();
+  expect(screen.getByText("Фільм 5")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Ще 2" })).toBeNull();
 });
 
 it("an account's title takes the premiere's date at once", async () => {
