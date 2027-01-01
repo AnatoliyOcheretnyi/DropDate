@@ -3125,3 +3125,124 @@ button.duel__challenge:hover {
 .wheel .games-head h1 { font-size: clamp(1.8rem, 3vw, 2.4rem); line-height: 1.1; }
 .wheel .games-lead { max-width: none; font-size: 1rem; }
 .wheel-filters { margin-top: .75rem; }
+
+/* ---- Кадр дня (/games/frame) ---- */
+.framegame {
+  width: 100%;
+  max-width: 720px;
+  min-width: 0;
+  margin: 0 auto;
+  overflow-wrap: anywhere;
+}
+.framegame button { min-height: 44px; min-width: 44px; }
+.framegame__frame {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 1rem;
+  background: var(--dd-surface-2);
+  container-type: inline-size;
+}
+.framegame__frame img {
+  object-fit: cover;
+  filter: blur(var(--frame-blur));
+  transform: scale(var(--frame-zoom));
+  transition: filter 0.5s ease, transform 0.5s ease;
+}
+.framegame .eyebrow { color: var(--dd-muted); opacity: 1; }
+.framegame__attempt,
+.framegame__countdown,
+.framegame__note { color: var(--dd-muted); }
+.framegame__hints,
+.framegame__guesses,
+.framegame__distribution {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+.framegame__hints li {
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--dd-border-strong);
+  border-radius: 0.75rem;
+}
+.framegame__field label { display: block; margin-bottom: 0.4rem; font-weight: 700; }
+.framegame__field input {
+  width: 100%;
+  min-height: 48px;
+  padding: 0.6rem 0.9rem;
+  border: 1px solid var(--dd-faint);
+  border-radius: 0.75rem;
+  background: var(--dd-surface-1);
+  color: var(--dd-text);
+  font-size: 1rem;
+}
+.framegame__field input::placeholder { color: var(--dd-muted); }
+.framegame__field ul {
+  margin: 0.4rem 0 0;
+  padding: 0.3rem;
+  border: 1px solid var(--dd-border-strong);
+  border-radius: 0.75rem;
+  background: var(--dd-surface-1);
+  list-style: none;
+}
+.framegame__field ul[hidden] { display: none; }
+.framegame__field li {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0.35rem 0.6rem;
+  border-radius: 0.5rem;
+  cursor: pointer;
+  scroll-margin-bottom: calc(var(--mobile-nav-space, 0px) + 0.5rem);
+}
+.framegame__field li small { color: var(--dd-muted); }
+.framegame__field li:hover,
+.framegame__field li[aria-selected="true"] {
+  background: var(--dd-surface-2);
+  box-shadow: inset 0 0 0 2px var(--dd-accent);
+}
+.framegame__guesses { margin-top: 1rem; }
+.framegame__guesses li {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.6rem 0.8rem;
+  border-radius: 0.75rem;
+  background: var(--dd-surface-1);
+}
+.framegame__guesses strong { flex-shrink: 0; color: #fca5a5; }
+.framegame__guesses .is-hit strong { color: var(--dd-accent); }
+.framegame__result h2 { margin: 1rem 0 0.4rem; }
+.framegame__countdown strong { color: var(--dd-text); font-variant-numeric: tabular-nums; }
+.framegame__streaks { display: flex; flex-wrap: wrap; gap: 1.5rem; margin: 1.25rem 0; }
+.framegame__streaks dt { color: var(--dd-muted); }
+.framegame__streaks dd { margin: 0; font-size: 1.8rem; font-weight: 800; }
+.framegame__distribution li {
+  display: grid;
+  grid-template-columns: 6.5rem minmax(0, 1fr) 2.5rem;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+}
+.framegame__distribution i { height: 0.6rem; border-radius: 999px; background: var(--dd-surface-2); }
+.framegame__distribution b { display: block; height: 100%; border-radius: inherit; background: var(--dd-accent); }
+.framegame__distribution strong { text-align: right; }
+.framegame__retry {
+  padding: 0.6rem 1.2rem;
+  border: 1px solid var(--dd-border-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--dd-text);
+  cursor: pointer;
+}
+.games-share__error { display: block; margin-top: 0.5rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.games-shell:has(.framegame) .games-back { min-height: 44px; }
+@media (max-width: 480px) {
+  .games-shell:has(.framegame) { padding: 1rem 0.75rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .framegame__frame img { transition: none; }
+}

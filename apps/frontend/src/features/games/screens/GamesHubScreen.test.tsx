@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { GamesHubScreen } from "./GamesHubScreen";
 
@@ -15,7 +15,13 @@ vi.mock("../../saved/hooks/useSavedReleases", () => ({ useSavedReleases: () => (
 vi.mock("../hooks/useGamePosters", () => ({ useGamePosters: () => ({ backdrop: undefined, sliceFor: () => [] }) }));
 vi.mock("../hooks/useGameStats", () => ({ useAllGameStats: () => ({}) }));
 vi.mock("../components/GameShell", () => ({ GameShell: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
-vi.mock("../components/GameHubCard", () => ({ GameHubCard: () => null }));
+const cards = vi.hoisted(() => [] as { title: string; meta: string }[]);
+vi.mock("../components/GameHubCard", () => ({
+  GameHubCard: (props: { title: string; meta: string }) => {
+    cards.push(props);
+    return null;
+  },
+}));
 vi.mock("../components/DailyBanner", () => ({ DailyBanner: () => null }));
 vi.mock("../components/GameLeaderboard", () => ({ GameLeaderboard: () => null }));
 vi.mock("../../profile/components/StatRow", () => ({ StatRow: () => null }));
@@ -62,5 +68,96 @@ describe("games hub duels", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Не вдалося створити виклик. Спробуй ще раз.");
     expect(screen.getByRole("button", { name: /@anna\.kino/ })).toHaveAttribute("aria-pressed", "true");
     expect(fetchMock.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(1);
+  });
+});
+
+describe("games hub order", () => {
+  it.each(["timer", "visibility"])("drops yesterday's result after 00:00 UTC (%s)", async (way) => {
+    vi.useFakeTimers({ now: new Date("2027-01-01T23:59:50Z") });
+    const card = {
+      tmdbId: 7,
+      mediaType: "movie",
+      title: "Амелі",
+      year: "2001",
+      releaseDate: "2001-04-25",
+      backdropUrl: "https://image.tmdb.org/t/p/w780/abc.jpg",
+      genres: ["Комедія"],
+    };
+    const round = { day: "2027-01-01", card, guesses: [{ tmdbId: 7, title: "Амелі" }], status: "won" };
+    localStorage.setItem("dropdate.games.frame.v1", JSON.stringify({ version: 1, round }));
+    const meta = () => cards.filter((item) => item.title === "Кадр дня").at(-1)?.meta;
+    const view = render(
+      <QueryClientProvider client={new QueryClient()}>
+        <GamesHubScreen />
+      </QueryClientProvider>,
+    );
+    try {
+      expect(meta()).toBe("1/6");
+      if (way === "timer") {
+        act(() => void vi.advanceTimersByTime(12_000));
+      } else {
+        // Timers of a sleeping tab have not fired; only the clock has moved.
+        vi.setSystemTime(new Date("2027-01-02T09:00:00Z"));
+        fireEvent(document, new Event("visibilitychange"));
+      }
+      expect(meta()).toBe("Ще не грав");
+    } finally {
+      view.unmount();
+      localStorage.clear();
+      vi.useRealTimers();
+    }
+  });
+
+  it("puts the film of the day first", () => {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <GamesHubScreen />
+      </QueryClientProvider>,
+    );
+    expect(cards[0]).toMatchObject({ title: "Кадр дня", meta: "Ще не грав" });
+  });
+
+  it.each([
+    ["playing", "Не завершено"],
+    ["won", "1/6"],
+    ["lost", "X/6"],
+  ] as const)("shows today's %s round on the card without the film title", async (status, meta) => {
+    const guess = { tmdbId: status === "won" ? 7 : 8, title: "Спроба" };
+    localStorage.setItem(
+      "dropdate.games.frame.v1",
+      JSON.stringify({
+        version: 1,
+        round: {
+          day: new Date().toISOString().slice(0, 10),
+          card: {
+            tmdbId: 7,
+            mediaType: "movie",
+            title: "Амелі",
+            year: "2001",
+            releaseDate: "2001-04-25",
+            backdropUrl: "https://image.tmdb.org/t/p/w780/abc.jpg",
+            genres: ["Комедія"],
+          },
+          guesses: [guess],
+          status,
+        },
+      }),
+    );
+    cards.length = 0;
+    const view = render(
+      <QueryClientProvider client={new QueryClient()}>
+        <GamesHubScreen />
+      </QueryClientProvider>,
+    );
+    await vi.waitFor(() => expect(cards.filter((card) => card.title === "Кадр дня").at(-1)?.meta).toBe(meta));
+    expect(JSON.stringify(cards)).not.toContain("Амелі");
+    // Another tab clears or changes the round.
+    localStorage.clear();
+    fireEvent(window, new StorageEvent("storage"));
+    await vi.waitFor(() =>
+      expect(cards.filter((card) => card.title === "Кадр дня").at(-1)?.meta).toBe("Ще не грав"),
+    );
+    view.unmount();
+    localStorage.clear();
   });
 });

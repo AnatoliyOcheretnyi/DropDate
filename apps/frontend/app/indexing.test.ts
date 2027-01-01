@@ -42,6 +42,7 @@ const OPEN = [
   "/games/akinator",
   "/games/battle",
   "/games/blitz",
+  "/games/frame",
   "/games/friend-taste",
   "/games/people",
   "/games/timeline",

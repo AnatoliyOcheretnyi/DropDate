@@ -25,6 +25,9 @@ const (
 	ModeDirectorMovie Mode = "director_movie"
 	ModeMovieActor    Mode = "movie_actor"
 	ModeActorMovie    Mode = "actor_movie"
+	// ModeFrame is the film of the day: one title per UTC day, guessed from a
+	// still. It is served by Service.Frame, not by Generate.
+	ModeFrame Mode = "frame"
 )
 
 // catalogSource exposes the TMDB-backed catalog used to build candidate pools
@@ -46,6 +49,8 @@ type TitleCard struct {
 	BackdropURL string  `json:"backdropUrl,omitempty"`
 	ReleaseDate string  `json:"releaseDate,omitempty"`
 	Rating      float64 `json:"rating,omitempty"`
+	// Genres is filled for frame rounds only.
+	Genres []string `json:"genres,omitempty"`
 }
 
 type PersonCard struct {
@@ -85,6 +90,8 @@ type Meta struct {
 	Mode        Mode      `json:"mode"`
 	Count       int       `json:"count"`
 	GeneratedAt time.Time `json:"generatedAt"`
+	// Day is the UTC day (YYYY-MM-DD) of a frame round; other modes omit it.
+	Day string `json:"day,omitempty"`
 }
 
 // Questions is the full payload returned to the client.

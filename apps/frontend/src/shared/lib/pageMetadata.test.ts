@@ -10,6 +10,7 @@ import { metadata as vibe } from "../../../app/vibe/page";
 import { metadata as changelog } from "../../../app/changelog/page";
 import { metadata as calendar } from "../../../app/calendar/page";
 import { metadata as games } from "../../../app/games/page";
+import { metadata as gamesFrame } from "../../../app/games/frame/page";
 import { metadata as gamesPeople } from "../../../app/games/people/page";
 import { metadata as gamesAkinator } from "../../../app/games/akinator/page";
 import { metadata as gamesBattle } from "../../../app/games/battle/page";
@@ -31,6 +32,7 @@ const pages = {
   "/changelog": changelog,
   "/calendar": calendar,
   "/games": games,
+  "/games/frame": gamesFrame,
   "/games/people": gamesPeople,
   "/games/akinator": gamesAkinator,
   "/games/battle": gamesBattle,
