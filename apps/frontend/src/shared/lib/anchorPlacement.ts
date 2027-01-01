@@ -6,7 +6,7 @@
  * the viewport. Whatever height is left below the top edge becomes the card's
  * scroll box, so a long card scrolls rather than running off the screen.
  */
-export type AnchorPlacement = {
+type AnchorPlacement = {
   left: number;
   top: number;
   maxHeight: number;

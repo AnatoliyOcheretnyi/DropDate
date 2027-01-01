@@ -41,8 +41,8 @@ export type VibeResponse = {
   source: string;
 };
 
-export type VibeTheme = { id: string; label: string; emoji?: string };
-export type VibeThemeGroup = { id: string; label: string; items: VibeTheme[] };
+type VibeTheme = { id: string; label: string; emoji?: string };
+type VibeThemeGroup = { id: string; label: string; items: VibeTheme[] };
 
 export type VibeVocabulary = {
   themes: VibeThemeGroup[];

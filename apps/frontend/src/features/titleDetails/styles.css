@@ -224,14 +224,6 @@
   backdrop-filter: blur(10px);
 }
 
-.details-status-badges {
-  position: relative;
-}
-
-.details-status-badges .list-badges {
-  position: static;
-}
-
 .details-main h1 {
   margin: 0.55rem 0 0;
   max-width: 10.5ch;
@@ -695,10 +687,6 @@
   gap: 0.35rem;
 }
 
-.detail-row--wide {
-  grid-column: span 2;
-}
-
 .detail-label {
   color: var(--text-dim);
   font-size: 0.64rem;
@@ -717,12 +705,6 @@
 .details-personal-card {
   display: flex;
   flex-direction: column;
-}
-
-.details-personal-copy {
-  margin: 1rem 0 1.2rem;
-  color: var(--text-muted);
-  line-height: 1.6;
 }
 
 .details-user-controls {
@@ -1249,23 +1231,6 @@
     grid-template-columns: 1fr;
   }
 
-  .detail-row--wide {
-    grid-column: auto;
-  }
-
-  .details-user-row {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .details-user-rating {
-    width: 100%;
-  }
-
-  .details-user-rating input[type="range"] {
-    flex: 1;
-  }
-
   .details-actions {
     align-items: stretch;
     flex-direction: column;
@@ -1664,14 +1629,6 @@
 .watch-providers__empty, .watch-providers__credit { color: var(--text-muted); }
 .watch-providers__credit { display: block; margin-top: 1rem; }
 @media (max-width: 600px) { .watch-providers__head { align-items: stretch; flex-direction: column; } .watch-providers__row { grid-template-columns: 1fr; } .watch-providers__row small { display: none; } }
-.recommend-friend { display: grid; grid-template-columns: minmax(0,.8fr) minmax(320px,1.2fr); gap: 2rem; align-items: center; padding: 1.5rem; border: 1px solid var(--border); border-radius: 1.3rem; background: var(--surface-2); }
-.recommend-friend h2 { margin: .2rem 0; font-family: var(--font-display); }
-.recommend-friend p { color: var(--text-muted); }
-.recommend-friend__form { display: grid; grid-template-columns: .7fr 1fr auto; gap: .55rem; align-items: center; }
-.recommend-friend__form select,.recommend-friend__form input { min-width: 0; padding: .75rem; border: 1px solid var(--border); border-radius: .7rem; background: var(--surface-1); color: var(--text); }
-.recommend-friend__form button { padding: .78rem 1rem; border: 0; border-radius: .7rem; background: var(--accent); font-weight: 800; cursor: pointer; }
-.recommend-friend__form span { grid-column: 1/-1; color: #ffaaa4; font-size: .75rem; }
-@media(max-width:800px){.recommend-friend,.recommend-friend__form{grid-template-columns:1fr}}
 .episode-tracker { padding: 1.4rem; border:1px solid var(--border);border-radius:1.3rem;background:var(--surface-2) }
 .episode-tracker h2{margin:.2rem 0 1rem;font-family:var(--font-display)}.episode-tracker details{border-top:1px solid var(--border);padding:.75rem 0}.episode-tracker summary{display:flex;justify-content:space-between;cursor:pointer}.episode-tracker summary span{color:var(--accent-strong)}.episode-tracker__bulk{display:flex;gap:.5rem;margin:.8rem 0}.episode-tracker__bulk button{border:1px solid var(--border);border-radius:99px;background:transparent;color:var(--text-muted);padding:.4rem .7rem}.episode-tracker__grid{display:flex;flex-wrap:wrap;gap:.35rem}.episode-tracker__grid button{width:34px;height:34px;border:1px solid var(--border);border-radius:.5rem;background:var(--surface-1);color:var(--text-muted)}.episode-tracker__grid button.is-watched{background:var(--accent);color:#07120e;border-color:var(--accent)}
 .shared-list-action{display:flex;justify-content:flex-end;gap:.6rem;align-items:center}.shared-list-action select{min-height:44px;padding:.65rem .9rem;border:1px solid var(--border);border-radius:99px;background:var(--surface-2);color:var(--text)}.shared-list-action span{color:var(--accent-strong);font-size:.75rem}
@@ -1700,21 +1657,6 @@
 .watch-providers__empty p { margin: .25rem 0 0; }
 .watch-providers__more { display: inline-flex !important; align-items: center; gap: .4rem; }
 .watch-providers__credit { padding-top: .9rem; border-top: 1px solid rgba(255,255,255,.06); }
-
-.recommend-friend { position: relative; grid-template-columns: minmax(240px,.72fr) minmax(420px,1.28fr); padding: clamp(1.35rem,3vw,2rem); background: radial-gradient(circle at 0 0,rgba(115,240,193,.09),transparent 34%),var(--surface-2); }
-.recommend-friend__intro { display: flex; align-items: flex-start; gap: 1rem; }
-.recommend-friend__icon { display: grid; place-items: center; flex: 0 0 48px; height: 48px; border-radius: 15px; color: #07120e; background: var(--accent); font-size: 1.5rem; font-weight: 900; box-shadow: 0 12px 28px rgba(115,240,193,.18); }
-.recommend-friend__composer { display: grid; grid-template-columns: 72px 1fr auto; gap: .9rem; align-items: end; padding: .9rem; border: 1px solid rgba(255,255,255,.1); border-radius: 1rem; background: rgba(5,12,19,.48); }
-.recommend-friend__poster { align-self: stretch; width: 72px; height: 100%; min-height: 104px; object-fit: cover; border-radius: .7rem; }
-.recommend-friend__fields { display: grid; gap: .55rem; }
-.recommend-friend__fields label { display: grid; gap: .28rem; color: var(--text-dim); font-size: .72rem; }
-.recommend-friend__fields label > span { display: flex; justify-content: space-between; }
-.recommend-friend__fields select,.recommend-friend__fields textarea { width: 100%; resize: vertical; padding: .65rem .75rem; border: 1px solid var(--border); border-radius: .7rem; background: var(--surface-1); color: var(--text); font: inherit; }
-.recommend-friend__composer > button { min-height: 44px; padding: .75rem 1rem; border: 0; border-radius: .75rem; background: var(--accent); color: #07120e; font-weight: 900; cursor: pointer; transition: transform .18s ease,filter .18s ease; }
-.recommend-friend__composer > button:hover:not(:disabled) { transform: translateY(-2px); filter: brightness(1.06); }
-.recommend-friend__composer > button.is-sent { background: #8ee8b8; animation: details-pop .28s ease; }
-.recommend-friend__composer > button:disabled { cursor: not-allowed; opacity: .55; }
-.recommend-friend__error { grid-column: 2/-1; margin: 0; color: #ffaaa4 !important; font-size: .78rem; }
 
 .episode-tracker { padding: clamp(1.35rem,3vw,2rem); }
 .episode-tracker header h2 { margin-bottom: .3rem; }
@@ -1753,9 +1695,9 @@
 
 @keyframes details-soft-in { from { opacity: 0; transform: translateY(5px); } }
 @keyframes details-pop { 50% { transform: scale(1.035); } }
-@media(max-width:800px){.recommend-friend{grid-template-columns:1fr}.recommend-friend__composer{grid-template-columns:60px 1fr}.recommend-friend__poster{width:60px}.recommend-friend__composer>button{grid-column:1/-1}.recommend-friend__error{grid-column:1/-1}}
 @media(max-width:600px){.watch-providers{padding:1.25rem}.watch-providers__head{align-items:stretch}.watch-providers__services{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.watch-providers__services button{min-width:0;grid-template-columns:42px minmax(0,1fr)}.watch-providers__row small{display:block}.episode-tracker{padding:1rem}.episode-tracker__grid{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:1rem}.episode-tracker__grid article{flex:0 0 78%;scroll-snap-align:start}.episode-tracker__season-progress>span{width:60px}}
-@media(prefers-reduced-motion:reduce){.watch-providers__content,.episode-tracker__grid article,.recommend-friend__composer>button.is-sent{animation:none}.watch-providers__services button,.episode-tracker__grid article,.episode-tracker__check{transition:none}}
+@media(prefers-reduced-motion:reduce){.watch-providers__content,
+  .episode-tracker__grid article{animation:none}.watch-providers__services button,.episode-tracker__grid article,.episode-tracker__check{transition:none}}
 
 /* Vertical rhythm belongs to the reveal wrappers, not only inner cards. */
 .details-page-layer > .reveal { margin-bottom: clamp(1rem, 2vw, 1.5rem); }

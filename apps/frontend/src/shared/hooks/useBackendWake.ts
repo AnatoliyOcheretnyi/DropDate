@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { checkBackendOnLoad, useWakeStore } from "../state/backendWake";
 
-export type WakeStatus = "waking" | "ready" | "idle";
+type WakeStatus = "waking" | "ready" | "idle";
 
 /** What the overlay shows; also makes the one health check of a page load. */
 export function useBackendWake(held = false) {

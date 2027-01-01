@@ -21,7 +21,7 @@ const SUBSCRIPTION_LISTS: ListType[] = ["follow", "watchlist"];
 
 const DAYS = 7;
 
-export type WeekEvent = {
+type WeekEvent = {
   id: string;
   tmdbId?: number;
   mediaType: Suggestion["mediaType"];

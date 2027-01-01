@@ -7,7 +7,7 @@ import { fetchWithAuth } from "../../../shared/state/auth";
 
 const text = copy.tracking;
 
-export type TrackingWrite = { inProgress: boolean } | { seasonNumber: number; episodeNumber: number };
+type TrackingWrite = { inProgress: boolean } | { seasonNumber: number; episodeNumber: number };
 
 // Under the progress key, so one invalidation covers both.
 const trackingKey = (userId: string | undefined, tmdbId: number) => ["episodes", userId, tmdbId, "tracking"];

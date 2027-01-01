@@ -57,10 +57,6 @@
   min-width: 0;
 }
 
-.brand-kicker {
-  display: none;
-}
-
 .brand-title {
   font-family: var(--font-display), var(--font-body), sans-serif;
   font-size: 1.08rem;
@@ -122,15 +118,6 @@
 .header-nav-link.active {
   color: var(--dd-accent);
   background: var(--dd-accent-soft);
-}
-
-.header-nav-count {
-  min-width: 24px;
-  padding: 0.2rem 0.4rem;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--text);
-  font-size: 0.72rem;
 }
 
 .header-actions {
@@ -1346,62 +1333,6 @@
 
 .toast--warning {
   border-color: rgba(255, 186, 120, 0.5);
-}
-
-.backend-status-toast {
-  position: fixed;
-  top: 94px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 140;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.6rem;
-  padding: 0.7rem 1rem;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(8, 14, 24, 0.88);
-  color: var(--text);
-  font-size: 0.85rem;
-  letter-spacing: 0.01em;
-  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.28);
-  backdrop-filter: blur(14px);
-}
-
-.backend-status-toast--checking,
-.backend-status-toast--waking {
-  border-color: rgba(255, 199, 106, 0.38);
-}
-
-.backend-status-toast--ready {
-  border-color: rgba(115, 240, 193, 0.42);
-}
-
-.backend-status-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 999px;
-  background: rgba(255, 186, 120, 0.85);
-  box-shadow: 0 0 0 0 rgba(255, 186, 120, 0.6);
-  animation: backendPulse 1.2s ease-in-out infinite;
-}
-
-.backend-status-toast--ready .backend-status-dot {
-  background: rgba(84, 255, 182, 0.9);
-  box-shadow: none;
-  animation: none;
-}
-
-@keyframes backendPulse {
-  0% {
-    box-shadow: 0 0 0 0 rgba(255, 186, 120, 0.5);
-  }
-  70% {
-    box-shadow: 0 0 0 6px rgba(255, 186, 120, 0);
-  }
-  100% {
-    box-shadow: 0 0 0 0 rgba(255, 186, 120, 0);
-  }
 }
 
 .notifications-shell {

@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { webQueryKeys } from "../../../shared/api/queryKeys";
 import { fetchWithAuth, useAuth } from "../../../shared/state/auth";
 
-export type TasteOnboardingTitle = {
+type TasteOnboardingTitle = {
   tmdbId: number;
   mediaType: "movie" | "tv";
   title: string;
@@ -13,9 +13,9 @@ export type TasteOnboardingTitle = {
   sentiment?: "liked" | "disliked" | "watchlist";
 };
 
-export type TasteOnboardingStage = "genre" | "country" | "titles" | "completed";
+type TasteOnboardingStage = "genre" | "country" | "titles" | "completed";
 
-export type TasteOnboardingStatus = {
+type TasteOnboardingStatus = {
   stage: TasteOnboardingStage;
   completed: boolean;
   genreComparisons: number;

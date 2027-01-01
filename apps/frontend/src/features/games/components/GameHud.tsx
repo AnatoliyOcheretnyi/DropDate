@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 
-export type HudMetric = {
+type HudMetric = {
   label: string;
   value: string;
   /** A hot streak is the one number allowed to shout. */

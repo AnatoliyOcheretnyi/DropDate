@@ -27,7 +27,7 @@ export type SavedRelease = ReleaseInfo & {
 
 const normalizeTitle = (value: string) => value.trim().toLowerCase();
 
-export const releaseIdentifier = (title: string, type: ReleaseInfo["type"]) =>
+const releaseIdentifier = (title: string, type: ReleaseInfo["type"]) =>
   `${normalizeTitle(title)}::${type}`;
 
 export const savedIdentifier = (data: {
@@ -41,9 +41,6 @@ export const savedIdentifier = (data: {
   }
   return releaseIdentifier(data.title, data.type);
 };
-
-export const getReleaseId = (release: ReleaseInfo) =>
-  releaseIdentifier(release.title, release.type);
 
 export const getSuggestionId = (suggestion: Suggestion) =>
   savedIdentifier({

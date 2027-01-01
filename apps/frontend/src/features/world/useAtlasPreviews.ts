@@ -3,7 +3,7 @@ import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { WorldItem } from "./types";
 import { backendFetch } from "../../shared/api/backendFetch";
-export type AtlasCatalog = {
+type AtlasCatalog = {
   complete?: boolean;
   countries: Record<string, { posters: WorldItem[]; refreshedAt?: string }>;
 };

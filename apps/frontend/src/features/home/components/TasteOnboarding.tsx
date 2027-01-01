@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useTasteTournament } from "../../profile/hooks/useTasteTournament";
 import { useTasteOnboardingStatus } from "../hooks/useTasteOnboardingStatus";
-import type { TasteKind } from "../../profile/store/tasteStore";
+import type { TasteKind } from "../../profile/types";
 import { track } from "../../../shared/lib/analytics";
 
 const labels: Record<TasteKind, Record<string, string>> = {

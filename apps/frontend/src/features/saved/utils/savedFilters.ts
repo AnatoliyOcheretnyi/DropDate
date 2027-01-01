@@ -8,7 +8,7 @@ import type {
 } from "../types";
 
 /** A row saved before multi-list support has no `listTypes`; it is a follow. */
-export const normalizeItemLists = (item: SavedRelease): ListType[] =>
+const normalizeItemLists = (item: SavedRelease): ListType[] =>
   item.listTypes && item.listTypes.length > 0 ? item.listTypes : ["follow"];
 
 /**
@@ -103,7 +103,7 @@ export const collectGenreFacets = (items: SavedRelease[]): GenreFacet[] => {
  * release-tracking date the whole page already sorts and groups by, so the
  * filter cannot disagree with the date printed on the card.
  */
-export const savedYear = (item: SavedRelease): number | undefined =>
+const savedYear = (item: SavedRelease): number | undefined =>
   yearOfDate(item.nextRelease);
 
 /** Decade counts, scoped to the list being viewed — same rule as genres. */

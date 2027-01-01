@@ -27,7 +27,21 @@ const clock = ({ at, zone }: typeof BUILT) => {
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.useFakeTimers({ toFake: ["Date"] });
-  vi.stubGlobal("fetch", async () => Response.json({}));
+  // A week with a premiere keeps its days whether or not the answer is in yet.
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL) =>
+    Response.json(
+      String(input).includes("/premieres")
+        ? {
+            items: ["2028-06-15", "2028-06-16"].map((releaseDate, id) => ({
+              id: id + 1,
+              mediaType: "movie",
+              title: "Фільм",
+              releaseDate,
+            })),
+          }
+        : {},
+    ),
+  );
 });
 
 afterEach(() => {

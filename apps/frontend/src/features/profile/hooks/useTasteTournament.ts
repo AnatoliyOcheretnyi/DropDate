@@ -3,16 +3,16 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { webQueryKeys } from "../../../shared/api/queryKeys";
 import { fetchWithAuth, useAuth } from "../../../shared/state/auth";
-import type { TasteKind } from "../store/tasteStore";
+import type { TasteKind } from "../types";
 
-export type TasteItem = {
+type TasteItem = {
   id: string;
   score: number;
   comparisons: number;
   confidence: number;
 };
 
-export type TastePair = {
+type TastePair = {
   kind: TasteKind;
   left: string;
   right: string;

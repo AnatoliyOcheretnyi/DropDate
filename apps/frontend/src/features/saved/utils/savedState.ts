@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReleaseInfo, Suggestion } from "../../../shared/lib/release";
+import type { Suggestion } from "../../../shared/lib/release";
 import {
   getSuggestionId,
   savedIdentifier,
@@ -63,26 +63,6 @@ export const normalizeSavedRelease = (
     item.listTypes ?? (item.listType ? [item.listType as ListType] : undefined)
   ),
 });
-
-export const hasFollowItems = (saved: SavedRelease[]) =>
-  saved.some((item) => {
-    const listTypes =
-      item.listTypes && item.listTypes.length > 0
-        ? item.listTypes
-        : (["follow"] as ListType[]);
-    return listTypes.includes("follow");
-  });
-
-export const buildSavedId = (
-  release: ReleaseInfo,
-  meta?: { tmdbId?: number; mediaType?: Suggestion["mediaType"] }
-) =>
-  savedIdentifier({
-    title: release.title,
-    type: release.type,
-    tmdbId: meta?.tmdbId,
-    mediaType: meta?.mediaType,
-  });
 
 export const getSavedListTypes = (
   savedById: Map<string, SavedRelease>,

@@ -4,7 +4,7 @@ import { isFrameCard } from "../store/frameStore";
 
 export type GameMode = "release_date" | "rating" | "poster" | "timeline" | "year" | "movie_director" | "director_movie" | "movie_actor" | "actor_movie" | "frame";
 
-export type GamePersonCard = { tmdbId: number; name: string; profileUrl?: string; role?: string };
+type GamePersonCard = { tmdbId: number; name: string; profileUrl?: string; role?: string };
 
 export type GameTitleCard = {
   tmdbId: number;
@@ -39,7 +39,7 @@ export type GameQuestion = {
   people?: GamePersonCard[];
 };
 
-export type GameQuestionsResponse = {
+type GameQuestionsResponse = {
   items: GameQuestion[];
   meta: {
     mode: GameMode;

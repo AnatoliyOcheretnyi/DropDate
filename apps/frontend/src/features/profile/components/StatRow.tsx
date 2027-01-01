@@ -1,6 +1,6 @@
 "use client";
 
-export type StatItem = {
+type StatItem = {
   key: string;
   value: number | string;
   label: string;

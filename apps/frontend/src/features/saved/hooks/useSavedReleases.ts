@@ -48,7 +48,7 @@ import {
 } from "../store/guestDates";
 
 /** "queued" and "full": nothing was saved, so do not tell the person it was. */
-export type SaveOutcome = "ok" | "queued" | "full" | "loading";
+type SaveOutcome = "ok" | "queued" | "full" | "loading";
 
 // A guest's choice goes to the queue, which is also what they see.
 function saveForGuest(

@@ -1,4 +1,3 @@
-import { requestApi } from "../../../shared/api/http";
 import { apiResult } from "../../../shared/api/apiResult";
 import { backendFetch } from "../../../shared/api/backendFetch";
 import { fetchWithAuth } from "../../../shared/state/auth";
@@ -18,7 +17,7 @@ const postRead = (
     wake: "repeat",
   });
 
-export type MoodOption = {
+type MoodOption = {
   id: string;
   label: string;
   emoji?: string;
@@ -31,12 +30,7 @@ export type MoodQuestion = {
   options: MoodOption[];
 };
 
-export type MoodQuestionsResponse = {
-  items: MoodQuestion[];
-  meta: { depth: string; version: number };
-};
-
-export type MoodNextResponse = {
+type MoodNextResponse = {
   question?: MoodQuestion;
   done: boolean;
   answered: number;
@@ -53,34 +47,17 @@ export type MoodPick = {
   reason?: string;
 };
 
-export type MoodPicksResponse = {
+type MoodPicksResponse = {
   items: MoodPick[];
   meta: { count: number; relaxed: string[]; generatedAt: string };
 };
 
-export type MoodPicksRequest = {
+type MoodPicksRequest = {
   depth: string;
   answers: Record<string, string>;
   count?: number;
   excludeTmdbIds?: number[];
 };
-
-/** fetchMoodQuestions loads the question schema for a depth via the proxy. */
-export async function fetchMoodQuestions(
-  depth: string,
-  signal?: AbortSignal
-): Promise<MoodQuestion[]> {
-  const response = await requestApi<MoodQuestionsResponse>({
-    url: "/api/mood/questions",
-    method: "GET",
-    params: { depth },
-    signal,
-  });
-  if (!response.ok || !response.payload) {
-    throw new Error("Не вдалося завантажити питання");
-  }
-  return Array.isArray(response.payload.items) ? response.payload.items : [];
-}
 
 /** fetchMoodNext asks the backend for the next adaptive question (or done). */
 export async function fetchMoodNext(

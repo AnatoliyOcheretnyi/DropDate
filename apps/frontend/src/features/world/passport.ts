@@ -18,7 +18,7 @@ export function isPassportMovie(
   );
 }
 
-export type WorldPassport = {
+type WorldPassport = {
   countries: Record<string, number>;
   totalWatched: number;
   missing: number;

@@ -3,7 +3,7 @@
 import { requestApi } from "../../../shared/api/http";
 import type { Suggestion } from "../../../shared/lib/release";
 
-export type DiscoverPayload = {
+type DiscoverPayload = {
   results: Suggestion[];
   page: number;
   hasMore: boolean;

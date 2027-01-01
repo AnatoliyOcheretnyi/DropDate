@@ -143,12 +143,6 @@
   color: var(--text-dim);
 }
 
-.person-card__badge {
-  margin-top: 0.15rem;
-  font-size: 0.72rem;
-  color: var(--accent-strong);
-}
-
 .person-unfollow {
   margin-top: 0.6rem;
   padding: 0.4rem 0.9rem;

@@ -16,9 +16,9 @@ export type UnlockedAchievement = {
 
 export const ACHIEVEMENT_TIERS = [1, 10, 50, 100, 200, 500, 1000] as const;
 
-export type AchievementTier = (typeof ACHIEVEMENT_TIERS)[number];
+type AchievementTier = (typeof ACHIEVEMENT_TIERS)[number];
 
-export type TierMeta = {
+type TierMeta = {
   name: string;
   icon: string;
 };
@@ -116,10 +116,4 @@ export function getTierMeta(
   tier: number
 ): TierMeta | undefined {
   return LADDERS[listKey]?.[tier as AchievementTier];
-}
-
-export function getLadder(
-  listKey: AchievementListKey
-): Record<AchievementTier, TierMeta> {
-  return LADDERS[listKey];
 }

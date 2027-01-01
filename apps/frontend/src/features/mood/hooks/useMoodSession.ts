@@ -13,7 +13,7 @@ import { backendFetch } from "../../../shared/api/backendFetch";
 // flow (soft back) instead of resetting it.
 const STORAGE_KEY = "dropdate:mood-session";
 
-export type MoodStatus =
+type MoodStatus =
   "config" | "asking" | "loading" | "results" | "empty" | "error";
 
 const DEFAULT_COUNT = 6;

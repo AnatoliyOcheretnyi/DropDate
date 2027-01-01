@@ -17,12 +17,6 @@ export type SavedSortDirection = "desc" | "asc";
 
 export type SavedViewMode = "grid" | "compact";
 
-export type SavedTab = {
-  key: SavedTabKey;
-  label: string;
-  count: number;
-};
-
 export type GenreFacet = {
   genre: string;
   count: number;

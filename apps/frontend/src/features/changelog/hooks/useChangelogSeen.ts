@@ -5,7 +5,7 @@ import { changelogEntries } from "../data/releases";
 
 const STORAGE_KEY = "dropdate:changelog-seen";
 
-export const latestChangelogVersion = changelogEntries[0]?.version ?? "";
+const latestChangelogVersion = changelogEntries[0]?.version ?? "";
 
 /**
  * The dot next to "Що нового" is the only signal that a release happened, so

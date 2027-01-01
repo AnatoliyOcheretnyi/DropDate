@@ -4,7 +4,7 @@ import type { Details } from "../../../shared/lib/release";
 const MAX_ID = 2_147_483_647;
 const DESCRIPTION_LENGTH = 160;
 
-export type TitleRoute = { mediaType: Details["mediaType"]; id: number };
+type TitleRoute = { mediaType: Details["mediaType"]; id: number };
 
 export function parseTitleParams(params: { mediaType: string; id: string }): TitleRoute | null {
   const { mediaType } = params;
