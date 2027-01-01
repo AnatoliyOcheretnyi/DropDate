@@ -7,6 +7,7 @@ import { useShallow } from "zustand/react/shallow";
 import { webApi } from "../api/http";
 import { backendFetch, type WakePolicy } from "../api/backendFetch";
 import { isNotSent, useWakeStore } from "./backendWake";
+import { clearOfflineList, setOfflineOwner } from "../lib/offlineList";
 
 type AuthUser = {
   id: string;
@@ -204,6 +205,7 @@ const useAuthStore = create<AuthStore>((set, get) => ({
       throw new AuthError("Auth request failed", undefined, response.status);
     }
 
+    setOfflineOwner(result.user.id);
     set({ user: result.user, accessToken: result.accessToken });
   },
   register: async (email: string, password: string) => {
@@ -243,6 +245,7 @@ const useAuthStore = create<AuthStore>((set, get) => ({
       throw new AuthError("Auth request failed", undefined, response.status);
     }
 
+    setOfflineOwner(result.user.id);
     set({ user: result.user, accessToken: result.accessToken });
     return { status: "ok" as const };
   },
@@ -269,6 +272,7 @@ const useAuthStore = create<AuthStore>((set, get) => ({
       set({ logoutFailed: true });
       return false;
     }
+    clearOfflineList();
     set({ user: null, accessToken: null });
     if (typeof window !== "undefined") {
       window.dispatchEvent(new Event("saved:clear"));
@@ -304,6 +308,7 @@ const useAuthStore = create<AuthStore>((set, get) => ({
 
       if (generation !== sessionGeneration) return;
       if (response.status === 401 || response.status === 403) {
+        clearOfflineList();
         set({ user: null, accessToken: null });
         return;
       }
@@ -324,6 +329,7 @@ const useAuthStore = create<AuthStore>((set, get) => ({
         throw new AuthTransientError("refresh returned invalid JSON");
       }
 
+      setOfflineOwner(result.user.id);
       set({ user: result.user, accessToken: result.accessToken });
     })().finally(() => {
       refreshInFlight = null;

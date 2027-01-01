@@ -1,7 +1,12 @@
+// Names the caches of one release, see public/sw.js. Kept in the environment so
+// that every process of a build reads the same value.
+process.env.DD_BUILD_ID ||= Date.now().toString(36);
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   distDir: process.env.NEXT_DIST_DIR || ".next",
   reactStrictMode: true,
+  env: { NEXT_PUBLIC_BUILD_ID: process.env.DD_BUILD_ID },
   images: {
     // Posters and profiles already arrive pre-resized from TMDB's CDN, so the
     // loader picks a TMDB width bucket instead of paying for a Vercel

@@ -6,6 +6,7 @@ import type { ReleaseInfo, Suggestion } from "../../../shared/lib/release";
 import { copy } from "../../../shared/lib/strings";
 import { webQueryKeys } from "../../../shared/api/queryKeys";
 import { useAuth } from "../../../shared/state/auth";
+import { writeOfflineList } from "../../../shared/lib/offlineList";
 import {
   bulkRefreshSaved,
   fetchSavedRemote,
@@ -217,6 +218,14 @@ export function useSavedReleases() {
     savedRemoteQuery.dataUpdatedAt,
     setSaved,
   ]);
+
+  // From this account's own cache, not the shared store, which empties on the
+  // way out and would record an empty list.
+  useEffect(() => {
+    if (user?.id && savedRemoteQuery.data) {
+      writeOfflineList(user.id, savedRemoteQuery.data);
+    }
+  }, [user?.id, savedRemoteQuery.data]);
 
   const savedById = useMemo(() => {
     const index = new Map<string, SavedRelease>();

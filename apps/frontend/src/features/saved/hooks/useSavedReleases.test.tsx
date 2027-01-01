@@ -525,3 +525,24 @@ describe("moving a title between lists", () => {
     expect(save()).toBe("queued");
   });
 });
+
+describe("the list kept for offline use", () => {
+  const kept = () =>
+    JSON.parse(localStorage.getItem("dropdate:offline-list:v1") ?? "null");
+
+  it("follows what the account adds and removes", async () => {
+    const result = await mount([]);
+    await waitFor(() => expect(kept()?.items).toEqual([]));
+    await waitFor(() => expect(result.current.isSavedLoaded).toBe(true));
+
+    await press(result, "watchlist");
+    await idle();
+    await waitFor(() =>
+      expect(kept().items).toEqual([{ title: film.title, date: "" }]),
+    );
+
+    await press(result, "watchlist");
+    await idle();
+    await waitFor(() => expect(kept().items).toEqual([]));
+  });
+});

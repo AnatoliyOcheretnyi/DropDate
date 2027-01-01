@@ -299,3 +299,43 @@ describe("session requests and a sleeping or missing backend", () => {
     },
   );
 });
+
+describe("the offline list follows the session", () => {
+  const KEY = "dropdate:offline-list:v1";
+  const stored = () => JSON.parse(localStorage.getItem(KEY) ?? "null");
+
+  beforeEach(() => {
+    localStorage.clear();
+    vi.mocked(webApi.post).mockReset();
+  });
+  afterEach(async () => {
+    const { result } = renderHook(() => useAuth());
+    vi.mocked(webApi.post).mockResolvedValue({ status: 204, data: {} });
+    await act(() => result.current.logout());
+  });
+
+  it("is owned by whoever signs in and goes with a confirmed sign-out", async () => {
+    const auth = await signIn();
+    expect(stored()).toMatchObject({ userId: "u1" });
+    vi.mocked(webApi.post).mockResolvedValueOnce({ status: 204, data: {} });
+    await act(() => auth.current.logout());
+    expect(stored()).toBeNull();
+  });
+
+  it.each([401, 403])("goes when a refresh is answered %s", async (status) => {
+    const auth = await signIn();
+    vi.mocked(webApi.post).mockResolvedValueOnce({ status, data: {} });
+    await act(() => auth.current.refresh());
+    expect(stored()).toBeNull();
+  });
+
+  it("stays when a refresh or a sign-out gets no answer", async () => {
+    const auth = await signIn();
+    vi.mocked(webApi.post).mockRejectedValue(new Error("Network Error"));
+    await act(async () => {
+      await auth.current.refresh().catch(() => {});
+      expect(await auth.current.logout()).toBe(false);
+    });
+    expect(stored()).toMatchObject({ userId: "u1" });
+  });
+});

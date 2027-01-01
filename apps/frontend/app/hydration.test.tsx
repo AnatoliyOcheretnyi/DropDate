@@ -6,6 +6,7 @@ import { HomeCalendar } from "../src/features/home/components/HomeCalendar";
 import { Footer } from "../src/widgets/Footer";
 import CalendarPage from "./calendar/page";
 import GamesPage from "./games/page";
+import OfflinePage from "./offline/page";
 import { Providers } from "./providers";
 
 vi.mock("next/navigation", () => ({
@@ -94,6 +95,23 @@ describe("HTML built on another day", () => {
     localStorage.clear();
     expect(errors).toEqual([]);
     expect(shown).toContain("Сьогодні вже зіграно");
+  });
+
+  it("hydrates the offline page and then shows the list kept here", async () => {
+    localStorage.setItem(
+      "dropdate:offline-list:v1",
+      JSON.stringify({
+        v: 1,
+        userId: "u1",
+        items: [{ title: "Дюна", date: "2028-07-01T12:00:00Z" }],
+      }),
+    );
+    const { built, shown, errors } = await openLater(<OfflinePage />);
+    localStorage.clear();
+    expect(errors).toEqual([]);
+    expect(built).not.toContain("Дюна");
+    expect(shown).toContain("Дюна");
+    expect(shown).toMatch(/[12] лип/);
   });
 
   it("hydrates the calendar and names the current month", async () => {

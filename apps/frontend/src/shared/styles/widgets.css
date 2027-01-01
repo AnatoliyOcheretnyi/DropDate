@@ -1897,12 +1897,9 @@
   backdrop-filter: blur(18px);
   animation: coldstart-fade 0.25s ease both;
 }
-/* The site's offline notice lies above the overlay: on a short screen leave
-   room to scroll the buttons out from under it. */
-@media (max-height: 700px) {
-  .coldstart[data-offline="true"] {
-    padding-bottom: 8rem;
-  }
+/* The site's offline strip lies above the overlay: keep the panel below it. */
+.coldstart[data-offline="true"] {
+  padding-top: calc(3rem + env(safe-area-inset-top));
 }
 .coldstart .btn-pill {
   min-height: 44px;

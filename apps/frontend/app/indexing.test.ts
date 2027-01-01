@@ -23,6 +23,7 @@ const CLOSED = [
   "/friends/[id]",
   "/friends/activity",
   "/friends/lists/[listId]",
+  "/offline",
   "/profile",
   "/profile/dev",
   "/saved",

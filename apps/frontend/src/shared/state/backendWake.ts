@@ -16,6 +16,8 @@ type WakeState = {
   startedAt: number | null;
   /** Last response that proved the backend is up. */
   lastContact: number | null;
+  /** The screen answers for the wait itself, so no overlay covers it. */
+  quiet: boolean;
 };
 
 export const useWakeStore = create<WakeState>(() => ({
@@ -23,6 +25,7 @@ export const useWakeStore = create<WakeState>(() => ({
   startedAt: null,
   ended: null,
   lastContact: null,
+  quiet: false,
 }));
 
 // A slow answer is normal for this long, so the overlay never flashes before it.
@@ -372,6 +375,7 @@ export function resetBackendWake(state: Partial<WakeState> = {}) {
     startedAt: null,
     ended: null,
     lastContact: null,
+    quiet: false,
     ...state,
   });
 }

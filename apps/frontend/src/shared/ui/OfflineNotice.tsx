@@ -19,7 +19,7 @@ export function OfflineNotice() {
   if (!offline) return null;
   return (
     <div className="offline-notice" role="status" aria-live="polite">
-      Немає мережі. Уже завантажені сторінки доступні, але зміни можуть не зберегтися.
+      Немає мережі. Зміни можуть не зберегтися.
     </div>
   );
 }

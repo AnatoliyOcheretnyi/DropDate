@@ -25,6 +25,27 @@ const show = (status: "waking" | "idle") =>
   });
 
 describe("cold start overlay", () => {
+  it("stays away from a quiet screen until that screen is left", async () => {
+    const input = document.createElement("input");
+    document.body.append(input);
+    render(<ColdStartOverlay />);
+    useWakeStore.setState({ quiet: true });
+    await show("waking");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(
+      input.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "a", cancelable: true, bubbles: true }),
+      ),
+    ).toBe(true);
+    expect(document.documentElement.style.overflow).toBe("");
+
+    await act(async () => useWakeStore.setState({ quiet: false }));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+
+    resetBackendWake();
+    expect(useWakeStore.getState().quiet).toBe(false);
+  });
+
   it("keeps input away from the page and gives it back when it closes", async () => {
     const input = document.createElement("input");
     document.body.append(input);
