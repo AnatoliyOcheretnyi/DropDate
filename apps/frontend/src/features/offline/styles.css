@@ -1,0 +1,74 @@
+.offline-page {
+  width: min(720px, calc(100% - 2rem));
+  margin: 0 auto;
+  padding: 3rem 0 4rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+  justify-items: center;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.offline-page h1,
+.offline-page h2,
+.offline-page p {
+  margin: 0 0 0.5rem;
+}
+.offline-page h1 {
+  font-size: clamp(1.6rem, 7vw, 2.4rem);
+}
+.offline-page #offline-list {
+  text-align: left;
+}
+.offline-page section {
+  width: 100%;
+  min-width: 0;
+}
+.offline-page .btn-pill {
+  min-height: 44px;
+  max-width: 100%;
+  white-space: normal;
+}
+.offline-page__game {
+  max-width: 420px;
+}
+.offline-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+.offline-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+.offline-item__poster {
+  display: block;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  border-radius: 12px;
+  background: var(--surface-3);
+}
+.offline-item span {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+/* These sit at the bottom of the screen, over the buttons, and say nothing that
+   can be acted on without a network. */
+body:has(.offline-page) .saved-notices {
+  display: none;
+}
+/* This page says it itself, in its heading. */
+body:has(.offline-page) {
+  --offline-strip: 0px;
+  padding-top: 0;
+}
+body:has(.offline-page) .offline-notice {
+  display: none;
+}

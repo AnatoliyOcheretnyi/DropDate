@@ -270,7 +270,7 @@ const holding = (
     : {};
 
 /** The server's rule for a date that means something. */
-function parseGuestDate(value?: string): Date | null {
+export function parseGuestDate(value?: string): Date | null {
   const date = value ? new Date(value) : null;
   return date && date.getUTCFullYear() >= 1900 ? date : null;
 }

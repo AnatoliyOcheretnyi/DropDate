@@ -724,7 +724,7 @@
 main.page.page--world {
   width: 100%;
   max-width: none;
-  height: 100dvh;
+  height: calc(100dvh - var(--offline-strip, 0px));
   min-height: 0;
   padding: 0;
   margin: 0;

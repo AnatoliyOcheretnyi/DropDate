@@ -1207,7 +1207,7 @@ body:has(.saved-sync-notice) .toast-stack { top: 94px; bottom: auto; }
 /* Keep the original footprint while only the compact bar stays visible. */
 .saved-panel-slot {
   position: sticky;
-  top: 84px;
+  top: calc(84px + var(--offline-strip, 0px));
   z-index: 20;
   pointer-events: none;
 }

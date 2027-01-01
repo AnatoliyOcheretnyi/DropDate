@@ -11,6 +11,7 @@ export function useBackendWake(held = false) {
   const startedAt = useWakeStore((state) => state.startedAt);
   const ended = useWakeStore((state) => state.ended);
   const contact = useWakeStore((state) => state.lastContact);
+  const quiet = useWakeStore((state) => state.quiet);
   const [released, dismiss] = useState(false);
   const [offline, setOffline] = useState(false);
   const [previous, remember] = useState<number | null>(null);
@@ -59,6 +60,8 @@ export function useBackendWake(held = false) {
   const failed = held && !awake && (ended === "limit" || (ended === "offline" && !offline && !checking));
   // The wait is over without an answer and only the take keeps the dialog open.
   const stranded = held && !awake && ended === "offline";
-  const isOpen = held || status === "waking" || (status === "ready" && !released);
+  const isOpen =
+    held ||
+    (!quiet && (status === "waking" || (status === "ready" && !released)));
   return { status, waitedMs, awake, failed, stranded, offline, isOpen, release: () => dismiss(true) };
 }

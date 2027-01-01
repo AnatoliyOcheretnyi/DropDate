@@ -180,19 +180,27 @@ a {
   animation: route-state-spin 0.8s linear infinite;
 }
 
+/* A thin strip on top; the page and its sticky header move down by its height. */
+body:has(.offline-notice) {
+  --offline-strip: calc(1.65rem + env(safe-area-inset-top));
+  padding-top: var(--offline-strip);
+}
+body:has(.offline-notice) .site-header {
+  top: var(--offline-strip);
+}
 .offline-notice {
   position: fixed;
   z-index: 10000;
-  inset: auto 1rem 1rem;
-  width: fit-content;
-  max-width: min(34rem, calc(100vw - 2rem));
-  margin-inline: auto;
-  padding: 0.75rem 1rem;
-  border: 1px solid rgba(255, 199, 106, 0.45);
-  border-radius: 0.8rem;
+  inset: 0 0 auto;
+  min-height: var(--offline-strip);
+  padding: calc(0.25rem + env(safe-area-inset-top)) 0.75rem 0.25rem;
+  border-bottom: 1px solid rgba(255, 199, 106, 0.45);
   background: rgba(20, 15, 8, 0.96);
   color: var(--warning);
-  box-shadow: var(--shadow-soft);
+  font-size: 0.78rem;
+  line-height: 1.35;
+  text-align: center;
+  pointer-events: none;
 }
 
 @keyframes route-state-spin {

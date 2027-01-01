@@ -11,6 +11,7 @@ import { SavedSyncNotice } from "../src/features/saved/components/SavedSyncNotic
 import { GuestSaveNotice } from "../src/features/saved/components/GuestSaveNotice";
 import { BackToTop } from "../src/shared/ui/BackToTop";
 import { OfflineNotice } from "../src/shared/ui/OfflineNotice";
+import { ServiceWorkerRegistration } from "../src/shared/ui/ServiceWorkerRegistration";
 
 export function Providers({ children }: { children: React.ReactNode }) {
   const [queryClient] = useState(queryClientForRender);
@@ -21,6 +22,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
         <AnalyticsReporter />
       </Suspense>
       <OfflineNotice />
+      <ServiceWorkerRegistration />
       <BackToTop />
       <AuthProvider>
         {children}

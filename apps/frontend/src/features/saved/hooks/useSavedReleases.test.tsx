@@ -525,3 +525,41 @@ describe("moving a title between lists", () => {
     expect(save()).toBe("queued");
   });
 });
+
+describe("the list kept for offline use", () => {
+  const kept = () =>
+    JSON.parse(localStorage.getItem("dropdate:offline-list:v1") ?? "null");
+
+  it("follows what the account adds and removes", async () => {
+    const result = await mount([]);
+    await waitFor(() => expect(kept()?.items).toEqual([]));
+    await waitFor(() => expect(result.current.isSavedLoaded).toBe(true));
+
+    await press(result, "watchlist");
+    await idle();
+    await waitFor(() =>
+      expect(kept().items).toEqual([{ title: film.title, date: "" }]),
+    );
+
+    await press(result, "watchlist");
+    await idle();
+    await waitFor(() => expect(kept().items).toEqual([]));
+  });
+
+  it("comes back with the next token after another tab took it away", async () => {
+    await loaded(["watchlist"]);
+    await waitFor(() => expect(kept()?.items).toHaveLength(1));
+    localStorage.removeItem("dropdate:offline-list:v1");
+
+    vi.mocked(webApi.post).mockResolvedValueOnce({
+      status: 200,
+      data: {
+        accessToken: "next-token",
+        user: { id: "viewer", email: "viewer@example.com" },
+      },
+    });
+    const auth = renderHook(() => useAuth()).result;
+    await act(() => auth.current.refresh());
+    await waitFor(() => expect(kept()?.items).toHaveLength(1));
+  });
+});

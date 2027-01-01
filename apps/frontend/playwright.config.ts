@@ -1,6 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
 
 const port = process.env.PLAYWRIGHT_PORT || "3000";
+// Lets offline.spec answer the service worker's own requests too.
+process.env.PW_EXPERIMENTAL_SERVICE_WORKER_NETWORK_EVENTS ??= "1";
 
 export default defineConfig({
   testDir: "./e2e",
@@ -12,6 +14,8 @@ export default defineConfig({
   use: {
     baseURL: `http://127.0.0.1:${port}`,
     trace: "on-first-retry",
+    // A worker would take requests away from page.route; offline.spec allows it.
+    serviceWorkers: "block",
   },
   webServer: {
     // Release workflows build first: exercise that artifact instead of spending
