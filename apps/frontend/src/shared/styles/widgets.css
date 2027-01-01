@@ -2144,3 +2144,25 @@ button.coldstart__stage {
 .back-to-top:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 @media (max-width: 720px) { .back-to-top { bottom: calc(90px + env(safe-area-inset-bottom)); padding: .75rem; } .back-to-top span { display: none; } }
 @media (prefers-reduced-motion: reduce) { .back-to-top, .back-to-top svg { transition: none; } }
+
+/* What a page that needs an account shows a guest. */
+.guest-state { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; width: min(720px, calc(100% - 2rem)); margin: 2rem auto; overflow-wrap: break-word; }
+.guest-state__card, .guest-saved { padding: clamp(1.1rem, 4vw, 2rem); border: 1px solid var(--border-strong); border-radius: 1.25rem; background: var(--surface-2); }
+.guest-state h1, .guest-state h2 { margin: 0 0 .75rem; font-family: var(--font-display); font-size: clamp(1.5rem, 5vw, 2.1rem); line-height: 1.15; }
+.guest-saved h2 { font-size: 1.15rem; }
+.guest-state p { margin: 0 0 1rem; color: var(--text-muted); line-height: 1.55; }
+.guest-state__card > ul { margin: 0 0 1.25rem; padding-left: 1.2rem; color: var(--text); line-height: 1.5; }
+.guest-state__card > ul li { margin-bottom: .4rem; }
+.guest-state__actions { display: flex; flex-wrap: wrap; gap: .6rem; }
+.guest-state__button { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; max-width: 100%; padding: .6rem 1.2rem; border: 1px solid var(--border-strong); border-radius: 999px; background: transparent; color: var(--text); font: inherit; font-weight: 700; text-align: center; text-decoration: none; cursor: pointer; }
+.guest-state__button--main { border-color: var(--accent); background: var(--accent); color: #04120d; }
+.guest-saved ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: .75rem; margin: 0 0 1rem; padding: 0; list-style: none; }
+.guest-saved li a { display: flex; align-items: center; gap: .75rem; min-height: 44px; color: var(--text); text-decoration: none; }
+.guest-saved__poster { position: relative; display: grid; place-items: center; flex: 0 0 46px; height: 69px; overflow: hidden; border-radius: .5rem; background: var(--surface-3); }
+.guest-saved__poster img { width: 100%; height: 100%; object-fit: cover; }
+.guest-saved__text { display: grid; gap: .2rem; min-width: 0; }
+.guest-saved__text span { color: var(--text-muted); font-size: .8rem; }
+/* Inside a shell that has its own width and padding. */
+.games-shell .guest-state { width: min(720px, 100%); margin: 1rem auto 0; }
+.games-shell:has(.guest-state) .games-back { min-height: 44px; }
+@media (max-width: 480px) { .guest-state__actions { display: grid; } }

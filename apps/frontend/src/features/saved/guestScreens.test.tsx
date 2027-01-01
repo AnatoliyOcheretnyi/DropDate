@@ -177,7 +177,7 @@ it("tells a guest on the home page what is tracked, not to sign in", async () =>
   });
 
   expect(
-    screen.getByText(/^Ти стежиш за 1 тайтлом — найближчий реліз/),
+    screen.getByText(/^Ти стежиш за 1 фільмом чи серіалом — найближчий реліз/),
   ).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Мій список" })).toHaveAttribute(
     "href",

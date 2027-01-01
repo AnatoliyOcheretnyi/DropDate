@@ -136,7 +136,10 @@ test("the sign-up window fits a 320px phone under its longest heading", async ({
 }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto("/bridge");
-  await page.locator(".bridge-empty button").click();
+  await page
+    .locator(".guest-state")
+    .getByRole("button", { name: "Створити акаунт" })
+    .click();
   const dialog = page.getByRole("dialog");
   await expect(tab(dialog)).toHaveText("Створити акаунт");
   await fitsThePhone(page, dialog);

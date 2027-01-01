@@ -27,7 +27,12 @@ type HubCard = {
   emoji?: string;
   icon?: IconName;
   title: string;
+  /** One line of rules. */
   description: string;
+  /** Roughly how long one session takes. */
+  time: string;
+  /** Played against a friend, so both need an account. */
+  withFriends?: boolean;
   accentA: string;
   /** Stats key in localStorage; cards without scores (wheel) omit it. */
   statsKey?: string;
@@ -40,7 +45,8 @@ const CARDS: HubCard[] = [
     href: "/games/frame",
     icon: "clapperboard",
     title: "Кадр дня",
-    description: "Один фільм на день для всіх — впізнай його за шість спроб",
+    description: "Впізнай фільм дня за шість спроб",
+    time: "≈ 2 хв",
     accentA: "rgba(115, 190, 255, 0.35)",
   },
   {
@@ -48,7 +54,8 @@ const CARDS: HubCard[] = [
     href: "/games/people",
     emoji: "🎭",
     title: "Люди кіно",
-    description: "Поєднуй акторів і режисерів з фільмами та змінюй напрям гри",
+    description: "Поєднуй акторів і режисерів з їхніми фільмами",
+    time: "≈ 3 хв",
     accentA: "rgba(204, 154, 255, 0.35)",
     statsKey: "people",
     statUnit: "/10",
@@ -58,7 +65,8 @@ const CARDS: HubCard[] = [
     href: "/games/akinator",
     emoji: "🔮",
     title: "Кіноакінатор",
-    description: "Задумай фільм — я спробую вгадати його за 20 питань",
+    description: "Задумай фільм, а я вгадаю його за 20 питань",
+    time: "≈ 3 хв",
     accentA: "rgba(255, 190, 92, 0.38)",
   },
   {
@@ -66,7 +74,8 @@ const CARDS: HubCard[] = [
     href: "/games/battle?choose=time",
     emoji: "🕰️",
     title: "Кіночас",
-    description: "Що раніше, який рік і хронологія — три способи відчути історію кіно",
+    description: "Вгадуй роки й порядок виходу фільмів",
+    time: "≈ 3 хв",
     accentA: "rgba(115, 240, 193, 0.35)",
   },
   {
@@ -74,7 +83,8 @@ const CARDS: HubCard[] = [
     href: "/games/blitz",
     emoji: "🖼️",
     title: "Вгадай за кадром",
-    description: "Впізнавай кіно за кадрами — з таймером або без поспіху",
+    description: "Впізнай фільм за кадром, з таймером чи без",
+    time: "≈ 2 хв",
     accentA: "rgba(240, 115, 162, 0.35)",
     statsKey: "blitz",
     statUnit: "/10",
@@ -84,7 +94,8 @@ const CARDS: HubCard[] = [
     href: "/games/wheel",
     emoji: "🎡",
     title: "Колесо вечора",
-    description: "Крутни — і колесо обере, що дивитись сьогодні",
+    description: "Крутни, і колесо обере фільм із «Хочу подивитись»",
+    time: "≈ 1 хв",
     accentA: "rgba(160, 115, 240, 0.35)",
   },
   {
@@ -92,11 +103,18 @@ const CARDS: HubCard[] = [
     href: "/games/friend-taste",
     emoji: "👥",
     title: "Смак друга",
-    description: "Вгадай, які фільми твій друг оцінив вище",
+    description: "Вгадай, який фільм друг оцінив вище",
+    time: "≈ 3 хв",
+    withFriends: true,
     accentA: "rgba(115, 240, 231, 0.35)",
     statsKey: "friend_taste",
     statUnit: "/10",
   },
+];
+
+const SECTIONS = [
+  { title: "Грай одразу", text: "Акаунт не потрібен.", withFriends: false },
+  { title: "З друзями", text: "Потрібні акаунти в тебе й у друга.", withFriends: true },
 ];
 
 // The daily challenge rotates across seedable games by UTC day, so every
@@ -160,7 +178,7 @@ export function GamesHubScreen() {
       document.removeEventListener("visibilitychange", refresh);
     };
   }, []);
-  const { accessToken, user } = useAuth();
+  const { accessToken, user, isLoading: authLoading } = useAuth();
   const { friends, isLoading: friendsLoading } = useFriends();
   const { saved } = useSavedReleases();
   const { backdrop, sliceFor } = useGamePosters();
@@ -291,57 +309,66 @@ export function GamesHubScreen() {
 
       {isAuthed ? (
         <StatRow items={statTiles} isLoading={progress.isLoading} />
-      ) : (
+      ) : authLoading ? null : (
         <p className="games-guest-strip">
           Увійди, щоб зберігати рекорди, серії днів поспіль і місце в рейтингу.
         </p>
       )}
 
-      <div className="games-grid-head">
-        <div>
-          <h2>Усі ігри</h2>
-          <p>Обери настрій: перевір знання, здивуй друга або знайди кіно на вечір</p>
-        </div>
-        <span>{CARDS.length} ігор</span>
-      </div>
-
-      <div className="games-hub-grid">
-        {CARDS.map((card, index) => {
-          const stat = card.statsKey ? stats[card.statsKey] : undefined;
-          const hasRecord = Boolean(stat && stat.plays > 0);
-          const frameDone = card.id === "frame" && frame !== null && frame.status !== "playing";
-          const meta =
-            card.id === "frame"
-              ? frameDone
-                ? score(frame!)
-                : frame?.guesses.length
-                  ? "Не завершено"
-                  : "Ще не грав"
-              : card.id === "wheel"
-              ? watchlistCount > 0
-                ? `У колі: ${watchlistCount}`
-                : "Додай у «Хочу»"
-              : card.id === "cinema_time" ? "3 режими"
-              : hasRecord
-                ? `Рекорд ${stat!.bestScore}${card.statUnit ?? ""}`
-                : "Ще не грав";
-          return (
-            <Reveal key={card.id} delay={index * 60}>
-              <GameHubCard
-                emoji={card.emoji}
-                icon={card.icon}
-                title={card.title}
-                description={card.description}
-                meta={meta}
-                isRecord={hasRecord || frameDone}
-                accentA={card.accentA}
-                posters={sliceFor(index)}
-                onClick={() => router.push(card.href)}
-              />
-            </Reveal>
-          );
-        })}
-      </div>
+      {SECTIONS.map((section) => {
+        const cards = CARDS.filter((card) => Boolean(card.withFriends) === section.withFriends);
+        return (
+          <section key={section.title} aria-label={section.title}>
+            <div className="games-grid-head">
+              <div>
+                <h2>{section.title}</h2>
+                <p>{section.text}</p>
+              </div>
+            </div>
+            <div className="games-hub-grid">
+              {cards.map((card) => {
+                const index = CARDS.indexOf(card);
+                const stat = card.statsKey ? stats[card.statsKey] : undefined;
+                const hasRecord = Boolean(stat && stat.plays > 0);
+                const frameDone = card.id === "frame" && frame !== null && frame.status !== "playing";
+                const meta =
+                  card.withFriends && !user && !authLoading
+                    ? "Потрібен акаунт"
+                    : card.id === "frame"
+                    ? frameDone
+                      ? score(frame!)
+                      : frame?.guesses.length
+                        ? "Не завершено"
+                        : "Ще не грав"
+                    : card.id === "wheel"
+                    ? watchlistCount > 0
+                      ? `У колі: ${watchlistCount}`
+                      : "Додай у «Хочу»"
+                    : card.id === "cinema_time" ? "3 режими"
+                    : hasRecord
+                      ? `Рекорд ${stat!.bestScore}${card.statUnit ?? ""}`
+                      : "Ще не грав";
+                return (
+                  <Reveal key={card.id} delay={index * 60}>
+                    <GameHubCard
+                      emoji={card.emoji}
+                      icon={card.icon}
+                      title={card.title}
+                      description={card.description}
+                      time={card.time}
+                      meta={meta}
+                      isRecord={hasRecord || frameDone}
+                      accentA={card.accentA}
+                      posters={sliceFor(index)}
+                      onClick={() => router.push(card.href)}
+                    />
+                  </Reveal>
+                );
+              })}
+            </div>
+          </section>
+        );
+      })}
 
       {isAuthed ? (
         <Reveal>

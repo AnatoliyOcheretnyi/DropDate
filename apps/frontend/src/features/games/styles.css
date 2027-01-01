@@ -1436,13 +1436,7 @@
 .games-grid-head p {
   margin: 0.25rem 0 0;
   font-size: 0.78rem;
-  color: var(--dd-faint);
-}
-
-.games-grid-head > span {
-  font-size: 0.78rem;
-  font-weight: 700;
-  color: var(--dd-faint);
+  color: var(--dd-muted);
 }
 
 .games-hub-grid {
@@ -1544,7 +1538,7 @@
   border: 1px solid var(--dd-border);
   border-radius: 999px;
   background: rgba(6, 11, 18, 0.65);
-  color: var(--dd-faint);
+  color: var(--dd-muted);
   font-size: 0.688rem;
   font-weight: 700;
 }
@@ -1572,6 +1566,19 @@
 .game-hub-card__desc {
   font-size: 0.78rem;
   line-height: 1.35;
+  color: var(--dd-muted);
+}
+
+.game-hub-card__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.game-hub-card__time {
+  font-size: 0.75rem;
+  font-weight: 700;
   color: var(--dd-muted);
 }
 

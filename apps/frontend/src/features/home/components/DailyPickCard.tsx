@@ -40,7 +40,7 @@ export function DailyPickEmpty() {
       </div>
       <Link href="/search" className="section-empty__action">
         <Icon name="star" size={16} />
-        <span>Оцінити тайтли</span>
+        <span>Оцінити фільми чи серіали</span>
       </Link>
     </section>
   );
@@ -141,8 +141,8 @@ export function DailyPickCard({
             Сьогоднішня рекомендація — під спойлером
           </h2>
           <p className="pick-day__desc">
-            Один тайтл на день, підібраний під твій смак. Відкриєш — побачиш
-            постер, назву й причину вибору.
+            Один фільм чи серіал на день, підібраний під твій смак. Відкриєш —
+            побачиш постер, назву й причину вибору.
           </p>
           <div className="pick-day__actions">
             <button

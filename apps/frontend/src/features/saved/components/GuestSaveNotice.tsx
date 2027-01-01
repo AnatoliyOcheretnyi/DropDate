@@ -7,6 +7,7 @@ import { AuthModal } from "../../../widgets/AuthModal";
 import { track } from "../../../shared/lib/analytics";
 import type { ReleaseInfo } from "../../../shared/lib/release";
 import type { ListType, SavedRelease } from "../../../shared/types/releases";
+import { titleWord } from "../../../shared/lib/titleWord";
 import { createSavedRemote, fetchSavedRemote } from "../api/savedApi";
 import { hydrateSavedWrites, useSavedWrites } from "../store/savedWrites";
 import { useGuestReleaseDates } from "../hooks/useGuestReleaseDates";
@@ -42,11 +43,6 @@ type Flow = {
   failed?: boolean;
 };
 type Result = { userId: string; titles: Record<string, string> };
-
-const plural = new Intl.PluralRules("uk");
-const titleWord = (count: number) =>
-  ({ one: "тайтл", few: "тайтли" })[plural.select(count) as "one" | "few"] ??
-  "тайтлів";
 
 /** Lists of a title in the account; `undefined` when the answer does not say. */
 function serverLists(
@@ -307,7 +303,7 @@ export function GuestSaveNotice() {
     !confirming &&
     (limitReached || (visibleCount > 0 && latestSave > hiddenUpTo));
   const promptText = !visibleCount
-    ? "Останній тайтл не зберегли"
+    ? "Останній фільм чи серіал не зберегли"
     : storageUnavailable
       ? LOST_TEXT
       : SAVED_TEXT;
@@ -350,7 +346,7 @@ export function GuestSaveNotice() {
       <p className="visually-hidden" role="status">
         {/* The count makes a further save announce itself. */}
         {prompt && visibleCount > 0
-          ? `${heading}. Тайтлів: ${visibleCount}`
+          ? `${heading}. Фільмів і серіалів: ${visibleCount}`
           : heading}
       </p>
       {heading && (
@@ -386,7 +382,7 @@ export function GuestSaveNotice() {
             <ul
               className="saved-sync-notice__titles"
               tabIndex={0}
-              aria-label="Тайтли"
+              aria-label="Фільми й серіали"
             >
               {/* Another account's titles are counted, not named. */}
               {(foreign ? visibleGuestSaves(items, owner) : items).map((item) => (
@@ -404,7 +400,7 @@ export function GuestSaveNotice() {
               <ul
               className="saved-sync-notice__titles"
               tabIndex={0}
-              aria-label="Тайтли"
+              aria-label="Фільми й серіали"
             >
                 {titles.map(([key, title]) => (
                   <li key={key}>{title}</li>

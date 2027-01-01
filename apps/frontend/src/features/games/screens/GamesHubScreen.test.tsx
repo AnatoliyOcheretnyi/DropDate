@@ -1,11 +1,15 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { GamesHubScreen } from "./GamesHubScreen";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+const session = vi.hoisted(() => ({ guest: false, isLoading: false }));
 vi.mock("../../../shared/state/auth", () => ({
-  useAuth: () => ({ user: { id: "me" }, accessToken: "token" }),
+  useAuth: () =>
+    session.guest
+      ? { user: null, accessToken: null, isLoading: session.isLoading }
+      : { user: { id: "me" }, accessToken: "token", isLoading: false },
   fetchWithAuth: (url: string, init?: RequestInit) => fetch(url, init),
 }));
 vi.mock("../../friends/hooks/useFriends", () => ({
@@ -17,9 +21,9 @@ vi.mock("../hooks/useGameStats", () => ({ useAllGameStats: () => ({}) }));
 vi.mock("../components/GameShell", () => ({ GameShell: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
 const cards = vi.hoisted(() => [] as { title: string; meta: string }[]);
 vi.mock("../components/GameHubCard", () => ({
-  GameHubCard: (props: { title: string; meta: string }) => {
+  GameHubCard: (props: { title: string; meta: string; description: string; time: string }) => {
     cards.push(props);
-    return null;
+    return <p>{props.title}</p>;
   },
 }));
 vi.mock("../components/DailyBanner", () => ({ DailyBanner: () => null }));
@@ -159,5 +163,49 @@ describe("games hub order", () => {
     );
     view.unmount();
     localStorage.clear();
+  });
+});
+
+describe("games hub sections", () => {
+  const show = () => {
+    cards.length = 0;
+    return render(
+      <QueryClientProvider client={new QueryClient()}>
+        <GamesHubScreen />
+      </QueryClientProvider>,
+    );
+  };
+  const metaOfFriendGame = () => cards.filter((card) => card.title === "Смак друга").at(-1)?.meta;
+
+  it.each([
+    ["a guest", true, false, "Потрібен акаунт"],
+    ["a session being restored", true, true, "Ще не грав"],
+    ["an account", false, false, "Ще не грав"],
+  ])("splits the games for %s", (_, guest, isLoading, meta) => {
+    session.guest = guest;
+    session.isLoading = isLoading;
+    const view = show();
+    const now = within(screen.getByRole("region", { name: "Грай одразу" }));
+    const friends = within(screen.getByRole("region", { name: "З друзями" }));
+    expect(now.getAllByRole("paragraph").map((node) => node.textContent)).toEqual([
+      "Акаунт не потрібен.",
+      "Кадр дня",
+      "Люди кіно",
+      "Кіноакінатор",
+      "Кіночас",
+      "Вгадай за кадром",
+      "Колесо вечора",
+    ]);
+    expect(friends.getByText("Смак друга")).toBeInTheDocument();
+    expect(friends.queryByText("Кадр дня")).toBeNull();
+    expect(metaOfFriendGame()).toBe(meta);
+    for (const card of cards as unknown as { description: string; time: string }[]) {
+      expect(card.description).not.toBe("");
+      expect(card.time).toMatch(/^≈ \d хв$/);
+    }
+    expect(screen.queryByText(/Увійди, щоб зберігати рекорди/) !== null).toBe(guest && !isLoading);
+    view.unmount();
+    session.guest = false;
+    session.isLoading = false;
   });
 });

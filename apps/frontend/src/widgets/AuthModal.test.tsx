@@ -166,7 +166,7 @@ it("says why in the heading", () => {
 
   queueGuestSave(film(3, "tv"), ["watchlist"]);
   open();
-  expect(title()).toHaveTextContent("Збережи 3 тайтли");
+  expect(title()).toHaveTextContent("Збережи 3 фільми чи серіали");
   cleanup();
 
   useGuestSaves.setState({ items: [] });

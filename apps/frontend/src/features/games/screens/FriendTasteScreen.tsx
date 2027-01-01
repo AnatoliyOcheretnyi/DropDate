@@ -3,7 +3,7 @@ import { MovieInfoButton } from "../../../shared/ui/MovieInfoButton";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AuthModal } from "../../../widgets/AuthModal";
+import { GuestState } from "../../../widgets/GuestState";
 import { CoverImage } from "../../../shared/ui/CoverImage";
 import { StarRating } from "../../../shared/ui/StarRating";
 import { useAuth } from "../../../shared/state/auth";
@@ -85,11 +85,9 @@ const buildPairs = (items: SavedRelease[]): TastePair[] => {
 
 export function FriendTasteScreen() {
   const router = useRouter();
-  const { user, accessToken } = useAuth();
-  const isAuthed = Boolean(user && accessToken);
+  const { user, isLoading: authLoading } = useAuth();
   const { friends, isLoading: friendsLoading } = useFriends();
   const { record } = useGameStats("friend_taste");
-  const [isAuthOpen, setIsAuthOpen] = useState(false);
 
   const [status, setStatus] = useState<Status>("pick");
   const [friendName, setFriendName] = useState("");
@@ -199,7 +197,16 @@ export function FriendTasteScreen() {
 
   return (
     <GameShell playing={status === "playing"}>
-      {status === "pick" && (
+      {status === "pick" && !user && !authLoading && (
+        <GuestState
+          title="Це гра для двох"
+          text="У «Смаку друга» ти вгадуєш, які фільми друг оцінив вище, тому акаунти потрібні обом. Без акаунта спробуй «У кого рейтинг вищий?»: теж два фільми й один вибір."
+          lead={{ href: "/games/battle?mode=rating", label: "Грати без акаунта" }}
+          reason="play"
+        />
+      )}
+
+      {status === "pick" && (user || authLoading) && (
         <div className="taste-pick">
           <div className="games-head games-head--tight">
             <p className="eyebrow">Смак друга</p>
@@ -208,14 +215,7 @@ export function FriendTasteScreen() {
               Обери друга — і вгадуй, які фільми він чи вона оцінили вище.
             </p>
           </div>
-          {!isAuthed ? (
-            <div className="games-error">
-              Потрібен акаунт, щоб грати з друзями.{" "}
-              <button type="button" className="taste-link" onClick={() => setIsAuthOpen(true)}>
-                Увійти
-              </button>
-            </div>
-          ) : friendsLoading ? (
+          {authLoading || friendsLoading ? (
             <div className="games-loading">Завантажуємо друзів…</div>
           ) : friends.length === 0 ? (
             <div className="games-error">
@@ -254,8 +254,8 @@ export function FriendTasteScreen() {
 
       {status === "empty" && (
         <div className="games-error">
-          У @{friendName} замало оцінених тайтлів для гри (потрібно хоча б кілька
-          оцінок з помітною різницею).{" "}
+          У @{friendName} замало оцінок для гри (потрібно хоча б кілька з помітною
+          різницею).{" "}
           <button type="button" className="taste-link" onClick={() => setStatus("pick")}>
             Обрати іншого друга
           </button>
@@ -328,12 +328,6 @@ export function FriendTasteScreen() {
           onReplay={() => setStatus("pick")}
         />
       )}
-
-      <AuthModal
-        isOpen={isAuthOpen}
-        reason="play"
-        onClose={() => setIsAuthOpen(false)}
-      />
     </GameShell>
   );
 }

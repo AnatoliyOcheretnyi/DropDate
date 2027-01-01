@@ -191,7 +191,7 @@ export function AchievementsSection({ lists, isLoading }: Props) {
                     ? "Усі рівні розблоковано 🎉"
                     : isTotal
                       ? "Онови статус на «Улюблене», «Сподобалось» чи «Переглянуто» для першого фільму"
-                      : `Додай перший тайтл у «${ACHIEVEMENT_LIST_LABELS[selectedList]}»`}
+                      : `Додай перший фільм чи серіал у «${ACHIEVEMENT_LIST_LABELS[selectedList]}»`}
               </p>
             </div>
           </div>

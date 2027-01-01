@@ -10,6 +10,7 @@ type Props = {
   icon?: IconName;
   title: string;
   description: string;
+  time: string;
   /** "Рекорд 8/10", "У колі: 12" or the nudge for a game never played. */
   meta: string;
   isRecord: boolean;
@@ -28,6 +29,7 @@ export function GameHubCard({
   icon,
   title,
   description,
+  time,
   meta,
   isRecord,
   accentA,
@@ -60,7 +62,10 @@ export function GameHubCard({
       <span className="game-hub-card__body">
         <strong>{title}</strong>
         <span className="game-hub-card__desc">{description}</span>
-        <span className="game-hub-card__cta">Грати →</span>
+        <span className="game-hub-card__foot">
+          <span className="game-hub-card__time">{time}</span>
+          <span className="game-hub-card__cta">Грати →</span>
+        </span>
       </span>
     </button>
   );
