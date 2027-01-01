@@ -5,9 +5,9 @@ export type AkinatorQuestion = { id: string; text: string };
 export type AkinatorAnswerItem = { questionId: string; answer: AkinatorAnswer };
 export type AkinatorGuess = { tmdbId: number; mediaType: "movie"; title: string; year?: number; posterUrl?: string; backdropUrl?: string; confidence: number };
 export type AkinatorStep = { type: "question" | "guess" | "give_up"; step: number; candidates: number; question?: AkinatorQuestion; guess?: AkinatorGuess };
-export type AkinatorStart = { sessionToken: string; question: AkinatorQuestion; step: number; candidates: number };
+type AkinatorStart = { sessionToken: string; question: AkinatorQuestion; step: number; candidates: number };
 
-export class AkinatorApiError extends Error {
+class AkinatorApiError extends Error {
   constructor(message: string, readonly status: number) {
     super(message);
   }

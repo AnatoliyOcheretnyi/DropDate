@@ -7,7 +7,7 @@ import { useResultSaves } from "../store/resultSaves";
 
 const STORAGE_KEY = "dropdate.games.stats.v1";
 
-export type GameStats = {
+type GameStats = {
   plays: number;
   bestScore: number;
   bestStreak: number;

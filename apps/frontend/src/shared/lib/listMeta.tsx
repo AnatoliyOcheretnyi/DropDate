@@ -6,7 +6,7 @@ import { copy } from "./strings";
  * The "status" lists are mutually exclusive — a title can be favorite OR
  * watched OR disliked, but not several at once. Mirrors ListPickerModal.
  */
-export const STATUS_LISTS: ListType[] = [
+const STATUS_LISTS: ListType[] = [
   "favorite",
   "liked",
   "watched",
@@ -18,7 +18,7 @@ export const STATUS_LISTS: ListType[] = [
 // orthogonal (release alerts) and coexists with any of them.
 const EXCLUSIVE_LISTS: ListType[] = ["watchlist", ...STATUS_LISTS];
 
-export type ListMeta = {
+type ListMeta = {
   type: ListType;
   label: string;
   icon: ReactNode;

@@ -4,7 +4,7 @@ export type FriendUser = {
   email: string;
 };
 
-export type FriendshipStatus = "pending" | "accepted" | "declined";
+type FriendshipStatus = "pending" | "accepted" | "declined";
 
 export type Friendship = {
   id: string;

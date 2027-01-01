@@ -17,7 +17,7 @@ import type { ListType } from "../../../shared/types/releases";
 import { fetchPerson, fetchPersonPick } from "../api/personApi";
 import { useFollowedPeople } from "../../people/hooks/useFollowedPeople";
 
-export type CreditGroup = {
+type CreditGroup = {
   role: "actor" | "director" | "writer";
   label: string;
   eyebrow: string;

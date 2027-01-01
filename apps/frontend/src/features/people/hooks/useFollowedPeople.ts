@@ -17,7 +17,7 @@ import {
   upsertFollow,
 } from "../api/followsApi";
 
-export type FollowTarget = {
+type FollowTarget = {
   tmdbId: number;
   name: string;
   role: PersonRole;

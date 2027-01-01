@@ -3,7 +3,7 @@
 import { requestApi } from "../../../shared/api/http";
 import type { Details, ReleaseInfo, Suggestion } from "../../../shared/lib/release";
 
-export type DetailsPayload = {
+type DetailsPayload = {
   details: Details;
   release?: ReleaseInfo;
   recommendations?: Suggestion[];

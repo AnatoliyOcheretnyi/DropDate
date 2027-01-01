@@ -1,4 +1,4 @@
-export type AnalyticsEvent =
+type AnalyticsEvent =
   | "page_view"
   | "world_country_selected"
   | "recommendations_shown"

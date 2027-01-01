@@ -1,6 +1,6 @@
 import type { SavedRelease } from "../../shared/types/releases";
 
-export type WheelFilters = { movies: boolean; series: boolean; query: string; genre: string; maxRuntime: number; releasedOnly: boolean };
+type WheelFilters = { movies: boolean; series: boolean; query: string; genre: string; maxRuntime: number; releasedOnly: boolean };
 export const defaultWheelFilters: WheelFilters = { movies: true, series: true, query: "", genre: "", maxRuntime: 0, releasedOnly: false };
 
 export function wheelPool(saved: SavedRelease[], filters: WheelFilters) {

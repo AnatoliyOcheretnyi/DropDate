@@ -270,7 +270,7 @@ const holding = (
     : {};
 
 /** The server's rule for a date that means something. */
-export function parseGuestDate(value?: string): Date | null {
+function parseGuestDate(value?: string): Date | null {
   const date = value ? new Date(value) : null;
   return date && date.getUTCFullYear() >= 1900 ? date : null;
 }
@@ -446,7 +446,7 @@ export function undatedGuestSaves(): GuestSaveItem[] {
   );
 }
 
-export type GuestDateAnswer = TitleKey & {
+type GuestDateAnswer = TitleKey & {
   info?: {
     nextRelease?: string;
     status?: string;

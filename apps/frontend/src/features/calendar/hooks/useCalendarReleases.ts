@@ -13,7 +13,7 @@ import type { NotificationsResponse } from "../../notifications/types/notificati
 import { useSavedReleases } from "../../saved/hooks/useSavedReleases";
 import { fetchCalendarDates } from "../api/calendarDates";
 
-export type CalendarMode = "week" | "month";
+type CalendarMode = "week" | "month";
 
 // Lists that represent titles the user is tracking / plans to watch, i.e. the
 // "subscriptions" the calendar is built from. Status lists (favorite/watched/

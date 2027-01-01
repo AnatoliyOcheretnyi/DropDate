@@ -8,7 +8,7 @@ import { useCountUp } from "../hooks/useCountUp";
 import { GameFinds } from "./GameFinds";
 import type { GameTitleCard } from "../api/games";
 
-export type SummaryStat = {
+type SummaryStat = {
   label: string;
   /** Counts up when numeric; strings like "8 / 10" render as-is. */
   value: number | string;

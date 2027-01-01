@@ -15,7 +15,7 @@ type ProxyOptions = {
   timeoutMs?: number;
 };
 
-export function buildBackendUrl(
+function buildBackendUrl(
   path: string,
   request: NextRequest,
   forwardQuery = true

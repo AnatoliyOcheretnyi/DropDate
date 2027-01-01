@@ -3,7 +3,7 @@
 import { create } from "zustand";
 import { fetchWithAuth } from "../../../shared/state/auth";
 
-export type GameResult = { userId?: string; body: string };
+type GameResult = { userId?: string; body: string };
 
 type ResultSaves = {
   /** Results the server did not confirm; kept until the person resends them. */

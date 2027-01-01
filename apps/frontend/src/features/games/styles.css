@@ -1118,8 +1118,6 @@
   animation: games-metric-pop 0.4s ease both;
 }
 
-/* ---- responsive ---- */
-
 /* ---- movie akinator ---- */
 .akinator-intro, .akinator-question, .akinator-guess { min-height: min(650px, 72vh); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
 .akinator-intro { position: relative; overflow: hidden; gap: 1rem; padding: 3rem 1rem; }

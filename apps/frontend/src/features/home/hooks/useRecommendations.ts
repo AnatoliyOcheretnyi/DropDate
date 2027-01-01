@@ -22,8 +22,8 @@ export type RecommendationItem = {
   reason?: { text?: string };
 };
 
-export type RecommendationFeedback = "liked" | "disliked";
-export type RecommendationFeedbackAction = RecommendationFeedback | "none";
+type RecommendationFeedback = "liked" | "disliked";
+type RecommendationFeedbackAction = RecommendationFeedback | "none";
 
 type FeedbackItem = {
   tmdbId: number;

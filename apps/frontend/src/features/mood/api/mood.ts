@@ -17,7 +17,7 @@ const postRead = (
     wake: "repeat",
   });
 
-export type MoodOption = {
+type MoodOption = {
   id: string;
   label: string;
   emoji?: string;
@@ -30,7 +30,7 @@ export type MoodQuestion = {
   options: MoodOption[];
 };
 
-export type MoodNextResponse = {
+type MoodNextResponse = {
   question?: MoodQuestion;
   done: boolean;
   answered: number;
@@ -47,12 +47,12 @@ export type MoodPick = {
   reason?: string;
 };
 
-export type MoodPicksResponse = {
+type MoodPicksResponse = {
   items: MoodPick[];
   meta: { count: number; relaxed: string[]; generatedAt: string };
 };
 
-export type MoodPicksRequest = {
+type MoodPicksRequest = {
   depth: string;
   answers: Record<string, string>;
   count?: number;

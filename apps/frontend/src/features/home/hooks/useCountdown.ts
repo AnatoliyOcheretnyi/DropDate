@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-export type Countdown = {
+type Countdown = {
   days: number;
   hours: number;
   minutes: number;

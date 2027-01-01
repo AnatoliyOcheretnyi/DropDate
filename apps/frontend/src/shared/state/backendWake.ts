@@ -261,7 +261,7 @@ function abortable<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
   });
 }
 
-export type Transport<T> = {
+type Transport<T> = {
   policy: WakePolicy;
   signal?: AbortSignal;
   send: () => Promise<T>;

@@ -7,7 +7,7 @@ const DEFAULT_BACKEND_URL = "http://localhost:8080";
 const TIMEOUT_MS = 3_000;
 const REVALIDATE_SECONDS = 6 * 60 * 60;
 
-export type TitleResult =
+type TitleResult =
   | { kind: "ok"; details: Details }
   | { kind: "notFound" }
   | { kind: "unavailable" };

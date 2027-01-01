@@ -38,7 +38,7 @@ main.page--friend-profile {
   min-height: 70vh;
 }
 
-/* ---- hero row: copy left, search right ---- */
+/* ---- hero row ---- */
 
 .friends-hero {
   display: flex;

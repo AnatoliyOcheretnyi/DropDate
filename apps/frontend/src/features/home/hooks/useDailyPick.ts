@@ -16,7 +16,7 @@ export type DailyPick = {
   reason: { text?: string };
 };
 
-export type DailyPickState = {
+type DailyPickState = {
   date: string;
   pick?: Omit<DailyPick, "date">;
   revealed: boolean;

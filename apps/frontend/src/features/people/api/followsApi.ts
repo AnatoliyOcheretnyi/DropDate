@@ -3,7 +3,7 @@
 import { AuthError, fetchWithAuth } from "../../../shared/state/auth";
 import type { PersonFollow, PersonRole } from "../../../shared/lib/release";
 
-export class FollowsLoadError extends Error {
+class FollowsLoadError extends Error {
   constructor(
     message: string,
     readonly status?: number,

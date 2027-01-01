@@ -28,7 +28,7 @@ type FillIconName =
   | "users"
   | "wand-sparkles"
 
-export type IconName = FillIconName | StrokeIconName;
+type IconName = FillIconName | StrokeIconName;
 
 const VIEW_BOX = "0 0 14 14";
 
@@ -36,7 +36,7 @@ const VIEW_BOX = "0 0 14 14";
 // they are kept as upstream Lucide outlines on their native 24x24 grid and
 // painted with a stroke instead. Circles are written out as arc pairs because
 // each icon has to collapse into a single `d`.
-export type StrokeIconName =
+type StrokeIconName =
   | "calendar-clock"
   | "chart-no-axes-column"
   | "circle-play"
