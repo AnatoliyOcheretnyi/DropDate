@@ -103,7 +103,8 @@ for (const width of [320, 1280]) {
       path: testInfo.outputPath(`picker-${width}.png`),
     });
     await dialog.getByRole("button", { name: "Хочу подивитись" }).click();
-    await page.keyboard.press("Escape");
+    // The notice about guest saves must not cover the button.
+    await dialog.getByRole("button", { name: "Готово" }).click({ timeout: 5000 });
     await expect(dialog).toHaveCount(0);
     await expect(page.getByText("У твоєму списку").first()).toBeVisible();
     await fits(page);

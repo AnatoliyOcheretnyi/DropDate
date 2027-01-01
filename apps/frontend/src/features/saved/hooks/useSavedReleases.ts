@@ -521,9 +521,10 @@ export function useSavedReleases() {
           return prev.filter((item) => item.id !== id);
         }
         if (current) {
-          // The date sent with a new list is the one the server will keep.
+          // A later date sent with a new list replaces the one shown so far.
           const dated =
             release?.nextRelease &&
+            release.nextRelease > (current.nextRelease ?? "") &&
             normalized.some((entry) => !previous.includes(entry))
               ? { nextRelease: release.nextRelease, status: release.status }
               : {};

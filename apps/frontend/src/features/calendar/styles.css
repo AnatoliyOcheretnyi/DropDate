@@ -582,6 +582,8 @@
 /* One picker for the whole screen, over it, so no column can push it aside. */
 .calendar-picker .list-popover {
   position: fixed;
+  /* Over the notice about guest saves (205), which appears at the first choice. */
+  z-index: 206;
   inset: 0;
   display: grid;
   place-items: center;
