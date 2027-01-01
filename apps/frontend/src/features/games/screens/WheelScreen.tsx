@@ -4,7 +4,6 @@ import { MovieInfoButton } from "../../../shared/ui/MovieInfoButton";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CoverImage } from "../../../shared/ui/CoverImage";
-import { useAuth } from "../../../shared/state/auth";
 import { defaultWheelFilters, wheelPool } from "../wheelPool";
 import Link from "next/link";
 import { useSavedReleases } from "../../saved/hooks/useSavedReleases";
@@ -51,7 +50,6 @@ const segmentPath = (a0: number, a1: number) => {
 
 export function WheelScreen() {
   const router = useRouter();
-  const { user } = useAuth();
   const { saved, isReady } = useSavedReleases();
   const [filters, setFilters] = useState(defaultWheelFilters);
   const source = useMemo(() => wheelPool(saved, filters), [saved, filters]);
@@ -119,7 +117,7 @@ export function WheelScreen() {
         </fieldset>
         {filters.maxRuntime > 0 ? <p className="games-hint">Тайтли без відомої тривалості приховані. Для серіалів це тривалість епізоду.</p> : null}
         <p className="wheel-pool-count" aria-live="polite">У колесі: {segments.length} з {all.length}{excluded.length ? ` · відкладено: ${excluded.length}` : ""}</p>
-        {!user ? <p className="games-error">Увійди через профіль, щоб крутити свій список «Хочу подивитись».</p> : !isReady ? <div className="games-loading">Завантажуємо твій список…</div> : !segments.length ? (
+        {!isReady ? <div className="games-loading">Завантажуємо твій список…</div> : !segments.length ? (
           <div className="games-error">{all.length ? "За цими фільтрами немає тайтлів. Зміни фільтри або скинь вибір." : "Додай фільми чи серіали у «Хочу подивитись», і вони з’являться тут."} <Link href="/saved">До списку →</Link></div>
         ) : (
           <div className="wheel__stage">

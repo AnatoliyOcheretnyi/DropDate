@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { AuthModal } from "../../../widgets/AuthModal";
 import type { ReleaseInfo, Suggestion } from "../../../shared/lib/release";
 import { useAuth } from "../../../shared/state/auth";
 import { useSavedReleases } from "../../saved/hooks/useSavedReleases";
@@ -67,7 +66,6 @@ function BattleRound({ duel }: { duel?: PlayableDuel }) {
   const searchParams = useSearchParams();
   const { user, accessToken } = useAuth();
   const { getListTypes, toggleListType, isSavedLoaded } = useSavedReleases();
-  const [isAuthOpen, setIsAuthOpen] = useState(false);
   const [results, setResults] = useState<boolean[]>([]);
   const recordedRef = useRef(false);
 
@@ -142,13 +140,9 @@ function BattleRound({ duel }: { duel?: PlayableDuel }) {
 
   const handleSave = useCallback(
     (card: GameTitleCard) => {
-      if (!isAuthed) {
-        setIsAuthOpen(true);
-        return;
-      }
       toggleListType(toSuggestion(card), "watchlist", toRelease(card));
     },
-    [isAuthed, toggleListType]
+    [toggleListType]
   );
 
   const isCardSaved = useCallback(
@@ -334,7 +328,6 @@ function BattleRound({ duel }: { duel?: PlayableDuel }) {
         />
       )}
 
-      <AuthModal isOpen={isAuthOpen} onClose={() => setIsAuthOpen(false)} />
     </GameShell>
   );
 }

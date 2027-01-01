@@ -152,12 +152,12 @@ export function useCalendarReleases() {
   const freshDates = datesQuery.data;
 
   const historyItems = historyQuery.data;
+  // A guest has neither a server list nor a history to wait for.
   const canShowHint =
     !isLoading &&
-    Boolean(user && accessToken) &&
     isReady &&
-    isRemoteReady &&
-    historyItems !== undefined;
+    (!user ||
+      (Boolean(accessToken) && isRemoteReady && historyItems !== undefined));
 
   const subscriptionEvents = useMemo<CalendarEvent[]>(() => {
     const collected: CalendarEvent[] = [];

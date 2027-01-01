@@ -46,7 +46,7 @@ it("refreshes a cached missing description on entry and again when returning to 
   client.clear();
 });
 
-it.each([["queued", 0], ["full", 0], ["ok", 1]])("shows the success toast only when saved (%s)", async (outcome, toasts) => {
+it.each([["queued", 1], ["full", 0], ["loading", 0], ["ok", 1]])("shows the success toast only when saved (%s)", async (outcome, toasts) => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   mocks.fetch.mockResolvedValue({ ok: true, payload: { details: { id: 442269, mediaType: "movie", title: "Фільм", overview: "Опис", releaseDate: "2020-01-01", status: "Released" } } });
   mocks.setLists.mockReturnValue(outcome);

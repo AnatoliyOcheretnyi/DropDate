@@ -102,7 +102,12 @@ function DayColumn({ day }: { day: WeekDay }) {
 }
 
 export function HomeCalendar({ isSignedIn }: Props) {
-  const { days, trackedCount, nearestRelease } = useWeekAhead();
+  const { days, trackedCount, nearestRelease, isReady } = useWeekAhead();
+  // A guest's saves are tracked too, and are listed in the same place.
+  const hasList = isSignedIn || trackedCount > 0;
+  const tracked = new Intl.PluralRules("uk").select(trackedCount) === "one"
+    ? "тайтлом"
+    : "тайтлами";
 
   const nearest = nearestLabel(nearestRelease);
 
@@ -127,16 +132,16 @@ export function HomeCalendar({ isSignedIn }: Props) {
             <Icon name="bookmark-check" size={17} />
           </span>
           <p>
-            {!isSignedIn
-              ? "Увійди — і тут зʼявляться релізи тайтлів, за якими ти стежиш"
-              : trackedCount === 0
+            {trackedCount > 0
+              ? `Ти стежиш за ${trackedCount} ${tracked}${
+                  nearest ? ` — найближчий реліз ${nearest}` : ""
+                }`
+              : isReady
                 ? "Ти ще ні за чим не стежиш — додай тайтл, і його реліз зʼявиться тут"
-                : `Ти стежиш за ${trackedCount} тайтлами${
-                    nearest ? ` — найближчий реліз ${nearest}` : ""
-                  }`}
+                : "Тут зʼявляться релізи тайтлів, за якими ти стежиш"}
           </p>
-          <Link href={isSignedIn ? "/saved" : "/calendar"} className="calendar-home__strip-link">
-            <span>{isSignedIn ? "Мій список" : "Календар"}</span>
+          <Link href={hasList ? "/saved" : "/calendar"} className="calendar-home__strip-link">
+            <span>{hasList ? "Мій список" : "Календар"}</span>
             <Icon name="arrow-right" size={15} />
           </Link>
         </div>

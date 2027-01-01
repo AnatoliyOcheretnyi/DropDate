@@ -14,6 +14,7 @@ import { GuestSaveNotice } from "./GuestSaveNotice";
 import { useSavedReleases } from "../hooks/useSavedReleases";
 import { retrySavedWrite, removeSavedRemote, createSavedRemote } from "../api/savedApi";
 import {
+  applyGuestDates,
   claimGuestSaves,
   GUEST_SAVES_KEY,
   queueGuestSave,
@@ -202,7 +203,7 @@ describe("guest save notice", () => {
     await act(async () => answer(signedOut));
     booting.unmount();
     expect(screen.getByRole("status")).toHaveTextContent(
-      "Увійди, щоб зберегти: 1",
+      "Збережено в цьому браузері. Створи акаунт, щоб не загубити й отримувати нагадування",
     );
     fireEvent.click(screen.getByRole("button", { name: "Увійти" }));
     expect(screen.getByRole("dialog")).toBeVisible();
@@ -255,11 +256,9 @@ describe("guest save notice", () => {
       expect(
         result.current.second.toggleListType(suggestion, "liked", release),
       ).toBe("queued");
-      // A guest's removals do nothing.
-      result.current.second.setSuggestionLists(suggestion, [], release);
-      result.current.first.removeRelease("tmdb:1:movie");
     });
-    expect(result.current.first.savedCount).toBe(0);
+    expect(result.current.first.savedCount).toBe(2);
+    expect(result.current.second.getListTypes(suggestion)).toEqual(["liked"]);
     expect(queued()).toEqual([
       [1, ["follow"]],
       [2, ["liked"]],
@@ -271,6 +270,73 @@ describe("guest save notice", () => {
       [1, "follow"],
       [2, "liked"],
     ]);
+  });
+
+  it("replays only what is left after a guest's edits, once", async () => {
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={webQueryClient}>
+        {children}
+        <GuestSaveNotice />
+      </QueryClientProvider>
+    );
+    const { result } = renderHook(() => useSavedReleases(), { wrapper });
+    act(() => {
+      queue(1, "follow");
+      queue(2, "liked");
+      queue(3, "watchlist");
+    });
+    act(() => result.current.removeRelease("tmdb:1:movie"));
+    act(
+      () =>
+        void result.current.setSuggestionLists(
+          { id: 2, mediaType: "movie", title: "Фільм 2" },
+          ["disliked"],
+        ),
+    );
+    expect(result.current.savedCount).toBe(2);
+
+    await signIn();
+    await summary(2);
+    expect(posted()).toEqual([
+      [2, "disliked"],
+      [3, "watchlist"],
+    ]);
+  });
+
+  it("hides on «Зрозуміло», keeps the titles, and comes back on the next save", async () => {
+    queue(1, "follow");
+    render(<GuestSaveNotice />);
+    fireEvent.click(screen.getByRole("button", { name: "Зрозуміло" }));
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(queued()).toEqual([[1, ["follow"]]]);
+
+    // A looked-up date is not a save.
+    act(() =>
+      applyGuestDates([
+        { tmdbId: 1, mediaType: "movie", info: { nextRelease: "2030-01-01" } },
+      ]),
+    );
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+
+    // The next save comes later than the dismissed one.
+    vi.useFakeTimers({ now: Date.now() + 1000, toFake: ["Date"] });
+    act(() => void queue(2, "follow"));
+    expect(screen.getByRole("status")).toHaveTextContent("Тайтлів: 2");
+    fireEvent.click(screen.getByRole("button", { name: "Створити акаунт" }));
+    expect(screen.getByRole("dialog")).toBeVisible();
+  });
+
+  it("does not name another account's titles before they are taken", async () => {
+    queue(1, "follow");
+    claimGuestSaves("someone");
+    render(<GuestSaveNotice />);
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    await signIn();
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Додати 1 тайтл у цей акаунт?",
+    );
+    expect(screen.queryByText("Фільм 1")).not.toBeInTheDocument();
   });
 
   it("replays after registration with e-mail confirmation and a new page load", async () => {
@@ -301,7 +367,7 @@ describe("guest save notice", () => {
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
     act(() => void queue(1, "follow"));
     expect(screen.getByRole("status")).toHaveTextContent(
-      "Увійди, щоб зберегти: 1",
+      "Збережено в цьому браузері. Створи акаунт, щоб не загубити й отримувати нагадування",
     );
     await signIn();
     await summary(1);

@@ -8,6 +8,7 @@ import type { ReleaseInfo } from "../../../shared/lib/release";
 import type { ListType, SavedRelease } from "../../../shared/types/releases";
 import { createSavedRemote, fetchSavedRemote } from "../api/savedApi";
 import { hydrateSavedWrites, useSavedWrites } from "../store/savedWrites";
+import { useGuestReleaseDates } from "../hooks/useGuestReleaseDates";
 import {
   claimGuestSaves,
   clearGuestSaves,
@@ -21,11 +22,17 @@ import {
   syncGuestSaves,
   useGuestSaves,
   VERDICT_LISTS,
+  visibleGuestSaves,
   type GuestSaveItem,
 } from "../store/guestSaves";
 
 const ASK_AFTER_MS = 24 * 60 * 60 * 1000;
 const RESULT_TITLE = "Дозбережено";
+/** The time of the latest save the person has already been told about. */
+const HIDDEN_KEY = "dropdate:guest-notice-hidden";
+const SAVED_TEXT =
+  "Збережено в цьому браузері. Створи акаунт, щоб не загубити й отримувати нагадування";
+const LOST_TEXT = "Список зникне після перезавантаження сторінки";
 let loginPrompted = false;
 
 type Flow = {
@@ -98,8 +105,11 @@ function observeJournal(userId: () => string | undefined) {
 export function GuestSaveNotice() {
   const { user, accessToken, isLoading } = useAuth();
   const { items, owner, limitReached, storageUnavailable } = useGuestSaves();
+  useGuestReleaseDates();
   const writes = useSavedWrites((state) => state.writes);
-  const [loginOpen, setLoginOpen] = useState(false);
+  const [authMode, setAuthMode] = useState<"login" | "register" | null>(null);
+  // The guest's notice stays hidden until there is another save to tell about.
+  const [hiddenUpTo, setHiddenUpTo] = useState(0);
   const [flow, setFlow] = useState<Flow | null>(null);
   const [result, setResult] = useState<Result | null>(null);
   const userId = user?.id;
@@ -113,6 +123,11 @@ export function GuestSaveNotice() {
 
   useEffect(() => {
     hydrateSavedWrites();
+    try {
+      setHiddenUpTo(Number(sessionStorage.getItem(HIDDEN_KEY)) || 0);
+    } catch {
+      // Without storage the notice simply comes back after a reload.
+    }
     syncGuestSaves();
     const unsubscribe = observeJournal(() => userRef.current);
     const onStorage = (event: StorageEvent) => {
@@ -255,6 +270,10 @@ export function GuestSaveNotice() {
   }, [userId, hasToken, replay]);
 
   const count = items.length;
+  // What a guest may see: never the titles already on their way to an account.
+  const visible = visibleGuestSaves(items, owner);
+  const visibleCount = visible.length;
+  const latestSave = Math.max(0, ...visible.map((item) => item.at));
   const guest = !isLoading && !user;
   const own = !isLoading && userId && flow?.userId === userId ? flow : null;
   const titles =
@@ -280,10 +299,16 @@ export function GuestSaveNotice() {
     own?.phase === "ended" &&
     count > 0 &&
     (Boolean(own.failed) || !journalOffersRetry);
-  const prompt = guest && count > 0;
+  const prompt =
+    guest && (limitReached || (visibleCount > 0 && latestSave > hiddenUpTo));
+  const promptText = !visibleCount
+    ? "Останній тайтл не зберегли"
+    : storageUnavailable
+      ? LOST_TEXT
+      : SAVED_TEXT;
 
   const heading = prompt
-    ? `Увійди, щоб зберегти: ${count}`
+    ? promptText
     : ask
       ? `Додати ${count} ${titleWord(count)} у цей акаунт?`
       : retry
@@ -318,7 +343,10 @@ export function GuestSaveNotice() {
     <>
       {/* Present before it is filled, so that screen readers announce it. */}
       <p className="visually-hidden" role="status">
-        {heading}
+        {/* The count makes a further save announce itself. */}
+        {prompt && visibleCount > 0
+          ? `${heading}. Тайтлів: ${visibleCount}`
+          : heading}
       </p>
       {heading && (
         <aside
@@ -333,16 +361,15 @@ export function GuestSaveNotice() {
             </span>
             <div>
               <strong>{heading}</strong>
-              {prompt && (
+              {prompt && storageUnavailable && visibleCount > 0 && (
                 <p>
-                  {storageUnavailable
-                    ? "Ще не збережено. Браузер не дозволяє нічого запамʼятати, тож після перезавантаження сторінки це зникне."
-                    : "Ще не збережено. Запамʼятали в цьому браузері на 7 днів і додамо після входу."}
+                  Браузер не дозволяє нічого запамʼятати. Створи акаунт, щоб не
+                  загубити й отримувати нагадування.
                 </p>
               )}
               {prompt && limitReached && (
                 <p role="alert">
-                  Останній тайтл не запамʼятали: без входу можна не більше{" "}
+                  Останній тайтл не зберегли: без входу можна не більше{" "}
                   {GUEST_SAVES_LIMIT}.
                 </p>
               )}
@@ -350,13 +377,14 @@ export function GuestSaveNotice() {
               {retry && <p>Вони поки лишилися в цьому браузері.</p>}
             </div>
           </div>
-          {(ask || retry) && (
+          {(ask || retry) && (!foreign || visibleCount > 0) && (
             <ul
               className="saved-sync-notice__titles"
               tabIndex={0}
               aria-label="Тайтли"
             >
-              {items.map((item) => (
+              {/* Another account's titles are counted, not named. */}
+              {(foreign ? visibleGuestSaves(items, owner) : items).map((item) => (
                 <li key={`${item.mediaType}:${item.tmdbId}`}>{item.title}</li>
               ))}
             </ul>
@@ -381,9 +409,28 @@ export function GuestSaveNotice() {
           )}
           <div className="saved-sync-notice__actions">
             {prompt && (
-              <button type="button" onClick={() => setLoginOpen(true)}>
-                Увійти
-              </button>
+              <>
+                <button type="button" onClick={() => setAuthMode("register")}>
+                  Створити акаунт
+                </button>
+                <button type="button" onClick={() => setAuthMode("login")}>
+                  Увійти
+                </button>
+                <button
+                  type="button"
+                  onClick={act(() => {
+                    setHiddenUpTo(latestSave);
+                    try {
+                      sessionStorage.setItem(HIDDEN_KEY, String(latestSave));
+                    } catch {
+                      // Hidden until a reload.
+                    }
+                    dismissGuestLimit();
+                  })}
+                >
+                  Зрозуміло
+                </button>
+              </>
             )}
             {(ask || retry) && (
               <button
@@ -393,14 +440,9 @@ export function GuestSaveNotice() {
                 {ask ? "Додати" : "Повторити дозбереження"}
               </button>
             )}
-            {(prompt || ask || retry) && (
+            {(ask || retry) && (
               <button type="button" onClick={act(clearGuestSaves)}>
                 Прибрати
-              </button>
-            )}
-            {prompt && limitReached && (
-              <button type="button" onClick={act(dismissGuestLimit)}>
-                Зрозуміло
               </button>
             )}
             {titles.length > 0 && (
@@ -411,7 +453,14 @@ export function GuestSaveNotice() {
           </div>
         </aside>
       )}
-      <AuthModal isOpen={loginOpen} onClose={() => setLoginOpen(false)} />
+      {/* Mounted per opening, so that it starts on the chosen form. */}
+      {authMode && (
+        <AuthModal
+          isOpen
+          initialMode={authMode}
+          onClose={() => setAuthMode(null)}
+        />
+      )}
     </>
   );
 }

@@ -17,6 +17,8 @@ type Props = {
   metaRows: MetaRow[];
   currentListTypes: ListType[];
   statusListType: string | null;
+  /** A rating and a watch count belong to an account. */
+  canRate: boolean;
   localRating?: number;
   localWatchCount: number;
   onListChange: (next: ListType[]) => void;
@@ -30,6 +32,7 @@ export function TitleDetailsInfoPanels({
   metaRows,
   currentListTypes,
   statusListType,
+  canRate,
   localRating,
   localWatchCount,
   onListChange,
@@ -77,11 +80,13 @@ export function TitleDetailsInfoPanels({
         <div className="details-section-head">
           <p className="eyebrow">Моя бібліотека</p>
           <h2>
-            {statusListType ? copy.details.labels.personalTitle : "Додай до списку"}
+            {statusListType && canRate
+              ? copy.details.labels.personalTitle
+              : "Додай до списку"}
           </h2>
         </div>
 
-        {statusListType ? (
+        {statusListType && canRate ? (
           <div className="details-user-controls">
             <div className="details-user-block">
               <span className="details-user-label">

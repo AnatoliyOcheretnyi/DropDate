@@ -171,7 +171,8 @@ function SavedScreenContent() {
           // rating" and "grouped by date" cannot both be true.
           groupByDate={filters.sortKey === "release"}
           onChangeLists={handleChangeLists}
-          onRate={handleRate}
+          // A guest's queue keeps no rating.
+          onRate={user ? handleRate : undefined}
           showBadges={filters.tab === "all"}
           view={filters.view}
         />
@@ -294,7 +295,8 @@ function SavedScreenContent() {
                     tab={filters.tab}
                     tabCounts={filters.tabCounts}
                     onTabChange={filters.setTab}
-                    isAuthenticated={Boolean(user)}
+                    // Every list works for a guest too.
+                    isAuthenticated
                     genreFacets={filters.genreFacets}
                     selectedGenres={filters.genres}
                     onToggleGenre={filters.toggleGenre}

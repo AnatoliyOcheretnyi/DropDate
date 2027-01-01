@@ -251,12 +251,13 @@ export function useTitleDetails() {
         return;
       }
 
-      // A guest's click is only queued: the notice says so, not a toast.
-      if (
-        setSuggestionLists(currentSuggestion, next, currentRelease) !== "ok"
-      ) {
-        return;
-      }
+      // Nothing changed at the limit or before the list is read: say nothing.
+      const outcome = setSuggestionLists(
+        currentSuggestion,
+        next,
+        currentRelease,
+      );
+      if (outcome !== "ok" && outcome !== "queued") return;
 
       const message =
         added.length > 0

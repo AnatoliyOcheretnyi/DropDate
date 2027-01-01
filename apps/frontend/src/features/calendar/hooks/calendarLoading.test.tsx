@@ -72,7 +72,8 @@ it.each(["saved", "history", "saved error", "history error"])(
         <QueryClientProvider client={client}>{children}</QueryClientProvider>
       ),
     });
-    expect(result.current.isReady).toBe(true);
+    // While the session is being restored the list is not known yet.
+    expect(result.current.isReady).toBe(false);
     expect(result.current.canShowHint).toBe(false);
     api.loading = false;
     rerender();

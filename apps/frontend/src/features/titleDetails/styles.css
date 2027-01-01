@@ -1030,6 +1030,12 @@
   .details-section,
   .details-inner {
     width: 98vw;
+    /* 98vw alone is wider than the padded page at 320px. */
+    max-width: 100%;
+  }
+
+  .list-status {
+    min-height: 44px;
   }
 
   .details-page-layer {

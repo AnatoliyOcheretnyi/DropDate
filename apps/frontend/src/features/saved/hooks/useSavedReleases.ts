@@ -33,32 +33,93 @@ import {
   useSavedWrites,
   abandonSavedMoves,
 } from "../store/savedWrites";
-import { queueGuestSave } from "../store/guestSaves";
+import {
+  guestListsOf,
+  setGuestLists,
+  syncGuestSaves,
+  useGuestSaves,
+  visibleGuestSaves,
+  type GuestSaveItem,
+} from "../store/guestSaves";
+import {
+  GUEST_DATES_BATCH,
+  guestDateId,
+  lookUpGuestDates,
+} from "../store/guestDates";
 
 /** "queued" and "full": nothing was saved, so do not tell the person it was. */
 export type SaveOutcome = "ok" | "queued" | "full" | "loading";
 
-// A guest's additions wait for sign-in; nothing is shown as saved meanwhile.
-function queueForGuest(
+// A guest's choice goes to the queue, which is also what they see.
+function saveForGuest(
+  key: { tmdbId?: number; mediaType?: Suggestion["mediaType"] },
   release: ReleaseInfo | null | undefined,
-  meta: { tmdbId?: number; mediaType?: Suggestion["mediaType"] } | undefined,
-  listTypes: ListType[],
+  choose: (current: ListType[]) => ListType[],
 ): SaveOutcome {
-  if (!release || !meta?.tmdbId || !meta.mediaType || !listTypes.length) {
-    return "queued";
-  }
-  return queueGuestSave(
-    {
-      tmdbId: meta.tmdbId,
-      mediaType: meta.mediaType,
-      title: release.title,
-      status: release.status ?? "",
-      nextRelease: release.nextRelease ?? "",
-      posterUrl: release.posterUrl,
-      backdropUrl: release.backdropUrl,
-    },
-    listTypes,
+  const { tmdbId, mediaType } = key;
+  if (!tmdbId || !mediaType) return "queued";
+  const previous = guestListsOf({ tmdbId, mediaType });
+  // The latest click wins, not the higher priority.
+  const lists = keepNewestChoice(previous, choose(previous));
+  return setGuestLists(
+    { tmdbId, mediaType },
+    lists,
+    release
+      ? {
+          tmdbId,
+          mediaType,
+          title: release.title,
+          status: release.status ?? "",
+          nextRelease: release.nextRelease ?? "",
+          posterUrl: release.posterUrl,
+          backdropUrl: release.backdropUrl,
+        }
+      : undefined,
   );
+}
+
+const STATUSES: SavedRelease["status"][] = ["upcoming", "released", "ended"];
+
+/** A queued title in the shape of a library entry. */
+function fromGuestSave(item: GuestSaveItem): SavedRelease {
+  const status = item.status as SavedRelease["status"];
+  return {
+    id: guestDateId(item),
+    title: item.title,
+    type: item.mediaType === "movie" ? "movie" : "series",
+    tmdbId: item.tmdbId,
+    mediaType: item.mediaType,
+    nextRelease: item.nextRelease,
+    source: "tmdb",
+    status: STATUSES.includes(status) ? status : "released",
+    posterUrl: item.posterUrl,
+    backdropUrl: item.backdropUrl,
+    createdAt: new Date(item.at).toISOString(),
+    listTypes: item.listTypes,
+  };
+}
+
+async function refreshGuestDates() {
+  const { items, owner } = useGuestSaves.getState();
+  const all = visibleGuestSaves(items, owner);
+  const results: BulkRefreshResult[] = [];
+  let answered = 0;
+  for (let start = 0; start < all.length; start += GUEST_DATES_BATCH) {
+    const batch = all.slice(start, start + GUEST_DATES_BATCH);
+    try {
+      results.push(...(await lookUpGuestDates(batch)));
+      answered += 1;
+    } catch {
+      results.push(
+        ...batch.map((item) => ({
+          clientId: guestDateId(item),
+          error: copy.errors.refreshFailed,
+        })),
+      );
+    }
+  }
+  if (all.length && !answered) throw new Error(copy.errors.refreshFailed);
+  return { results };
 }
 
 function useSavedSyncEvents() {
@@ -81,10 +142,31 @@ export function useSavedReleases() {
 
   const queryClient = useQueryClient();
   const { user, accessToken, isLoading: isAuthLoading } = useAuth();
-  const { saved, isReady, isRefreshing, setSaved, updateSaved, setRefreshing } =
-    useSavedStoreSnapshot();
+  const {
+    saved: accountSaved,
+    isReady: isAccountReady,
+    isRefreshing,
+    setSaved,
+    updateSaved,
+    setRefreshing,
+  } = useSavedStoreSnapshot();
 
   const isAuthed = Boolean(user && accessToken);
+  // Only once the session is restored is it known that there is no account.
+  const isGuest = !user && !isAuthLoading;
+  const guestItems = useGuestSaves((state) => state.items);
+  const guestOwner = useGuestSaves((state) => state.owner);
+  const isQueueRead = useGuestSaves((state) => state.isRead);
+  useEffect(() => {
+    if (isGuest) syncGuestSaves();
+  }, [isGuest]);
+  const guestSaved = useMemo(
+    () => visibleGuestSaves(guestItems, guestOwner).map(fromGuestSave),
+    [guestItems, guestOwner],
+  );
+  const saved = isGuest ? guestSaved : accountSaved;
+  // Without an account nothing is ready until the session is restored.
+  const isReady = user ? isAccountReady : isGuest && isQueueRead;
   const pendingWrites = useSavedWrites((state) =>
     state.writes.some(
       (entry) => entry.userId === user?.id && entry.status === "pending",
@@ -148,10 +230,12 @@ export function useSavedReleases() {
   // background refetches and after a failed one: the loaded list is kept.
   const isRemoteReady =
     savedRemoteQuery.data !== undefined &&
-    (saved.length > 0 || savedRemoteQuery.data.length === 0);
+    (accountSaved.length > 0 || savedRemoteQuery.data.length === 0);
   // Until the session is restored and the list is here, a click cannot tell
   // which list the title is leaving, so nothing is written.
-  const isSavedLoaded = isAuthed ? isRemoteReady : !isAuthLoading;
+  const isSavedLoaded = isAuthed
+    ? isRemoteReady
+    : !isAuthLoading && (Boolean(user) || isQueueRead);
 
   const addRemoteMutation = useMutation({
     mutationFn: ({
@@ -207,7 +291,9 @@ export function useSavedReleases() {
     ): SaveOutcome => {
       if (!isSavedLoaded) return "loading";
       if (!isAuthed) {
-        return queueForGuest(release, meta, listTypes);
+        return saveForGuest(meta ?? {}, release, (current) =>
+          Array.from(new Set([...current, ...listTypes])),
+        );
       }
 
       const id = savedIdentifier({
@@ -276,6 +362,10 @@ export function useSavedReleases() {
   const removeRelease = useCallback(
     (id: string) => {
       const target = saved.find((item) => item.id === id);
+      if (!user) {
+        if (target) saveForGuest(target, null, () => []);
+        return;
+      }
       persist((prev) => prev.filter((item) => item.id !== id));
 
       if (isAuthed && target?.tmdbId && target.mediaType) {
@@ -357,6 +447,8 @@ export function useSavedReleases() {
         lastWatchedAt?: string;
       },
     ) => {
+      // A rating and a watch count belong to an account.
+      if (!user) return;
       const id = getSuggestionId(suggestion);
       persist((prev) =>
         prev.map((item) =>
@@ -389,7 +481,7 @@ export function useSavedReleases() {
         });
       }
     },
-    [isAuthed, persist, statsRemoteMutation],
+    [isAuthed, persist, statsRemoteMutation, user],
   );
 
   const setSuggestionLists = useCallback(
@@ -400,11 +492,10 @@ export function useSavedReleases() {
     ): SaveOutcome => {
       if (!isSavedLoaded) return "loading";
       if (!isAuthed) {
-        // Not normalized: the latest click must win, not the higher priority.
-        return queueForGuest(
-          release,
+        return saveForGuest(
           { tmdbId: suggestion.id, mediaType: suggestion.mediaType },
-          listTypes,
+          release,
+          () => listTypes,
         );
       }
 
@@ -544,6 +635,7 @@ export function useSavedReleases() {
     }
     setRefreshing(true);
     try {
+      if (!user) return await refreshGuestDates();
       // Pull the latest server state first so deletions/edits made elsewhere
       // drop out of the list, then refresh release dates on the fresh set.
       let base = saved;
@@ -596,7 +688,7 @@ export function useSavedReleases() {
     } finally {
       setRefreshing(false);
     }
-  }, [isAuthed, saved, savedRemoteQuery, setRefreshing, setSaved, user?.id]);
+  }, [isAuthed, saved, savedRemoteQuery, setRefreshing, setSaved, user]);
   return {
     saved,
     savedCount: saved.length,

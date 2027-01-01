@@ -286,10 +286,6 @@ export function WorldScreen() {
     }
   };
   const mark = async (item: WorldItem, kind: "watchlist" | "watched") => {
-    if (!user) {
-      setAuthOpen(true);
-      return;
-    }
     if (!isSavedLoaded) return;
     const suggestion = {
       id: item.tmdbId,

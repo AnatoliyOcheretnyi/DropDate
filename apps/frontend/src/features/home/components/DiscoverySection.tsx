@@ -124,10 +124,6 @@ export function DiscoverySection({
     }
   };
   const save = async (item: Suggestion, kind: "watchlist" | "watched") => {
-    if (!user) {
-      setAuthOpen(true);
-      return;
-    }
     if (!isSavedLoaded) return;
     if (kind !== "watched" || !getListTypes(item).includes("watched"))
       toggleListType(item, kind, {
