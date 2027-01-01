@@ -32,6 +32,7 @@ for (const width of [320, 360, 390, 430]) {
     page,
   }) => {
     let asleep = true;
+    let saves = 0;
 
     await page.route("**/api/**", async (route) => {
       const url = new URL(route.request().url());
@@ -64,10 +65,17 @@ for (const width of [320, 360, 390, 430]) {
         return;
       }
       if (url.pathname === "/api/auth/refresh") {
-        await route.fulfill({ status: 401, json: { error: "unauthorized" } });
+        // The hero is on the account's page.
+        await route.fulfill({
+          json: {
+            accessToken: "t",
+            user: { id: "u1", email: "viewer@example.com", username: "viewer" },
+          },
+        });
         return;
       }
       if (url.pathname === "/api/saved") {
+        if (route.request().method() === "POST") saves += 1;
         await route.fulfill({ json: { items: [] } });
         return;
       }
@@ -152,8 +160,6 @@ for (const width of [320, 360, 390, 430]) {
     expect(remindBox!.height).toBeGreaterThanOrEqual(44);
     expect(detailsBox!.height).toBeGreaterThanOrEqual(44);
     await remindButton.click();
-    await expect(
-      page.locator(".saved-sync-notice").getByText(/Збережено в цьому браузері/),
-    ).toBeVisible();
+    await expect.poll(() => saves).toBe(1);
   });
 }

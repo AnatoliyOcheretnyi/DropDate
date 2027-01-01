@@ -8,6 +8,10 @@ test.describe("home HTML", () => {
   test("serves the heading and website metadata before hydration", async ({ page }) => {
     await page.goto("/");
     await expect(page.locator("h1")).toHaveText([heading]);
+    // What a reader without the script gets: the site's own description.
+    await expect(page.getByRole("main")).toContainText(
+      "DropDate показує дати виходу фільмів і серіалів.",
+    );
     await expect(page).toHaveTitle(heading);
     await expect(page.locator('meta[name="description"]')).toHaveAttribute(
       "content", /DropDate.*дати виходу фільмів і серіалів/,
@@ -54,6 +58,17 @@ test("home hydrates cleanly when the cached HTML is from an earlier day", async 
       errors.push(message.text());
     }
   });
+  // The dated week is on the account's page; a guest's rows wait for the session.
+  await page.route("**/api/auth/refresh", (route) =>
+    route.fulfill({
+      json: {
+        accessToken: "t",
+        user: { id: "u1", email: "viewer@example.com", username: "viewer" },
+      },
+    }),
+  );
+  // The session is asked for only once the server answers that it is awake.
+  await page.route("**/api/health", (route) => route.fulfill({ json: {} }));
   const visit = new Date();
   visit.setDate(visit.getDate() + 3);
   await page.clock.setFixedTime(visit);

@@ -7,6 +7,7 @@ import { Footer } from "../src/widgets/Footer";
 import CalendarPage from "./calendar/page";
 import GamesPage from "./games/page";
 import OfflinePage from "./offline/page";
+import HomePage from "./page";
 import { Providers } from "./providers";
 
 vi.mock("next/navigation", () => ({
@@ -89,6 +90,15 @@ describe("HTML built on another day", () => {
     // The module's formatters keep the zone the tests started in, so the day
     // may be one off here; a browser has a single zone.
     expect(shown).toMatch(/СЬОГОДНІ1[56] червня/);
+  });
+
+  // Neither home page is built before the session is known, so no date of the
+  // build can reach a reader.
+  it("hydrates the home page", async () => {
+    const { built, errors } = await openLater(await HomePage());
+    expect(errors).toEqual([]);
+    expect(built).toContain("Завантажуємо головну…");
+    expect(built).not.toContain("Фільм");
   });
 
   it("hydrates the games hub and names today's game", async () => {

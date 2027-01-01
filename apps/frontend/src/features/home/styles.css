@@ -2913,3 +2913,376 @@ a.continue-watching__done {
     left: auto;
   }
 }
+
+/* ---- The home page while the session is being restored ---- */
+.home-loading {
+  /* A screen's height, so that nothing below moves into view and away. */
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.5rem;
+  padding: 3rem var(--page-padding);
+  color: var(--dd-muted);
+  text-align: center;
+}
+
+.home-loading p {
+  max-width: 36rem;
+  margin: 0;
+}
+
+.home-loading__status {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.home-loading__status span {
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--dd-border-strong);
+  border-top-color: var(--dd-accent);
+  border-radius: 50%;
+  animation: home-loading-turn 0.9s linear infinite;
+}
+
+@keyframes home-loading-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-loading__status span {
+    animation: none;
+  }
+}
+
+/* ---- The home page of a guest (docs/guest-home/SPEC.md) ---- */
+.guest-home {
+  /* The page around it already keeps the distance to the edges. */
+  width: min(1100px, 100%);
+  margin: 0 auto;
+  color: var(--dd-text);
+}
+
+.guest-home h1,
+.guest-home h2,
+.guest-home h3 {
+  font-family: var(--font-display), var(--font-body), sans-serif;
+}
+
+.guest-home__first {
+  max-width: 760px;
+  margin: 0 auto 3rem;
+}
+
+.guest-home__first h1 {
+  margin: 1.5rem 0 1.25rem;
+  font-size: clamp(1.6rem, 4.4vw, 2.75rem);
+  line-height: 1.12;
+  text-align: center;
+}
+
+.guest-home__first h1 span {
+  display: block;
+}
+
+.guest-home__premieres {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.guest-home__premieres > div:first-child {
+  align-self: stretch;
+  text-align: center;
+}
+
+.guest-home__rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+
+.guest-home__row {
+  display: grid;
+  grid-template-columns: 3.75rem 48px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.35rem 0;
+  border-top: 1px solid var(--dd-border);
+}
+
+.guest-home__date {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  color: var(--dd-gold);
+  line-height: 1.1;
+}
+
+.guest-home__date strong {
+  font-size: 1.75rem;
+}
+
+.guest-home__date span {
+  font-size: 0.72rem;
+}
+
+.guest-home__poster {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+  border-radius: 0.4rem;
+  background: var(--dd-surface-2);
+  color: var(--dd-muted);
+}
+
+.guest-home__poster img {
+  object-fit: cover;
+}
+
+.guest-home__title {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 44px;
+  color: var(--dd-text);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.guest-home__title strong {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 1.25;
+}
+
+.guest-home__title span {
+  color: var(--dd-muted);
+  font-size: 0.8rem;
+}
+
+.guest-home__row .calendar-remind {
+  white-space: nowrap;
+}
+
+.guest-home__note.guest-home__wait {
+  /* The height of the five rows to come: nothing below moves. */
+  min-height: 26.3rem;
+  margin: 0;
+}
+
+.guest-home__note {
+  margin: 0 0 0.75rem;
+  color: var(--dd-muted);
+}
+
+.guest-home__state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  margin-bottom: 0.75rem;
+}
+
+.guest-home__link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 0.75rem;
+  color: var(--dd-accent);
+}
+
+.guest-home__block {
+  margin: 0 0 3rem;
+  text-align: center;
+}
+
+.guest-home__block h2 {
+  margin: 0 0 0.75rem;
+}
+
+.guest-home__button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0.5rem 1.25rem;
+  border: 1px solid var(--dd-border-strong);
+  border-radius: 999px;
+  background: var(--dd-surface-2);
+  color: var(--dd-text);
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.guest-home__button--main {
+  border-color: transparent;
+  background: var(--dd-accent);
+  color: var(--dd-accent-ink);
+  font-weight: 700;
+}
+
+.guest-home__moods {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.6rem;
+  max-width: 40rem;
+  margin: 0 auto 1.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+.guest-home__moods a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 1.1rem;
+  border: 1px solid var(--dd-border-strong);
+  border-radius: 999px;
+  color: var(--dd-text);
+  text-decoration: none;
+}
+
+.guest-home__moods a:hover {
+  border-color: var(--dd-accent);
+}
+
+.guest-home__vibe {
+  max-width: 34rem;
+  margin: 0 auto;
+}
+
+.guest-home__vibe label {
+  display: block;
+  margin-bottom: 0.4rem;
+  color: var(--dd-muted);
+}
+
+.guest-home__vibe div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.guest-home__vibe input {
+  /* Wide enough for the whole example; the button goes under it on a phone. */
+  flex: 1 1 18rem;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--dd-faint);
+  border-radius: 999px;
+  background: var(--dd-surface-1);
+  color: var(--dd-text);
+  font: inherit;
+  font-size: 1rem;
+}
+
+.guest-home__vibe input::placeholder {
+  color: var(--dd-muted);
+}
+
+.guest-home__vibe p {
+  margin: 0.5rem 0 0;
+  color: var(--dd-warn);
+}
+
+.guest-home__frame {
+  max-width: 640px;
+  margin: 0 auto 1rem;
+}
+
+.guest-home__points {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: 1rem;
+  margin: 0 0 1.25rem;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+
+.guest-home__points h3 {
+  margin: 0 0 0.35rem;
+  font-size: 1.05rem;
+}
+
+.guest-home__points p {
+  margin: 0;
+  color: var(--dd-muted);
+}
+
+.guest-home a:focus-visible,
+.guest-home button:focus-visible,
+.guest-home input:focus-visible {
+  outline: 2px solid var(--dd-accent);
+  outline-offset: 2px;
+}
+
+@media (max-width: 480px) {
+  .guest-home__note.guest-home__wait {
+    min-height: 21.6rem;
+  }
+
+  .guest-home__first h1 {
+    margin: 0.5rem 0 0.75rem;
+    text-align: left;
+  }
+
+  .guest-home__row {
+    grid-template-columns: 3.5rem 40px minmax(0, 1fr) auto;
+    gap: 0.5rem;
+    padding: 0.25rem 0;
+  }
+
+  .guest-home__poster {
+    width: 40px;
+  }
+
+  .guest-home__title strong {
+    font-size: 0.9rem;
+  }
+
+  .guest-home__row .calendar-remind {
+    padding: 0.4rem 0.6rem;
+    font-size: 0.8rem;
+  }
+}
+
+/* Room for a word of a title beside the button. */
+@media (max-width: 360px) {
+  .guest-home__note.guest-home__wait {
+    min-height: 18.9rem;
+  }
+
+  .guest-home__row {
+    grid-template-columns: 3.1rem 34px minmax(0, 1fr) auto;
+    gap: 0.4rem;
+  }
+
+  .guest-home__date span {
+    font-size: 0.68rem;
+  }
+
+  .guest-home__poster {
+    width: 34px;
+  }
+
+  .guest-home__title strong {
+    font-size: 0.85rem;
+  }
+}

@@ -137,6 +137,7 @@ export default async function HomePage() {
         }}
       />
       <HomeScreen
+        description={siteDescription}
         sections={{
           upcoming,
           popularMovies,

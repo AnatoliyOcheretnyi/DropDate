@@ -2,6 +2,10 @@ import type { GameTitleCard } from "./api/games";
 
 /** Rules of «Кадр дня». Pure: no clock, storage or DOM. */
 
+// Blur (share of the picture width) and zoom after 0 to 5 misses.
+export const BLUR = [6, 4.5, 3.2, 2.2, 1.4, 0.7];
+export const ZOOM = [2.4, 2, 1.7, 1.45, 1.25, 1.1];
+
 export const ATTEMPTS = 6;
 const DAY_MS = 86_400_000;
 

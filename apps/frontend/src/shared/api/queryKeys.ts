@@ -20,6 +20,7 @@ export const webQueryKeys = {
     ["calendar-dates", userId, ids] as const,
   premieres: (from: string, to: string) => ["premieres", from, to] as const,
   home: () => ["home"] as const,
+  frameTeaser: (day: string) => ["frame-teaser", day] as const,
   tastePosters: () => ["taste-posters"] as const,
   tasteSimilar: (picks: string) => ["taste-similar", picks] as const,
   person: (id: number) => ["person", id] as const,

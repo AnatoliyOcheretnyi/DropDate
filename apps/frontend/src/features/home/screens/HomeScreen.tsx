@@ -5,6 +5,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
 } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { Suggestion } from "../../../shared/lib/release";
@@ -28,10 +29,13 @@ import { useDailyPick } from "../hooks/useDailyPick";
 import { TasteOnboarding } from "../components/TasteOnboarding";
 import { TonightPicker } from "../components/TonightPicker";
 import { ContinueWatching } from "../components/ContinueWatching";
+import { GuestHome } from "../components/GuestHome";
 import { useToasts } from "../../../shared/hooks/useToasts";
 import { ToastStack } from "../../../shared/ui/ToastStack";
 
 type Props = {
+  /** The site's own, for the HTML served before the session is known. */
+  description: string;
   sections: {
     upcoming: Suggestion[];
     popularMovies: Suggestion[];
@@ -63,12 +67,25 @@ function SavedRedirect() {
   return null;
 }
 
-export function HomeScreen({ sections }: Props) {
+// One element for every render: an update of the page must not reach the
+// boundary while it is still being hydrated.
+const savedRedirect = (
+  <Suspense fallback={null}>
+    <SavedRedirect />
+  </Suspense>
+);
+
+/** The home page of a person with an account. */
+function AccountHome({
+  sections: sectionState,
+  isRefreshing: isTrendingRefreshing,
+}: {
+  sections: Props["sections"];
+  isRefreshing: boolean;
+}) {
   const { toasts, pushToast, dismissToast } = useToasts();
   const { saved, getListTypes, setSuggestionLists, isSavedLoaded } =
     useSavedReleases();
-  const { user } = useAuth();
-  const isSignedIn = Boolean(user);
 
   const handleChangeLists = useCallback(
     (suggestion: Suggestion, next: ListType[]) => {
@@ -107,13 +124,6 @@ export function HomeScreen({ sections }: Props) {
     reveal: revealDailyPick,
     setAction: setDailyPickAction,
   } = useDailyPick();
-  const homeSectionsQuery = useHomeSections(sections);
-  const sectionState = homeSectionsQuery.data ?? sections;
-
-  // The cold-start overlay invalidates queries once the backend wakes, so the
-  // rails just follow the query's own fetching state.
-  const isTrendingRefreshing = homeSectionsQuery.isFetching;
-
   const heroItems = useMemo(
     () =>
       uniqueSuggestions([
@@ -127,146 +137,198 @@ export function HomeScreen({ sections }: Props) {
   const spotlight = heroItems[0] ?? null;
 
   return (
-    <main className="page page--home">
-      <h1 className="visually-hidden">DropDate — дати виходу фільмів і серіалів</h1>
+    <>
       <Suspense fallback={null}>
-        <SavedRedirect />
+        <TasteOnboarding emphasis="overlay" />
       </Suspense>
-      <AppPageShell
-        savedCount={saved.length}
-      >
-        <Suspense fallback={null}>
-          <TasteOnboarding emphasis="overlay" />
-        </Suspense>
-        <HomeHero
+      <HomeHero
+        savedLoaded={isSavedLoaded}
+        spotlight={spotlight}
+        getListTypes={getListTypes}
+        onChangeLists={handleChangeLists}
+      />
+      <Reveal>
+        <TopTen
+          items={sectionState.popularMovies}
+        />
+      </Reveal>
+      <TonightPicker />
+      <ContinueWatching />
+      <PersonalCollection kind="released" saved={saved} getListTypes={getListTypes} onChangeLists={handleChangeLists} />
+
+      {isDailyPickEmpty ? (
+        <Reveal>
+          <DailyPickEmpty />
+        </Reveal>
+      ) : null}
+
+      {isDailyPickUnavailable ? (
+        <p className="home-collection__status" role="status">
+          Фільм дня поки недоступний. Твої вподобання збережені.
+          {" "}<button className="home-collection__retry" type="button" disabled={isRetryingDailyPick} onClick={() => void retryDailyPick()}>
+            {isRetryingDailyPick ? "Шукаємо…" : "Спробувати ще раз"}
+          </button>
+        </p>
+      ) : null}
+
+      {dailyPick ? (
+        <Reveal>
+          <DailyPickCard
+            savedLoaded={isSavedLoaded}
+            pick={dailyPick}
+            saved={getListTypes({
+              id: dailyPick.tmdbId,
+              mediaType: dailyPick.mediaType,
+              title: dailyPick.title,
+              year: dailyPick.year,
+              posterUrl: dailyPick.posterUrl,
+            }).includes("watchlist")}
+            action={dailyPickState?.action ?? "none"}
+            revealed={dailyPickState?.revealed === true}
+            busy={isUpdatingDailyPick}
+            onReveal={() => {
+              void revealDailyPick().then((result) => {
+                if (!result.ok) {
+                  pushToast(result.message, "warning");
+                }
+              });
+            }}
+            onToggleSave={(suggestion) => {
+              const current = getListTypes(suggestion);
+              if (!current.includes("watchlist")) {
+                handleChangeLists(suggestion, [...current, "watchlist"]);
+              }
+              void setDailyPickAction("saved").then((result) => {
+                if (!result.ok) {
+                  pushToast(result.message, "warning");
+                }
+              });
+            }}
+            onDislike={() => {
+              void setDailyPickAction("disliked").then((result) => {
+                if (!result.ok) {
+                  pushToast(result.message, "warning");
+                }
+              });
+            }}
+          />
+        </Reveal>
+      ) : null}
+
+      <Reveal>
+        <DiscoverySection
+          recommendations={recommendationsWithReasons}
+          novelty={novelty}
+          onNovelty={setNovelty}
+          onFeedback={sendFeedback}
+          onExclude={exclude}
+          exhausted={exhausted}
+          onRestart={restart}
+          error={recommendationsError}
+          isLoading={isRecommendationsLoading}
+          onRefresh={refreshRecommendations}
+          isRefreshing={isRecommendationsRefreshing}
+          fallbackItems={sectionState.popularMovies}
+        />
+      </Reveal>
+
+      <PersonalCollection kind="gems" saved={saved} getListTypes={getListTypes} onChangeLists={handleChangeLists} />
+      <PersonalCollection kind="country" saved={saved} getListTypes={getListTypes} onChangeLists={handleChangeLists} />
+      <PersonalCollection kind="people" saved={saved} getListTypes={getListTypes} onChangeLists={handleChangeLists} />
+
+      <Reveal>
+        <HomeCalendar isSignedIn />
+      </Reveal>
+
+      <Reveal>
+        <UpcomingRail
           savedLoaded={isSavedLoaded}
-          spotlight={spotlight}
+          items={sectionState.upcoming}
+          isLoading={isTrendingRefreshing}
           getListTypes={getListTypes}
           onChangeLists={handleChangeLists}
         />
-        <Reveal>
-          <TopTen
-            items={sectionState.popularMovies}
+      </Reveal>
+
+      <Reveal>
+        <NewReleases
+          movies={sectionState.popularMovies}
+          series={sectionState.popularSeries}
+          isLoading={isTrendingRefreshing}
+          getListTypes={getListTypes}
+          onChangeLists={handleChangeLists}
+        />
+      </Reveal>
+
+      <Reveal>
+        <TasteChips
+          getListTypes={getListTypes}
+          onChangeLists={handleChangeLists}
+        />
+      </Reveal>
+
+      <ToastStack toasts={toasts} onDismiss={dismissToast} />
+    </>
+  );
+}
+
+function HomeLoading({ description }: { description: string }) {
+  return (
+    <div className="home-loading">
+      <p>{description}</p>
+      <p className="home-loading__status" role="status">
+        <span aria-hidden="true" />
+        Завантажуємо головну…
+      </p>
+    </div>
+  );
+}
+
+export function HomeScreen({ sections, description }: Props) {
+  const { saved } = useSavedReleases();
+  const { user, isLoading } = useAuth();
+  const isGuest = !isLoading && !user;
+  // Asked for from the first render: a query that begins only once the session
+  // is known misses the wake of a sleeping server, and would keep the empty
+  // lists of the built page.
+  const homeSectionsQuery = useHomeSections(sections);
+  const sectionState = homeSectionsQuery.data ?? sections;
+
+  // Signing in or out replaces the whole page, and what had focus with it.
+  const mainRef = useRef<HTMLElement>(null);
+  const wasGuest = useRef<boolean | null>(null);
+  useEffect(() => {
+    if (isLoading) return;
+    const changed = wasGuest.current !== null && wasGuest.current !== isGuest;
+    wasGuest.current = isGuest;
+    if (!changed || document.activeElement !== document.body) return;
+    mainRef.current?.setAttribute("tabindex", "-1");
+    mainRef.current?.focus({ preventScroll: true });
+  }, [isGuest, isLoading]);
+
+  return (
+    <main className="page page--home" ref={mainRef}>
+      {/* A guest's page has a heading of its own. */}
+      {isGuest ? null : (
+        <h1 className="visually-hidden">DropDate — дати виходу фільмів і серіалів</h1>
+      )}
+      {savedRedirect}
+      <AppPageShell
+        savedCount={saved.length}
+      >
+        {isLoading ? (
+          <HomeLoading description={description} />
+        ) : isGuest ? (
+          <GuestHome popularMovies={sectionState.popularMovies} />
+        ) : (
+          <AccountHome
+            sections={sectionState}
+            // The cold-start overlay invalidates queries once the backend
+            // wakes, so the rails just follow the query's own fetching state.
+            isRefreshing={homeSectionsQuery.isFetching}
           />
-        </Reveal>
-        <TonightPicker />
-        <ContinueWatching />
-        <PersonalCollection kind="released" saved={saved} getListTypes={getListTypes} onChangeLists={handleChangeLists} />
-
-        {isSignedIn && isDailyPickEmpty ? (
-          <Reveal>
-            <DailyPickEmpty />
-          </Reveal>
-        ) : null}
-
-        {isDailyPickUnavailable ? (
-          <p className="home-collection__status" role="status">
-            Фільм дня поки недоступний. Твої вподобання збережені.
-            {" "}<button className="home-collection__retry" type="button" disabled={isRetryingDailyPick} onClick={() => void retryDailyPick()}>
-              {isRetryingDailyPick ? "Шукаємо…" : "Спробувати ще раз"}
-            </button>
-          </p>
-        ) : null}
-
-        {dailyPick ? (
-          <Reveal>
-            <DailyPickCard
-              savedLoaded={isSavedLoaded}
-              pick={dailyPick}
-              saved={getListTypes({
-                id: dailyPick.tmdbId,
-                mediaType: dailyPick.mediaType,
-                title: dailyPick.title,
-                year: dailyPick.year,
-                posterUrl: dailyPick.posterUrl,
-              }).includes("watchlist")}
-              action={dailyPickState?.action ?? "none"}
-              revealed={dailyPickState?.revealed === true}
-              busy={isUpdatingDailyPick}
-              onReveal={() => {
-                void revealDailyPick().then((result) => {
-                  if (!result.ok) {
-                    pushToast(result.message, "warning");
-                  }
-                });
-              }}
-              onToggleSave={(suggestion) => {
-                const current = getListTypes(suggestion);
-                if (!current.includes("watchlist")) {
-                  handleChangeLists(suggestion, [...current, "watchlist"]);
-                }
-                void setDailyPickAction("saved").then((result) => {
-                  if (!result.ok) {
-                    pushToast(result.message, "warning");
-                  }
-                });
-              }}
-              onDislike={() => {
-                void setDailyPickAction("disliked").then((result) => {
-                  if (!result.ok) {
-                    pushToast(result.message, "warning");
-                  }
-                });
-              }}
-            />
-          </Reveal>
-        ) : null}
-
-        <Reveal>
-          <DiscoverySection
-            recommendations={recommendationsWithReasons}
-            novelty={novelty}
-            onNovelty={setNovelty}
-            onFeedback={sendFeedback}
-            onExclude={exclude}
-            exhausted={exhausted}
-            onRestart={restart}
-            error={recommendationsError}
-            isLoading={isRecommendationsLoading}
-            onRefresh={refreshRecommendations}
-            isRefreshing={isRecommendationsRefreshing}
-            fallbackItems={sectionState.popularMovies}
-          />
-        </Reveal>
-
-        <PersonalCollection kind="gems" saved={saved} getListTypes={getListTypes} onChangeLists={handleChangeLists} />
-        <PersonalCollection kind="country" saved={saved} getListTypes={getListTypes} onChangeLists={handleChangeLists} />
-        <PersonalCollection kind="people" saved={saved} getListTypes={getListTypes} onChangeLists={handleChangeLists} />
-
-        <Reveal>
-          <HomeCalendar isSignedIn={isSignedIn} />
-        </Reveal>
-
-        <Reveal>
-          <UpcomingRail
-            savedLoaded={isSavedLoaded}
-            items={sectionState.upcoming}
-            isLoading={isTrendingRefreshing}
-            getListTypes={getListTypes}
-            onChangeLists={handleChangeLists}
-          />
-        </Reveal>
-
-        <Reveal>
-          <NewReleases
-            movies={sectionState.popularMovies}
-            series={sectionState.popularSeries}
-            isLoading={isTrendingRefreshing}
-            getListTypes={getListTypes}
-            onChangeLists={handleChangeLists}
-          />
-        </Reveal>
-
-        <Reveal>
-          <TasteChips
-            getListTypes={getListTypes}
-            onChangeLists={handleChangeLists}
-          />
-        </Reveal>
-
-        <ToastStack toasts={toasts} onDismiss={dismissToast} />
+        )}
       </AppPageShell>
     </main>
   );
 }
-
