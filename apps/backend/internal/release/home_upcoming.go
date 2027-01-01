@@ -120,9 +120,14 @@ func (c *homeUpcomingCache) init() {
 	}
 }
 
-// Run warms the homepage cache and, once ctx is cancelled, stops the background
-// builds and waits for them.
+// Run warms the homepage and premiere caches and, once ctx is cancelled, stops
+// the background builds and waits for them.
 func (s *Service) Run(ctx context.Context) {
+	warmed := make(chan struct{})
+	go func() {
+		defer close(warmed)
+		s.warmPremieres(ctx)
+	}()
 	if _, _, err := s.HomeUpcoming(ctx, homeUpcomingWarmLimit); err != nil && ctx.Err() == nil {
 		s.logf("home upcoming warm-up: %v", err)
 	}
@@ -131,7 +136,10 @@ func (s *Service) Run(ctx context.Context) {
 	s.home.init()
 	s.home.cancel()
 	s.home.mu.Unlock()
+	s.stopPremieres()
+	<-warmed
 	s.home.wg.Wait()
+	s.premieres.wg.Wait()
 }
 
 // HomeUpcoming returns a curated "coming soon" feed for the homepage. Unlike

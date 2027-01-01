@@ -157,6 +157,10 @@ type Service struct {
 	slotsOnce sync.Once
 	slots     chan struct{}
 	home      homeUpcomingCache
+
+	localDates    UkrainianReleaseProvider
+	pendingTitles PendingTitleProvider
+	premieres     premiereCache
 }
 
 // LocalizeTitles resolves current display names for persisted list snapshots.
@@ -280,6 +284,10 @@ type DiscoverParams struct {
 	WithType          string
 	WithStatus        string
 	Page              int
+	Region            string
+	WithReleaseType   string
+	AirDateGTE        string
+	AirDateLTE        string
 }
 
 // DiscoverItem is a discover result enriched with rating and genre ids.
@@ -296,6 +304,10 @@ type DiscoverItem struct {
 	// Overview is what the title is about — the reranker reads it, the client
 	// does not, so it stays out of the JSON the frontend receives.
 	Overview string `json:"-"`
+	// Only the premiere calendar reads these: /discover and /world must not
+	// get new fields through it.
+	ReleaseDate string `json:"-"`
+	BackdropURL string `json:"-"`
 }
 
 // DiscoverProvider runs TMDB /discover queries for movies.
@@ -366,6 +378,18 @@ func NewService(providers []ReleaseProvider, suggester SuggestionProvider, logge
 		}(),
 		person: func() PersonProvider {
 			if p, ok := suggester.(PersonProvider); ok {
+				return p
+			}
+			return nil
+		}(),
+		localDates: func() UkrainianReleaseProvider {
+			if d, ok := suggester.(UkrainianReleaseProvider); ok {
+				return d
+			}
+			return nil
+		}(),
+		pendingTitles: func() PendingTitleProvider {
+			if p, ok := suggester.(PendingTitleProvider); ok {
 				return p
 			}
 			return nil

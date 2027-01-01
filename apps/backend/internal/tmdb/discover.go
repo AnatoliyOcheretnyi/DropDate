@@ -40,6 +40,12 @@ type DiscoverParams struct {
 	WithType          string // tv only, e.g. "2" (miniseries), "4" (scripted)
 	WithStatus        string // tv only, e.g. "0" (returning), "3" (ended)
 	Page              int    // 1-based; 0 -> 1
+	// Region (movie only) makes the release date bounds filter the dates of that
+	// country. The release_date TMDB returns is then not the date filtered by.
+	Region          string
+	WithReleaseType string // movie only, e.g. "3|2"
+	AirDateGTE      string // tv only: any episode aired since
+	AirDateLTE      string // tv only
 }
 
 // DiscoverItem is one /discover result, enriched with the fields the pickers
@@ -55,6 +61,9 @@ type DiscoverItem struct {
 	Overview   string
 	VoteCount  int
 	Popularity float64
+	// ReleaseDate is the release or first air date, "" when TMDB has none.
+	ReleaseDate string
+	BackdropURL string
 }
 
 type discoverResponse struct {
@@ -68,6 +77,7 @@ type discoverEntry struct {
 	ReleaseDate  string  `json:"release_date"`
 	FirstAirDate string  `json:"first_air_date"`
 	PosterPath   string  `json:"poster_path"`
+	BackdropPath string  `json:"backdrop_path"`
 	VoteAverage  float64 `json:"vote_average"`
 	GenreIDs     []int   `json:"genre_ids"`
 	Overview     string  `json:"overview"`
@@ -136,19 +146,28 @@ func (c *Client) Discover(ctx context.Context, p DiscoverParams) ([]DiscoverItem
 	if p.RuntimeGTE > 0 {
 		q.Set("with_runtime.gte", strconv.Itoa(p.RuntimeGTE))
 	}
+	dateField := "primary_release_date"
+	switch {
+	case mediaType == "tv":
+		dateField = "first_air_date"
+	case p.Region != "":
+		dateField = "release_date"
+		q.Set("region", p.Region)
+	}
 	if p.ReleaseDateGTE != "" {
-		if mediaType == "tv" {
-			q.Set("first_air_date.gte", p.ReleaseDateGTE)
-		} else {
-			q.Set("primary_release_date.gte", p.ReleaseDateGTE)
-		}
+		q.Set(dateField+".gte", p.ReleaseDateGTE)
 	}
 	if p.ReleaseDateLTE != "" {
-		if mediaType == "tv" {
-			q.Set("first_air_date.lte", p.ReleaseDateLTE)
-		} else {
-			q.Set("primary_release_date.lte", p.ReleaseDateLTE)
-		}
+		q.Set(dateField+".lte", p.ReleaseDateLTE)
+	}
+	if mediaType == "movie" && p.WithReleaseType != "" {
+		q.Set("with_release_type", p.WithReleaseType)
+	}
+	if mediaType == "tv" && p.AirDateGTE != "" {
+		q.Set("air_date.gte", p.AirDateGTE)
+	}
+	if mediaType == "tv" && p.AirDateLTE != "" {
+		q.Set("air_date.lte", p.AirDateLTE)
 	}
 	if p.VoteCountLTE > 0 {
 		q.Set("vote_count.lte", strconv.Itoa(p.VoteCountLTE))
@@ -204,16 +223,18 @@ func (c *Client) Discover(ctx context.Context, p DiscoverParams) ([]DiscoverItem
 			poster = buildPosterURL(result.PosterPath)
 		}
 		out = append(out, DiscoverItem{
-			ID:         result.ID,
-			MediaType:  mediaType,
-			Title:      title,
-			Year:       yearFromDate(date),
-			PosterURL:  poster,
-			Rating:     result.VoteAverage,
-			VoteCount:  result.VoteCount,
-			Popularity: result.Popularity,
-			GenreIDs:   result.GenreIDs,
-			Overview:   strings.TrimSpace(result.Overview),
+			ReleaseDate: date,
+			BackdropURL: buildBackdropURL(result.BackdropPath),
+			ID:          result.ID,
+			MediaType:   mediaType,
+			Title:       title,
+			Year:        yearFromDate(date),
+			PosterURL:   poster,
+			Rating:      result.VoteAverage,
+			VoteCount:   result.VoteCount,
+			Popularity:  result.Popularity,
+			GenreIDs:    result.GenreIDs,
+			Overview:    strings.TrimSpace(result.Overview),
 		})
 	}
 	return out, nil

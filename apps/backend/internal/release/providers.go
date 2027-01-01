@@ -254,6 +254,10 @@ func (p *tmdbSuggestionProvider) Discover(
 		WithType:          params.WithType,
 		WithStatus:        params.WithStatus,
 		Page:              params.Page,
+		Region:            params.Region,
+		WithReleaseType:   params.WithReleaseType,
+		AirDateGTE:        params.AirDateGTE,
+		AirDateLTE:        params.AirDateLTE,
 	})
 	if err != nil {
 		return nil, err
@@ -265,16 +269,18 @@ func (p *tmdbSuggestionProvider) Discover(
 			mediaType = "movie"
 		}
 		out = append(out, DiscoverItem{
-			TMDBID:     result.ID,
-			Title:      result.Title,
-			MediaType:  mediaType,
-			Year:       result.Year,
-			PosterURL:  result.PosterURL,
-			Rating:     result.Rating,
-			VoteCount:  result.VoteCount,
-			Popularity: result.Popularity,
-			GenreIDs:   result.GenreIDs,
-			Overview:   result.Overview,
+			ReleaseDate: result.ReleaseDate,
+			BackdropURL: result.BackdropURL,
+			TMDBID:      result.ID,
+			Title:       result.Title,
+			MediaType:   mediaType,
+			Year:        result.Year,
+			PosterURL:   result.PosterURL,
+			Rating:      result.Rating,
+			VoteCount:   result.VoteCount,
+			Popularity:  result.Popularity,
+			GenreIDs:    result.GenreIDs,
+			Overview:    result.Overview,
 		})
 	}
 	return out, nil
@@ -378,6 +384,26 @@ func (p *tmdbSuggestionProvider) Details(ctx context.Context, id int, mediaType 
 		WatchProviders:    mapWatchAvailability(info.WatchProviders),
 	}, nil
 }
+func (p *tmdbSuggestionProvider) UkrainianReleaseDate(ctx context.Context, id int) (string, error) {
+	date, err := p.client.UkrainianReleaseDate(ctx, id)
+	if errors.Is(err, tmdb.ErrNotFound) {
+		return "", ErrNotFound
+	}
+	return date, err
+}
+
+func (p *tmdbSuggestionProvider) PendingMachineTitles(items []Suggestion) []Suggestion {
+	input := make([]tmdb.Suggestion, len(items))
+	for i, item := range items {
+		input[i] = tmdb.Suggestion{ID: item.ID, MediaType: item.MediaType, Title: item.Title}
+	}
+	var out []Suggestion
+	for _, item := range p.client.PendingMachineTitles(input) {
+		out = append(out, Suggestion{ID: item.ID, MediaType: item.MediaType, Title: item.Title})
+	}
+	return out
+}
+
 func mapTranslationInfo(info *tmdb.TranslationInfo) *TranslationInfo {
 	if info == nil {
 		return nil

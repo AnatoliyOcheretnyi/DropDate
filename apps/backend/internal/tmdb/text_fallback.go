@@ -140,7 +140,16 @@ func isText(value any) bool {
 	return ok
 }
 
+type noMachineTranslationKey struct{}
+
+// WithoutMachineTranslation makes requests under ctx use only the translations
+// that already exist: nothing is spent on the translation model.
+func WithoutMachineTranslation(ctx context.Context) context.Context {
+	return context.WithValue(ctx, noMachineTranslationKey{}, true)
+}
+
 func (c *Client) localizeResponse(req *http.Request, payload map[string]any) {
+	generate := req.Context().Value(noMachineTranslationKey{}) == nil
 	nodes := responseNodes(req, payload)
 	c.hydrateTranslations(req.Context(), nodes)
 	needsEnglish := false
@@ -200,10 +209,12 @@ func (c *Client) localizeResponse(req *http.Request, payload map[string]any) {
 		c.catalog.applyOverride(node.data, node.kind)
 		// Apply existing translations first; collect remaining list titles below.
 		c.catalog.remember(node)
-		c.applyMachineTranslation(req.Context(), node, node.data["translations"] != nil)
+		c.applyMachineTranslation(req.Context(), node, generate && node.data["translations"] != nil)
 		c.catalog.remember(node)
 	}
-	c.translateListTitles(req.Context(), nodes)
+	if generate {
+		c.translateListTitles(req.Context(), nodes)
+	}
 	for _, node := range nodes {
 		c.applyMachineTranslation(req.Context(), node, false)
 		c.catalog.remember(node)

@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode"
 )
 
 type titleTranslationCandidate struct {
@@ -64,6 +65,40 @@ func (c *Client) LocalizeTitles(ctx context.Context, items []Suggestion) []Sugge
 		c.catalog.remember(node)
 	}
 	return out
+}
+
+// PendingMachineTitles returns the items whose names still wait for a machine
+// translation. It reads only what is in memory.
+func (c *Client) PendingMachineTitles(items []Suggestion) []Suggestion {
+	if c.machine == nil || c.machine.translateTitles == nil {
+		return nil
+	}
+	var pending []Suggestion
+	for _, item := range items {
+		if !strings.ContainsFunc(item.Title, unicode.IsLetter) {
+			continue
+		}
+		key := searchKey(item.MediaType, item.ID)
+		c.catalog.mu.RLock()
+		entry, override := c.catalog.entries[key], c.catalog.overrides[key]
+		c.catalog.mu.RUnlock()
+		if override.Title != "" {
+			continue
+		}
+		field, original := "title", entry.Result.OriginalTitle
+		if item.MediaType == "tv" {
+			field, original = "name", entry.Result.OriginalName
+		}
+		if nativeUkrainian(map[string]any{field: item.Title, "original_" + field: original, "original_language": entry.Result.OriginalLanguage}, field) {
+			continue
+		}
+		cached := entry.Translation
+		if cached != nil && cached.Title != "" && (cached.SourceTitle == item.Title || (original != "" && original == cached.OriginalTitle)) {
+			continue
+		}
+		pending = append(pending, item)
+	}
+	return pending
 }
 
 // Translate new list titles together, without fetching every detail record or
