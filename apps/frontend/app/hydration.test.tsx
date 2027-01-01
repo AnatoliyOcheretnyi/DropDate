@@ -2,6 +2,7 @@ import { act, type ReactNode } from "react";
 import { hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { HomeCalendar } from "../src/features/home/components/HomeCalendar";
 import { Footer } from "../src/widgets/Footer";
 import CalendarPage from "./calendar/page";
 import GamesPage from "./games/page";
@@ -61,6 +62,18 @@ describe("HTML built on another day", () => {
     expect(errors).toEqual([]);
     expect(built).not.toMatch(/© \d/);
     expect(shown).toContain("© 2028 DropDate");
+  });
+
+  // The only dated block in the home page's HTML.
+  it("hydrates the home calendar and shows today", async () => {
+    const { built, shown, errors } = await openLater(
+      <HomeCalendar isSignedIn={false} />,
+    );
+    expect(errors).toEqual([]);
+    expect(built).not.toMatch(/грудня|січня/);
+    // The module's formatters keep the zone the tests started in, so the day
+    // may be one off here; a browser has a single zone.
+    expect(shown).toMatch(/СЬОГОДНІ1[56] червня/);
   });
 
   it("hydrates the games hub and names today's game", async () => {
