@@ -51,7 +51,11 @@ const monthYear = (value?: string) => {
   if (Number.isNaN(parsed.getTime())) {
     return "";
   }
-  return new Intl.DateTimeFormat("uk-UA", { month: "long", year: "numeric" }).format(parsed);
+  // With a day the month takes the form that «з» needs: «січня», not «січень».
+  const month = new Intl.DateTimeFormat("uk-UA", { day: "numeric", month: "long" })
+    .formatToParts(parsed)
+    .find((part) => part.type === "month")?.value;
+  return `${month} ${parsed.getFullYear()}`;
 };
 
 const fullDate = (value?: string) => {
