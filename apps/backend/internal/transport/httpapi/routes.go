@@ -12,6 +12,7 @@ func (s *Server) registerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/popular", s.popularHandler)
 	mux.HandleFunc("/top-rated", s.topRatedHandler)
 	mux.HandleFunc("/upcoming", s.upcomingHandler)
+	mux.HandleFunc("/premieres", s.premieresHandler)
 	mux.HandleFunc("/home", s.homeHandler)
 	mux.HandleFunc("/search", s.searchHandler)
 	mux.HandleFunc("/discover", s.discoverHandler)
