@@ -21,6 +21,17 @@ const GUEST_FILES = [
   "features/games/screens/TimelineScreen.tsx",
   "widgets/AuthModal.tsx",
   "widgets/Footer.tsx",
+  "widgets/GuestState.tsx",
+  "widgets/authCopy.ts",
+  "features/saved/components/GuestSavedList.tsx",
+  "features/saved/components/GuestSaveNotice.tsx",
+  "features/saved/components/SavedControlPanel.tsx",
+  "features/home/components/HomeCalendar.tsx",
+  "features/home/components/DailyPickCard.tsx",
+  "features/profile/screens/ProfileScreen.tsx",
+  "features/profile/components/AchievementsSection.tsx",
+  "features/friends/screens/FriendsScreen.tsx",
+  "features/games/screens/FriendTasteScreen.tsx",
 ];
 
 const JARGON =

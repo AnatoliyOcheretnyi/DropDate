@@ -224,7 +224,7 @@ test("a card save gets a date everywhere, is changed and is replayed once after 
   await page.goto("/");
   const strip = page.locator(".calendar-home__strip");
   await expect(strip).toContainText(
-    "Ти стежиш за 1 тайтлом — найближчий реліз",
+    "Ти стежиш за 1 фільмом чи серіалом — найближчий реліз",
   );
   await expect(strip.getByRole("link", { name: "Мій список" })).toBeVisible();
   await strip.scrollIntoViewIfNeeded();

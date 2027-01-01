@@ -330,7 +330,7 @@ describe("guest save notice", () => {
     // The next save comes later than the dismissed one.
     vi.useFakeTimers({ now: Date.now() + 1000, toFake: ["Date"] });
     act(() => void queue(2, "follow"));
-    expect(screen.getByRole("status")).toHaveTextContent("Тайтлів: 2");
+    expect(screen.getByRole("status")).toHaveTextContent("Фільмів і серіалів: 2");
     fireEvent.click(screen.getByRole("button", { name: "Створити акаунт" }));
     expect(screen.getByRole("dialog")).toBeVisible();
   });
@@ -342,7 +342,7 @@ describe("guest save notice", () => {
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
     await signIn();
     expect(screen.getByRole("status")).toHaveTextContent(
-      "Додати 1 тайтл у цей акаунт?",
+      "Додати 1 фільм чи серіал у цей акаунт?",
     );
     expect(screen.queryByText("Фільм 1")).not.toBeInTheDocument();
   });
@@ -448,7 +448,7 @@ describe("guest save notice", () => {
     render(<GuestSaveNotice />);
     await signIn();
     expect(screen.getByRole("status")).toHaveTextContent(
-      "Додати 1 тайтл у цей акаунт?",
+      "Додати 1 фільм чи серіал у цей акаунт?",
     );
     expect(fetchMock).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Додати" }));
@@ -697,7 +697,7 @@ describe("guest save notice", () => {
     onPost = () => undefined;
     await signIn("other", "other-token");
     expect(screen.getByRole("status")).toHaveTextContent(
-      "Додати 1 тайтл у цей акаунт?",
+      "Додати 1 фільм чи серіал у цей акаунт?",
     );
     expect(screen.getByRole("button", { name: "Прибрати" })).toBeVisible();
     await act(async () => undefined);
@@ -747,7 +747,7 @@ describe("guest save notice", () => {
     await act(async () => first.open());
     await waitFor(() =>
       expect(screen.getByRole("status")).toHaveTextContent(
-        "Додати 2 тайтли у цей акаунт?",
+        "Додати 2 фільми чи серіали у цей акаунт?",
       ),
     );
     expect(posts).toHaveLength(1);

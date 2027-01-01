@@ -4,7 +4,8 @@ import { MovieCardSurface } from "../../../shared/ui/MovieCardSurface";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AppPageShell } from "../../../widgets/AppPageShell";
-import { AuthModal } from "../../../widgets/AuthModal";
+import { GuestState } from "../../../widgets/GuestState";
+import { GuestSavedList } from "../../saved/components/GuestSavedList";
 import { Reveal } from "../../../shared/ui/Reveal";
 import { fetchWithAuth, useAuth } from "../../../shared/state/auth";
 import { useProfile } from "../hooks/useProfile";
@@ -82,10 +83,8 @@ function ProfileScreenContent() {
     authLoading,
     handleLogout,
     initials,
-    isAuthOpen,
     saved,
     savedCount,
-    setIsAuthOpen,
     user,
   } = useProfile();
 
@@ -235,7 +234,7 @@ function ProfileScreenContent() {
         </div>
         {recent.length === 0 ? (
           <p className="profile-block__empty">
-            Список поки порожній — додай перший тайтл із головної.
+            Список поки порожній — додай перший фільм чи серіал із головної.
           </p>
         ) : (
           <div className="profile-recent">
@@ -288,23 +287,38 @@ function ProfileScreenContent() {
 
   const renderTaste = () => (
     <div className="profile-panel">
-      {/* Guests get the same layout behind a blur instead of a different
-          component under the same name. */}
-      <div className={`taste-grid${user ? "" : " taste-grid--locked"}`}>
+      <div className="taste-grid">
         <TasteCalibrationCard />
         <TasteTournament kind="genre" title="Жанри" />
         <TasteTournament kind="country" title="Країни" />
       </div>
-      {user ? null : (
-        <div className="taste-lock">
-          <p>Увійди, щоб калібрувати смаки — вибір пар зберігається до акаунта.</p>
-          <button type="button" className="btn-pill btn-pill--accent" onClick={() => setIsAuthOpen(true)}>
-            Увійти
-          </button>
-        </div>
-      )}
     </div>
   );
+
+  if (!user) {
+    return (
+      <main className="page page--profile">
+        <AppPageShell savedCount={savedCount}>
+          {/* A session being restored is not a guest. */}
+          {authLoading ? (
+            <p className="guest-state" role="status">Завантажуємо профіль…</p>
+          ) : (
+            <GuestState
+              title="Профіль з’явиться з акаунтом"
+              text="Без акаунта все збережене лишається тільки в цьому браузері. Акаунт дає:"
+              points={[
+                "список на всіх твоїх пристроях",
+                "нагадування про прем’єри",
+                "друзів, дуелі та спільні списки",
+              ]}
+            >
+              <GuestSavedList showEmpty />
+            </GuestState>
+          )}
+        </AppPageShell>
+      </main>
+    );
+  }
 
   return (
     <main className="page page--profile">
@@ -314,36 +328,25 @@ function ProfileScreenContent() {
         <section className="profile-shell">
           <IdentityHeader
             initials={initials}
-            title={user ? `@${user.username || "без юзернейму"}` : "Персональний профіль"}
+            title={`@${user.username || "без юзернейму"}`}
             meta={[
-              user?.email,
+              user.email,
               memberSince ? `У DropDate з ${memberSince}` : null,
             ]}
             action={
-              user ? (
-                <button
-                  type="button"
-                  className="identity-header__icon-btn"
-                  aria-label="Налаштування профілю"
-                  onClick={() => setIsSettingsOpen(true)}
-                >
-                  <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <path
-                      d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm9 4a8.7 8.7 0 0 0-.1-1.3l2-1.5-2-3.4-2.3 1a8.8 8.8 0 0 0-2.3-1.3L15.9 3h-3.8l-.4 2.5a8.8 8.8 0 0 0-2.3 1.3l-2.3-1-2 3.4 2 1.5a8.9 8.9 0 0 0 0 2.6l-2 1.5 2 3.4 2.3-1a8.8 8.8 0 0 0 2.3 1.3l.4 2.5h3.8l.4-2.5a8.8 8.8 0 0 0 2.3-1.3l2.3 1 2-3.4-2-1.5c.06-.43.1-.86.1-1.3Z"
-                      fill="currentColor"
-                    />
-                  </svg>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className="btn-pill btn-pill--accent"
-                  onClick={() => setIsAuthOpen(true)}
-                  disabled={authLoading}
-                >
-                  Увійти
-                </button>
-              )
+              <button
+                type="button"
+                className="identity-header__icon-btn"
+                aria-label="Налаштування профілю"
+                onClick={() => setIsSettingsOpen(true)}
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm9 4a8.7 8.7 0 0 0-.1-1.3l2-1.5-2-3.4-2.3 1a8.8 8.8 0 0 0-2.3-1.3L15.9 3h-3.8l-.4 2.5a8.8 8.8 0 0 0-2.3 1.3l-2.3-1-2 3.4 2 1.5a8.9 8.9 0 0 0 0 2.6l-2 1.5 2 3.4 2.3-1a8.8 8.8 0 0 0 2.3 1.3l.4 2.5h3.8l.4-2.5a8.8 8.8 0 0 0 2.3-1.3l2.3 1 2-3.4-2-1.5c.06-.43.1-.86.1-1.3Z"
+                    fill="currentColor"
+                  />
+                </svg>
+              </button>
             }
           />
 
@@ -389,7 +392,6 @@ function ProfileScreenContent() {
         onClose={() => setIsSettingsOpen(false)}
         onSignOut={handleLogout}
       />
-      <AuthModal isOpen={isAuthOpen} onClose={() => setIsAuthOpen(false)} />
     </main>
   );
 }

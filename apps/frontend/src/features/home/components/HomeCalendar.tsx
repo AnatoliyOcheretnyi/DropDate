@@ -150,8 +150,8 @@ export function HomeCalendar({ isSignedIn }: Props) {
   // A guest's saves are tracked too, and are listed in the same place.
   const hasList = isSignedIn || trackedCount > 0;
   const tracked = new Intl.PluralRules("uk").select(trackedCount) === "one"
-    ? "тайтлом"
-    : "тайтлами";
+    ? "фільмом чи серіалом"
+    : "фільмами чи серіалами";
 
   const nearest = nearestLabel(nearestRelease);
   const showsPremieres = premieres?.state === "ready" &&

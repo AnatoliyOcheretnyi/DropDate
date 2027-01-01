@@ -988,37 +988,6 @@
 
 /* A guest sees the real layout behind a blur, not a different component under
    the same heading. */
-.profile-panel:has(.taste-grid--locked) {
-  position: relative;
-}
-
-.taste-grid--locked {
-  filter: blur(5px);
-  opacity: 0.5;
-  pointer-events: none;
-  user-select: none;
-}
-
-.taste-lock {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.9rem;
-  text-align: center;
-  padding: 1.5rem;
-}
-
-.taste-lock p {
-  margin: 0;
-  max-width: 34ch;
-  font-size: 0.95rem;
-  font-weight: 600;
-  color: var(--dd-text);
-}
-
 .profile-sheet {
   position: fixed;
   inset: 0;

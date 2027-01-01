@@ -12,4 +12,7 @@
 .bridge-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .bridge-reason { color: #ffc368 !important; line-height: 1.35; }
 .bridge-empty { padding: 3rem; border: 1px dashed var(--border-strong); border-radius: 1.3rem; text-align: center; color: var(--text-muted); }
+.bridge-controls button, .bridge-controls select, .bridge-grid .mood-card-action { min-height: 44px; }
+.bridge-controls > *, .bridge-controls input, .bridge-controls select { min-width: 0; max-width: 100%; }
+.bridge-grid .mood-card-actions { flex-wrap: wrap; }
 @media (max-width: 900px) { .bridge-controls { grid-template-columns: 1fr; } .bridge-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

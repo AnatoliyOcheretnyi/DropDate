@@ -1,15 +1,14 @@
 // Web only: libs/shared/src/strings.ts is shared with the phone app.
 import type { PasswordRule } from "../shared/lib/passwordRules";
+import { titleWord } from "../shared/lib/titleWord";
 
 const plural = new Intl.PluralRules("uk");
 
 export const authCopy = {
   saveReason: (count: number, moviesOnly: boolean) => {
-    const [one, few, many] = moviesOnly
-      ? ["фільм", "фільми", "фільмів"]
-      : ["тайтл", "тайтли", "тайтлів"];
+    if (!moviesOnly) return `Збережи ${count} ${titleWord(count)}`;
     const form = plural.select(count);
-    return `Збережи ${count} ${form === "one" ? one : form === "few" ? few : many}`;
+    return `Збережи ${count} ${form === "one" ? "фільм" : form === "few" ? "фільми" : "фільмів"}`;
   },
   remindReason: "Отримуй нагадування про прем’єри",
   playReason: "Грай із друзями",

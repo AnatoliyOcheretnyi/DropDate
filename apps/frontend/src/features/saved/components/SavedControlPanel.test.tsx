@@ -86,7 +86,7 @@ describe("SavedControlPanel", () => {
 
   it("shows the filtered count only while filters are on", () => {
     const { rerender } = render(<SavedControlPanel {...baseProps} />);
-    expect(screen.getByText("3 тайтли")).toBeInTheDocument();
+    expect(screen.getByText("3 фільми чи серіали")).toBeInTheDocument();
     rerender(
       <SavedControlPanel {...baseProps} isFiltered shownCount={1} totalCount={3} />
     );

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { Header } from "../../widgets/Header";
-import { AuthModal } from "../../widgets/AuthModal";
+import { GuestState } from "../../widgets/GuestState";
 import { PickCard } from "../../shared/ui/PickCard";
 import { fetchWithAuth, useAuth } from "../../shared/state/auth";
 import { useSavedReleases } from "../saved/hooks/useSavedReleases";
@@ -16,9 +16,10 @@ type BridgeItem = {
 
 export function BridgeScreen() {
   const router = useRouter();
-  const { user, accessToken } = useAuth();
+  const { user, accessToken, isLoading: authLoading } = useAuth();
   const { saved, getListTypes, toggleListType, isSavedLoaded } = useSavedReleases();
-  const [isAuthOpen, setIsAuthOpen] = useState(false);
+  // A session being restored is not a guest.
+  const guest = !user && !authLoading;
   const [adventure, setAdventure] = useState(2);
   const [mediaType, setMediaType] = useState<"movie" | "tv">("movie");
   const [runtimeLTE, setRuntimeLTE] = useState(0);
@@ -43,18 +44,26 @@ export function BridgeScreen() {
         <div className="bridge-hero">
           <p className="eyebrow">Культурний міст</p>
           <h1>Від знайомого смаку<br />до нового кіно.</h1>
-          <p>П’ять фільмів чи серіалів із різних кінокультур, з яких легко почати. Не випадковість, а зрозумілий зв’язок із тим, що тобі вже подобається.</p>
+          {guest ? null : <p>П’ять фільмів чи серіалів із різних кінокультур, з яких легко почати. Не випадковість, а зрозумілий зв’язок із тим, що тобі вже подобається.</p>}
         </div>
 
-        <div className="bridge-controls">
+        {user ? <div className="bridge-controls">
           <label>Рівень пригоди <strong>{adventure}/3</strong><input type="range" min="1" max="3" value={adventure} onChange={(event) => setAdventure(Number(event.target.value))} /></label>
           <div><button className={mediaType === "movie" ? "is-active" : ""} onClick={() => setMediaType("movie")}>Фільми</button><button className={mediaType === "tv" ? "is-active" : ""} onClick={() => setMediaType("tv")}>Серіали</button></div>
           <select value={runtimeLTE} onChange={(event) => setRuntimeLTE(Number(event.target.value))} disabled={mediaType === "tv"}>
             <option value="0">Будь-яка тривалість</option><option value="100">До 100 хв</option><option value="130">До 130 хв</option>
           </select>
-        </div>
+        </div> : null}
 
-        {!user ? <div className="bridge-empty"><h2>Увійди, щоб побудувати свій міст</h2><button className="primary" onClick={() => setIsAuthOpen(true)}>Увійти</button></div> : null}
+        {guest ? (
+          <GuestState
+            headingLevel={2}
+            title="Як це працює"
+            text="Сподобалися «Ножі наголо» — міст веде в Південну Корею, до «Паразитів»: тут теж заможний дім, де кожен щось приховує. З акаунтом міст будується з того, що подобається саме тобі."
+            lead={{ href: "/title/movie/496243", label: "Відкрити «Паразитів»" }}
+          />
+        ) : null}
+        {!user && authLoading ? <div className="bridge-empty" role="status">Завантажуємо…</div> : null}
         {query.isLoading ? <div className="bridge-empty">Шукаємо зв’язки між кінокультурами…</div> : null}
         {query.error ? <div className="bridge-empty">{query.error.message}</div> : null}
         <div className="mood-grid bridge-grid">
@@ -65,7 +74,6 @@ export function BridgeScreen() {
           })}
         </div>
       </section>
-      <AuthModal isOpen={isAuthOpen} onClose={() => setIsAuthOpen(false)} />
     </main>
   );
 }
