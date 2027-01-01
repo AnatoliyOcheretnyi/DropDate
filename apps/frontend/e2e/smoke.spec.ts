@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { changelogEntries } from "../src/features/changelog/data/releases";
 
 test("the old picker permanently redirects to mood", async ({ request }) => {
   const response = await request.get("/match", { maxRedirects: 0 });
@@ -90,7 +91,9 @@ test("home renders the primary experience", async ({ page }) => {
 
 test("changelog exposes the current web release", async ({ page }) => {
   await page.goto("/changelog");
-  await expect(page.getByText("1.12.0", { exact: false }).first()).toBeVisible();
+  await expect(page.locator(".changelog-card__version").first()).toHaveText(
+    changelogEntries[0].version,
+  );
 });
 
 test("unknown routes have a useful recovery link", async ({ page }) => {

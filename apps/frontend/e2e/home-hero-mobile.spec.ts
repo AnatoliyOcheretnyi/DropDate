@@ -153,7 +153,7 @@ for (const width of [320, 360, 390, 430]) {
     expect(detailsBox!.height).toBeGreaterThanOrEqual(44);
     await remindButton.click();
     await expect(
-      page.locator(".saved-sync-notice").getByText("Увійди, щоб зберегти: 1"),
+      page.locator(".saved-sync-notice").getByText(/Збережено в цьому браузері/),
     ).toBeVisible();
   });
 }
