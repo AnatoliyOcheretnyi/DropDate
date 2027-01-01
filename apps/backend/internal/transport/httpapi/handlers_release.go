@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/AnatoliyOcheretnyi/dropdate/internal/release"
@@ -206,24 +207,56 @@ func (s *Server) upcomingHandler(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	movies, err := s.releases.Upcoming(r.Context(), "movie", limit)
-	if err != nil {
-		s.logger.Printf("upcoming movies failed: %v", err)
-		writeError(w, http.StatusInternalServerError, "failed to fetch upcoming movies")
+	ctx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
+	defer cancel()
+	var (
+		movies, series       []release.Suggestion
+		moviesErr, seriesErr error
+		wg                   sync.WaitGroup
+	)
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		movies, moviesErr = s.releases.Upcoming(ctx, "movie", limit)
+	}()
+	go func() {
+		defer wg.Done()
+		series, seriesErr = s.releases.Upcoming(ctx, "tv", limit)
+	}()
+	wg.Wait()
+
+	// One failed half must not cost the client the other, and a list that was
+	// cut short is sent as it is, marked.
+	var unavailable, incomplete []string
+	check := func(section string, items []release.Suggestion, err error) {
+		if err == nil {
+			return
+		}
+		s.logger.Printf("upcoming %s failed: %v", section, err)
+		if errors.Is(err, release.ErrUpcomingIncomplete) && len(items) > 0 {
+			incomplete = append(incomplete, section)
+			return
+		}
+		unavailable = append(unavailable, section)
+	}
+	check("movies", movies, moviesErr)
+	check("series", series, seriesErr)
+	if len(unavailable) == 2 {
+		writeError(w, http.StatusInternalServerError, "failed to fetch upcoming titles")
 		return
 	}
 
-	series, err := s.releases.Upcoming(r.Context(), "tv", limit)
-	if err != nil {
-		s.logger.Printf("upcoming series failed: %v", err)
-		writeError(w, http.StatusInternalServerError, "failed to fetch upcoming series")
-		return
+	payload := map[string]any{
+		"movies": nonNilSuggestions(movies),
+		"series": nonNilSuggestions(series),
 	}
-
-	writeJSON(w, http.StatusOK, map[string]any{
-		"movies": movies,
-		"series": series,
-	})
+	if len(unavailable) > 0 {
+		payload["unavailableSections"] = unavailable
+	}
+	if len(incomplete) > 0 {
+		payload["incompleteSections"] = incomplete
+	}
+	writeJSON(w, http.StatusOK, payload)
 }
 
 func (s *Server) homeHandler(w http.ResponseWriter, r *http.Request) {
