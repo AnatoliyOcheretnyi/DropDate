@@ -32,6 +32,7 @@ for (const width of [320, 360, 390, 430, 1280]) {
     page,
   }) => {
     let asleep = true;
+    let saves = 0;
 
     await page.route("**/api/**", async (route) => {
       const url = new URL(route.request().url());
@@ -64,10 +65,17 @@ for (const width of [320, 360, 390, 430, 1280]) {
         return;
       }
       if (url.pathname === "/api/auth/refresh") {
-        await route.fulfill({ status: 401, json: { error: "unauthorized" } });
+        // The hero is on the account's page.
+        await route.fulfill({
+          json: {
+            accessToken: "t",
+            user: { id: "u1", email: "viewer@example.com", username: "viewer" },
+          },
+        });
         return;
       }
       if (url.pathname === "/api/saved") {
+        if (route.request().method() === "POST") saves += 1;
         await route.fulfill({ json: { items: [] } });
         return;
       }
@@ -154,11 +162,11 @@ for (const width of [320, 360, 390, 430, 1280]) {
       expect(detailsBox!.height).toBeGreaterThanOrEqual(44);
     }
     await remindButton.click();
-    const active = hero.getByRole("button", { name: "Нагадаємо" });
-    await expect(active).toHaveAttribute("aria-pressed", "true");
-    await expect(
-      page.locator(".reminder-feedback").getByText(/збережено в цьому браузері/i),
-    ).toBeVisible();
+    await expect(hero.getByRole("button", { name: "Нагадаємо" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await expect.poll(() => saves).toBe(1);
     const notice = page.locator(".reminder-feedback");
     if (width <= 720) {
       const panel = (await notice.boundingBox())!;
@@ -167,16 +175,8 @@ for (const width of [320, 360, 390, 430, 1280]) {
       expect(panel.y + panel.height).toBeLessThanOrEqual((await nav.boundingBox())!.y);
     }
     await notice.getByRole("button", { name: "Інший список" }).click();
-    const picker = page.getByRole("dialog");
-    await expect(picker.getByRole("button", { name: "Підписка" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-    await page.keyboard.press("Escape");
-    await expect(picker).toHaveCount(0);
-    await active.click();
-    await expect(remindButton).toHaveAttribute("aria-pressed", "false");
-    await notice.getByRole("button", { name: "Створити акаунт" }).click();
-    await expect(page.getByRole("dialog").locator('input[type="email"]')).toBeVisible();
+    await expect(
+      page.getByRole("dialog").getByRole("button", { name: "Підписка" }),
+    ).toHaveAttribute("aria-pressed", "true");
   });
 }

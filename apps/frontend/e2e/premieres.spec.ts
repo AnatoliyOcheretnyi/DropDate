@@ -23,6 +23,21 @@ const ITEMS = [
   item(5, "2027-01-16", { mediaType: "tv" }),
 ];
 
+/** The week of premieres on «/» belongs to the account's home page. */
+async function signIn(page: Page) {
+  await page.route("**/api/auth/refresh", (route) =>
+    route.fulfill({
+      json: {
+        accessToken: "t",
+        user: { id: "u1", email: "viewer@example.com", username: "viewer" },
+      },
+    }),
+  );
+  await page.route(/\/api\/saved(\?.*)?$/, (route) =>
+    route.fulfill({ json: { items: [] } }),
+  );
+}
+
 async function stub(page: Page, premieres: number) {
   await page.clock.setFixedTime(new Date("2027-01-12T12:00:00Z"));
   await page.route("**/api/**", (route) => {
@@ -161,6 +176,7 @@ for (const width of [320, 390, 1280]) {
     await shot("calendar-my");
 
     await page.evaluate(() => localStorage.clear());
+    await signIn(page);
     await page.goto("/");
     const week = page.locator(".calendar-home");
     await week.scrollIntoViewIfNeeded();
@@ -193,6 +209,7 @@ for (const width of [320, 390, 1280]) {
       fullPage: true,
     });
 
+    await signIn(page);
     await page.goto("/");
     const week = page.locator(".calendar-home");
     await week.scrollIntoViewIfNeeded();

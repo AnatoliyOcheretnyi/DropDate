@@ -7,6 +7,7 @@ type Props = {
   priority?: boolean;
   className?: string;
   ariaHidden?: boolean;
+  onError?: () => void;
 };
 
 export function CoverImage({
@@ -16,6 +17,7 @@ export function CoverImage({
   priority = false,
   className,
   ariaHidden = false,
+  onError,
 }: Props) {
   return (
     <Image
@@ -27,6 +29,7 @@ export function CoverImage({
       loading={priority ? undefined : "lazy"}
       className={className}
       aria-hidden={ariaHidden || undefined}
+      onError={onError}
     />
   );
 }

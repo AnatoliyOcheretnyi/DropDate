@@ -222,14 +222,10 @@ test("a card save gets a date everywhere, is changed and is replayed once after 
   const others = /\/api\/(?!auth\/|bulk-refresh)/;
   await page.route(others, (route) => route.fulfill({ status: 404, json: {} }));
   await page.goto("/");
-  const strip = page.locator(".calendar-home__strip");
-  await expect(strip).toContainText(
-    "Ти стежиш за 1 фільмом чи серіалом — найближчий реліз",
-  );
-  await expect(strip.getByRole("link", { name: "Мій список" })).toBeVisible();
-  await strip.scrollIntoViewIfNeeded();
+  await expect(page.locator(".guest-home")).toBeVisible();
+  await expect(notice).toContainText(TEXT);
   await fits(page);
-  await page.screenshot({ path: testInfo.outputPath("strip-320.png") });
+  await page.screenshot({ path: testInfo.outputPath("guest-home-320.png") });
   await page.unroute(others);
 
   await page.goto("/calendar?view=my");

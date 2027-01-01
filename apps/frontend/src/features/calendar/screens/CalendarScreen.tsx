@@ -2,29 +2,23 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import {
-  useEffect,
   useRef,
   useState,
   useSyncExternalStore,
   type ReactNode,
 } from "react";
-import type { ListType } from "../../../shared/types/releases";
 import { useAuth } from "../../../shared/state/auth";
-import { useReminder } from "../../saved/components/ReminderAction";
 import { Header } from "../../../widgets/Header";
-import { ListPickerModal } from "../../../widgets/ListPickerModal";
 import { useSavedReleases } from "../../saved/hooks/useSavedReleases";
 import {
   isSubscription,
   useCalendarReleases,
-  type CalendarEvent,
   type CalendarView,
 } from "../hooks/useCalendarReleases";
 import { CalendarAgendaView } from "../components/CalendarAgendaView";
 import { CalendarMonthView } from "../components/CalendarMonthView";
 import { CalendarWeekView } from "../components/CalendarWeekView";
-import type { Reminder } from "../components/RemindButton";
-import { parseLocalDay, toDateKey } from "../utils/localDay";
+import { useReminder } from "../hooks/useReminder";
 
 export function getReleaseCountLabel(count: number): string {
   const absCount = Math.abs(Math.trunc(count));
@@ -171,61 +165,10 @@ export function CalendarScreen() {
   const retryList = () => retry(async () => (await retrySaved()).isSuccess);
   const retryPremieres = () => retry(premieres.retry);
 
-  const [picking, setPicking] = useState<CalendarEvent | null>(null);
-  const wasPicking = useRef(false);
-  useEffect(() => {
-    // The row whose button opened the lists may have left the view.
-    if (!picking && wasPicking.current && document.activeElement === document.body) {
-      resultsRef.current?.focus({ preventScroll: true });
-    }
-    wasPicking.current = picking !== null;
-  }, [picking]);
-
-  const today = toDateKey(new Date());
-  const toSuggestion = (event: CalendarEvent) => ({
-    id: event.tmdbId ?? 0,
-    mediaType: event.mediaType,
-    title: event.title,
-    posterUrl: event.posterUrl,
-  });
-  const { toggle, feedback } = useReminder(user?.id);
-  const saveLists = (event: CalendarEvent, next: ListType[]) => {
-    if (!event.tmdbId) return;
-    const suggestion = toSuggestion(event);
-    const known = getSavedItem(suggestion);
-    const knownDay = parseLocalDay(known?.nextRelease);
-    // A title already saved keeps its date while that is still ahead;
-    // a past one, say of the last season, gives way to this premiere.
-    const keepsDate =
-      known &&
-      (event.status !== "upcoming" ||
-        (knownDay !== null && toDateKey(knownDay) >= today));
-    return setSuggestionLists(
-      suggestion,
-      next,
-      keepsDate
-        ? null
-        : {
-            title: event.title,
-            type: event.type,
-            nextRelease: event.dateKey,
-            source: "tmdb",
-            posterUrl: event.posterUrl,
-            backdropUrl: event.backdropUrl,
-            status: event.status,
-          }
-    );
-  };
-  const reminder: Reminder = {
-    listsOf: (event) => getListTypes(toSuggestion(event)),
-    canRemind: isSavedLoaded && !savedError,
-    onRemind: (event) => toggle(
-      toSuggestion(event),
-      getListTypes(toSuggestion(event)),
-      (next) => saveLists(event, next),
-      () => setPicking(event),
-    ),
-  };
+  const { reminder, picker } = useReminder(
+    { getListTypes, getSavedItem, setSuggestionLists, isSavedLoaded: isSavedLoaded && !savedError },
+    resultsRef,
+  );
 
   const days =
     mode === "week"
@@ -512,18 +455,7 @@ export function CalendarScreen() {
         </div>
       </section>
 
-      {feedback}
-      <div className="calendar-picker">
-        <ListPickerModal
-          modal
-          subject={picking?.title}
-          note="Сповіщення про вихід приходять лише для списку «Підписка»."
-          isOpen={picking !== null}
-          selected={picking ? reminder.listsOf(picking) : []}
-          onClose={() => setPicking(null)}
-          onChange={(next) => picking && saveLists(picking, next)}
-        />
-      </div>
+      {picker}
     </main>
   );
 }

@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToString } from "react-dom/server";
 import { afterEach, expect, it, vi } from "vitest";
 import HomePage from "./page";
+import { siteDescription, siteTitle } from "./site";
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/",
@@ -26,27 +27,25 @@ async function renderHome() {
 }
 
 const movie = { id: 1, mediaType: "movie", title: "Тіні забутих предків" };
-const second = { ...movie, id: 2, title: "Земля" };
 
-it.each([{ movies: [movie] }, { movies: [movie, second] }, { movies: [movie, movie] }])(
-  "renders the first movie while URL readers suspend (%#)",
-  async ({ movies }) => {
-    vi.stubGlobal("fetch", async () => Response.json({ popular: { movies } }));
+// The session is unknown on the server, so neither home page is in the HTML:
+// only what is true for both.
+it.each(["filled", "empty", "refused", "offline"])(
+  "serves the site's heading and description when the home data is %s",
+  async (state) => {
+    vi.stubGlobal("fetch", async () => {
+      if (state === "offline") throw new TypeError("offline");
+      return Response.json(
+        state === "filled" ? { popular: { movies: [movie] } } : {},
+        { status: state === "refused" ? 503 : 200 },
+      );
+    });
     const doc = await renderHome();
     expect(doc.querySelectorAll("h1")).toHaveLength(1);
-    expect(doc.querySelector("#home-hero-title")?.textContent).toContain(movie.title);
-    for (const item of movies) {
-      expect(doc.body.textContent).toContain(item.title);
-    }
+    expect(doc.querySelector("main h1")?.textContent).toBe(siteTitle);
+    expect(doc.body.textContent).toContain(siteDescription);
+    expect(doc.body.textContent).toContain("Завантажуємо головну…");
+    expect(doc.body.textContent).not.toContain(movie.title);
+    expect(doc.querySelector("#home-hero-title, #guest-heading")).toBeNull();
   },
 );
-
-it.each(["empty", "refused", "offline"])("keeps the home page when %s", async (state) => {
-  vi.stubGlobal("fetch", async () => {
-    if (state === "offline") throw new TypeError("offline");
-    return Response.json({}, { status: state === "refused" ? 503 : 200 });
-  });
-  const doc = await renderHome();
-  expect(doc.querySelector("main h1")?.textContent).toBe("DropDate — дати виходу фільмів і серіалів");
-  expect(doc.querySelector("#home-hero-title")).toBeNull();
-});

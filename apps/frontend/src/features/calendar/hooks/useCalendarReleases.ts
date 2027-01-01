@@ -12,7 +12,7 @@ import { useAuth } from "../../../shared/state/auth";
 import type { NotificationsResponse } from "../../notifications/types/notifications";
 import { useSavedReleases } from "../../saved/hooks/useSavedReleases";
 import { fetchCalendarDates } from "../api/calendarDates";
-import { premiereRange } from "../api/premieres";
+import { premiereRange, type Premiere } from "../api/premieres";
 import { addDays, parseLocalDay, toDateKey } from "../utils/localDay";
 import { usePremieres } from "./usePremieres";
 
@@ -46,6 +46,26 @@ export type CalendarEvent = {
   premiere?: boolean;
   season?: number;
 };
+
+export function toPremiereEvent(item: Premiere, today: Date): CalendarEvent {
+  const date = parseLocalDay(item.releaseDate)!;
+  const dateKey = toDateKey(date);
+  return {
+    id: `premiere:${item.mediaType}:${item.id}:${item.season ?? 0}`,
+    tmdbId: item.id,
+    mediaType: item.mediaType,
+    title: item.title,
+    posterUrl: item.posterUrl,
+    backdropUrl: item.backdropUrl,
+    type: item.mediaType === "movie" ? "movie" : "series",
+    // By day: today's premiere is still ahead at any hour.
+    status: dateKey < toDateKey(today) ? "released" : "upcoming",
+    date,
+    dateKey,
+    premiere: true,
+    season: item.season,
+  };
+}
 
 export type CalendarDay = {
   date: Date;
@@ -136,22 +156,8 @@ export function useCalendarReleases(
   const premiereEvents = useMemo<CalendarEvent[]>(() => {
     const collected = new Map<string, CalendarEvent>();
     premiereItems?.forEach((item) => {
-      const date = parseLocalDay(item.releaseDate)!;
-      const id = `premiere:${item.mediaType}:${item.id}:${item.season ?? 0}`;
-      collected.set(id, {
-        id,
-        tmdbId: item.id,
-        mediaType: item.mediaType,
-        title: item.title,
-        posterUrl: item.posterUrl,
-        backdropUrl: item.backdropUrl,
-        type: item.mediaType === "movie" ? "movie" : "series",
-        status: date < today ? "released" : "upcoming",
-        date,
-        dateKey: toDateKey(date),
-        premiere: true,
-        season: item.season,
-      });
+      const event = toPremiereEvent(item, today);
+      collected.set(event.id, event);
     });
     return Array.from(collected.values());
   }, [premiereItems, today]);
