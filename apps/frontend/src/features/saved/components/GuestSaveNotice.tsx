@@ -369,7 +369,7 @@ export function GuestSaveNotice() {
               )}
               {prompt && limitReached && (
                 <p role="alert">
-                  Останній тайтл не зберегли: без входу можна не більше{" "}
+                  Останнє збереження не запамʼятали: без входу можна не більше{" "}
                   {GUEST_SAVES_LIMIT}.
                 </p>
               )}

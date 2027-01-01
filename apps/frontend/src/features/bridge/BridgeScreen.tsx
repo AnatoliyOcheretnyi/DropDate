@@ -41,9 +41,9 @@ export function BridgeScreen() {
       <Header active="home" savedCount={saved.length} onChange={(view) => router.push(view === "saved" ? "/saved" : "/")} isSearchOpen={false} onSearchToggle={() => router.push("/")} onSearchClose={() => undefined} />
       <section className="bridge-shell">
         <div className="bridge-hero">
-          <p className="eyebrow">Cross-cultural Bridge</p>
+          <p className="eyebrow">Культурний міст</p>
           <h1>Від знайомого смаку<br />до нового кіно.</h1>
-          <p>П’ять gateway-тайтлів із різних кінокультур. Не випадковість, а зрозумілий зв’язок із тим, що тобі вже подобається.</p>
+          <p>П’ять фільмів чи серіалів із різних кінокультур, з яких легко почати. Не випадковість, а зрозумілий зв’язок із тим, що тобі вже подобається.</p>
         </div>
 
         <div className="bridge-controls">

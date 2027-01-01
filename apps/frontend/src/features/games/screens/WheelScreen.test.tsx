@@ -22,7 +22,7 @@ describe("wheel draws", () => {
     act(() => { vi.advanceTimersByTime(4800); });
     expect(container.querySelector(".wheel__result-title")).toHaveTextContent("Movie 39");
     fireEvent.click(screen.getByRole("checkbox", { name: /Фільми/ }));
-    expect(screen.getByText(/За цими фільтрами немає тайтлів/)).toBeInTheDocument();
+    expect(screen.getByText(/За цими фільтрами немає фільмів чи серіалів/)).toBeInTheDocument();
     expect(container.querySelector(".wheel__result-title")).toBeNull();
   });
 });

@@ -223,7 +223,7 @@ function SavedScreenContent() {
             <div className="saved-hero-side">
               <div className="saved-stat">
                 <strong>{savedCount}</strong>
-                <span>тайтлів</span>
+                <span>у списку</span>
               </div>
               <div className="saved-stat">
                 <strong>{weekCount}</strong>
@@ -263,7 +263,7 @@ function SavedScreenContent() {
               }`}
               onClick={() => setSection("titles")}
             >
-              Тайтли
+              Фільми й серіали
             </button>
             <button
               type="button"

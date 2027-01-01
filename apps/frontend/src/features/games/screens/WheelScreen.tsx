@@ -101,7 +101,7 @@ export function WheelScreen() {
           <p className="eyebrow">Колесо вечора</p>
           <h1>Що дивимось сьогодні?</h1>
           <p className="games-lead">
-            Усі {all.length} тайтлів із «Хочу подивитись». Кожен має однаковий шанс.
+            Фільми й серіали із «Хочу подивитись»: {all.length}. Кожен має однаковий шанс.
           </p>
         </div>
 
@@ -115,10 +115,10 @@ export function WheelScreen() {
           <label>Назва<input type="search" value={filters.query} placeholder="Пошук у твоєму списку" onChange={e => setFilters(prev => ({ ...prev, query: e.target.value }))} /></label>
           <button type="button" onClick={() => { setFilters(defaultWheelFilters); setExcluded([]); setResult(null); }}>Скинути</button>
         </fieldset>
-        {filters.maxRuntime > 0 ? <p className="games-hint">Тайтли без відомої тривалості приховані. Для серіалів це тривалість епізоду.</p> : null}
+        {filters.maxRuntime > 0 ? <p className="games-hint">Фільми й серіали без відомої тривалості приховані. Для серіалів це тривалість епізоду.</p> : null}
         <p className="wheel-pool-count" aria-live="polite">У колесі: {segments.length} з {all.length}{excluded.length ? ` · відкладено: ${excluded.length}` : ""}</p>
         {!isReady ? <div className="games-loading">Завантажуємо твій список…</div> : !segments.length ? (
-          <div className="games-error">{all.length ? "За цими фільтрами немає тайтлів. Зміни фільтри або скинь вибір." : "Додай фільми чи серіали у «Хочу подивитись», і вони з’являться тут."} <Link href="/saved">До списку →</Link></div>
+          <div className="games-error">{all.length ? "За цими фільтрами немає фільмів чи серіалів. Зміни фільтри або скинь вибір." : "Додай фільми чи серіали у «Хочу подивитись», і вони з’являться тут."} <Link href="/saved">До списку →</Link></div>
         ) : (
           <div className="wheel__stage">
             <div className="wheel__disc-wrap">
@@ -128,7 +128,7 @@ export function WheelScreen() {
                 viewBox={`0 0 ${WHEEL_SIZE} ${WHEEL_SIZE}`}
                 style={{ transform: `rotate(${rotation}deg)` }}
                 role="img"
-                aria-label="Колесо фортуни зі збереженими тайтлами"
+                aria-label="Колесо фортуни зі збереженими фільмами й серіалами"
               >
                 {/* Each segment is its own poster, clipped by the wedge: the
                     wheel shows what is actually in the pool instead of eight

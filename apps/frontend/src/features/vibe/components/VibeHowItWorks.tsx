@@ -8,8 +8,8 @@ import { InfoHint } from "../../../shared/ui/InfoHint";
  * are combined with "and" rather than "or".
  *
  * It matters because the difference is visible in the results and invisible in
- * the interface — "жахи де є оголення" returning horror films with nothing
- * erotic in them looks like a broken search, not like a widened one.
+ * the interface — a phrase returning films that match only a part of it
+ *  looks like a broken search, not like a widened one.
  */
 export function VibeHowItWorks() {
   return (
@@ -20,17 +20,17 @@ export function VibeHowItWorks() {
       </p>
 
       <div className="info-hint__example">
-        <span className="info-hint__chip">жахи</span>
+        <span className="info-hint__chip">комедія</span>
         <span className="info-hint__op">і</span>
-        <span className="info-hint__chip">оголення</span>
+        <span className="info-hint__chip">привиди</span>
         <span className="info-hint__op">→</span>
-        <span className="info-hint__count">129 фільмів</span>
+        <span className="info-hint__count">такі фільми</span>
       </div>
 
       <dl className="info-hint__rules">
         <dt>Жанри — завжди «і»</dt>
         <dd>
-          «Молодіжний жах» шукає фільм, який і жах, і молодіжний. Не той чи той.
+          «Молодіжна комедія» шукає фільм, який і комедія, і молодіжний. Не той чи той.
         </dd>
 
         <dt>Теми — спершу теж «і»</dt>
@@ -43,13 +43,13 @@ export function VibeHowItWorks() {
         <dd>
           Бібліотека тем розмічена нерівно, і часом фільму з усіма темами просто
           не існує. Тоді шукаємо ті, у яких є хоч одна, і пишемо про це під
-          чипами: «точних збігів мало, показуємо ширше».
+          мітками: «точних збігів мало, показуємо ширше».
         </dd>
       </dl>
 
       <p className="info-hint__foot">
-        Будь-який чіп можна прибрати або додати свій — запит перерахується
-        миттєво й без AI.
+        Будь-яку мітку можна прибрати або додати свою — запит перерахується
+        миттєво й без ШІ.
       </p>
     </InfoHint>
   );

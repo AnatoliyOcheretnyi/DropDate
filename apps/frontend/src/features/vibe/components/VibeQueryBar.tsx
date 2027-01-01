@@ -25,7 +25,7 @@ export function VibeQueryBar({
   onChange,
   onSubmit,
   isLoading = false,
-  placeholder = "молодіжний жах, де багато крові…",
+  placeholder = "легка комедія про дружбу…",
   submitLabel = "Знайти",
   size = "md",
 }: Props) {

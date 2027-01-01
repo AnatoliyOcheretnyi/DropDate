@@ -126,7 +126,7 @@ export function YearScreen() {
           <GameHud
             kicker={daily ? "Щоденний виклик · Вгадай рік" : "Вгадай рік"}
             metrics={[
-              { label: "Тайтл", value: `${index + 1} / ${questions.length}` },
+              { label: "Питання", value: `${index + 1} / ${questions.length}` },
               { label: "Очки", value: `${total}` },
             ]}
             progress={(index + (revealed ? 1 : 0)) / Math.max(1, questions.length)}

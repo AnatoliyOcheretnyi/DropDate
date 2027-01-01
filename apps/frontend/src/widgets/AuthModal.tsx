@@ -293,11 +293,11 @@ export function AuthModal({ isOpen, onClose, initialMode = "login" }: Props) {
             <aside className="auth-brand-panel">
               <span className="auth-brand-mark">DD</span>
               <div>
-                <p className="eyebrow">Твій release radar</p>
+                <p className="eyebrow">Твої прем’єри</p>
                 <h2>Не пропускай те, що хочеш подивитися.</h2>
                 <p>
-                  Зберігай тайтли, отримуй дати нових релізів і веди власну
-                  бібліотеку в одному місці.
+                  Зберігай фільми й серіали, отримуй дати нових релізів і веди
+                  власну бібліотеку в одному місці.
                 </p>
               </div>
               <div className="auth-brand-points">

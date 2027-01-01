@@ -90,9 +90,9 @@ const CARDS: HubCard[] = [
 // The daily challenge rotates across seedable games by UTC day, so every
 // player lands on the same game with the same backend-seeded questions.
 const DAILY_ROTATION = [
-  { label: "Кіно-баттл: дати", href: "/games/battle?mode=release_date&daily=1", statsKey: "battle_release_date" },
+  { label: "Кінодуель: дати", href: "/games/battle?mode=release_date&daily=1", statsKey: "battle_release_date" },
   { label: "Вгадай за кадром", href: "/games/blitz?daily=1", statsKey: "blitz" },
-  { label: "Кіно-баттл: рейтинги", href: "/games/battle?mode=rating&daily=1", statsKey: "battle_rating" },
+  { label: "Кінодуель: рейтинги", href: "/games/battle?mode=rating&daily=1", statsKey: "battle_rating" },
   { label: "Вгадай рік", href: "/games/year?daily=1", statsKey: "year" },
 ];
 
@@ -230,7 +230,7 @@ export function GamesHubScreen() {
       value: progress.data?.achievements.length ?? 0,
       label: "ігрових досягнень",
     },
-    { key: "place", value: myPlace, label: "місце в топі" },
+    { key: "place", value: myPlace, label: "місце в рейтингу" },
   ];
 
   return (
@@ -260,7 +260,7 @@ export function GamesHubScreen() {
         <StatRow items={statTiles} isLoading={progress.isLoading} />
       ) : (
         <p className="games-guest-strip">
-          Увійди, щоб зберігати рекорди, стріки й місце в топі.
+          Увійди, щоб зберігати рекорди, серії днів поспіль і місце в рейтингу.
         </p>
       )}
 
@@ -280,7 +280,7 @@ export function GamesHubScreen() {
             card.id === "wheel"
               ? watchlistCount > 0
                 ? `У колі: ${watchlistCount}`
-                : "Додай тайтли у «Хочу»"
+                : "Додай у «Хочу»"
               : card.id === "cinema_time" ? "3 режими"
               : hasRecord
                 ? `Рекорд ${stat!.bestScore}${card.statUnit ?? ""}`

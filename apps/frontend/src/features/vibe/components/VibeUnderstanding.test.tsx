@@ -54,7 +54,7 @@ describe("VibeUnderstanding", () => {
   it("says when the plan came from the keyword fallback rather than the model", () => {
     renderPanel({ plan: { ...plan, source: "keywords" } });
     expect(
-      screen.getByText(/Розібрали без AI/)
+      screen.getByText(/Розібрали без ШІ/)
     ).toBeInTheDocument();
   });
 });

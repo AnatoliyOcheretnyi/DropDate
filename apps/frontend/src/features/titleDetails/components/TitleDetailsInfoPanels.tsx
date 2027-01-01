@@ -39,7 +39,7 @@ export function TitleDetailsInfoPanels({
       {hasInfo ? (
         <article className="details-info-card">
           <div className="details-section-head">
-            <p className="eyebrow">Про тайтл</p>
+            <p className="eyebrow">Про фільм чи серіал</p>
             <h2>Основна інформація</h2>
           </div>
           <div className="details-grid">

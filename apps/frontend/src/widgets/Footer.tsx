@@ -19,7 +19,7 @@ const COLUMNS: LinkColumn[] = [
     links: [
       { href: "/calendar", label: "Календар релізів" },
       { href: "/mood", label: "Підбір за настроєм" },
-      { href: "/games/battle", label: "Кіно-баттл" },
+      { href: "/games/battle", label: "Кінодуель" },
       { href: "/saved", label: "Мій список" },
     ],
   },

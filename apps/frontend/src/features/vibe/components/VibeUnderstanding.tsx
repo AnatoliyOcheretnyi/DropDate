@@ -85,8 +85,8 @@ export function VibeUnderstanding({
           <p className="vibe-understanding__label">Ми зрозуміли так</p>
           <p className="vibe-understanding__hint">
             {plan.source === "keywords"
-              ? "Розібрали без AI — за словами у фразі. Виправ, якщо не те."
-              : "Прибери зайве або додай своє — перезапит іде без AI"}
+              ? "Розібрали без ШІ — за словами у фразі. Виправ, якщо не те."
+              : "Прибери зайве або додай своє — перезапит іде без ШІ"}
           </p>
         </div>
         <button type="button" className="vibe-understanding__reset" onClick={onReset}>
