@@ -51,16 +51,19 @@ type DiscoverParams struct {
 // DiscoverItem is one /discover result, enriched with the fields the pickers
 // need (rating and genre ids) on top of the basic suggestion shape.
 type DiscoverItem struct {
-	ID         int
-	MediaType  string
-	Title      string
-	Year       string
-	PosterURL  string
-	Rating     float64
-	GenreIDs   []int
-	Overview   string
-	VoteCount  int
-	Popularity float64
+	Adult           bool
+	ForeignOriginal bool
+	MachineTitle    bool
+	ID              int
+	MediaType       string
+	Title           string
+	Year            string
+	PosterURL       string
+	Rating          float64
+	GenreIDs        []int
+	Overview        string
+	VoteCount       int
+	Popularity      float64
 	// ReleaseDate is the release or first air date, "" when TMDB has none.
 	ReleaseDate string
 	BackdropURL string
@@ -71,18 +74,23 @@ type discoverResponse struct {
 }
 
 type discoverEntry struct {
-	ID           int     `json:"id"`
-	Title        string  `json:"title"`
-	Name         string  `json:"name"`
-	ReleaseDate  string  `json:"release_date"`
-	FirstAirDate string  `json:"first_air_date"`
-	PosterPath   string  `json:"poster_path"`
-	BackdropPath string  `json:"backdrop_path"`
-	VoteAverage  float64 `json:"vote_average"`
-	GenreIDs     []int   `json:"genre_ids"`
-	Overview     string  `json:"overview"`
-	VoteCount    int     `json:"vote_count"`
-	Popularity   float64 `json:"popularity"`
+	Adult            bool             `json:"adult"`
+	OriginalTitle    string           `json:"original_title"`
+	OriginalName     string           `json:"original_name"`
+	OriginalLanguage string           `json:"original_language"`
+	Translation      *TranslationInfo `json:"dropdate_translation"`
+	ID               int              `json:"id"`
+	Title            string           `json:"title"`
+	Name             string           `json:"name"`
+	ReleaseDate      string           `json:"release_date"`
+	FirstAirDate     string           `json:"first_air_date"`
+	PosterPath       string           `json:"poster_path"`
+	BackdropPath     string           `json:"backdrop_path"`
+	VoteAverage      float64          `json:"vote_average"`
+	GenreIDs         []int            `json:"genre_ids"`
+	Overview         string           `json:"overview"`
+	VoteCount        int              `json:"vote_count"`
+	Popularity       float64          `json:"popularity"`
 }
 
 // Discover queries TMDB /discover/{movie,tv} with the given filters.
@@ -207,9 +215,9 @@ func (c *Client) Discover(ctx context.Context, p DiscoverParams) ([]DiscoverItem
 
 	out := make([]DiscoverItem, 0, len(payload.Results))
 	for _, result := range payload.Results {
-		title := result.Title
+		title, original := result.Title, result.OriginalTitle
 		if title == "" {
-			title = result.Name
+			title, original = result.Name, result.OriginalName
 		}
 		if title == "" {
 			continue
@@ -223,18 +231,21 @@ func (c *Client) Discover(ctx context.Context, p DiscoverParams) ([]DiscoverItem
 			poster = buildPosterURL(result.PosterPath)
 		}
 		out = append(out, DiscoverItem{
-			ReleaseDate: date,
-			BackdropURL: buildBackdropURL(result.BackdropPath),
-			ID:          result.ID,
-			MediaType:   mediaType,
-			Title:       title,
-			Year:        yearFromDate(date),
-			PosterURL:   poster,
-			Rating:      result.VoteAverage,
-			VoteCount:   result.VoteCount,
-			Popularity:  result.Popularity,
-			GenreIDs:    result.GenreIDs,
-			Overview:    strings.TrimSpace(result.Overview),
+			Adult:           result.Adult,
+			ForeignOriginal: result.OriginalLanguage != "" && result.OriginalLanguage != "uk" && title == original,
+			MachineTitle:    result.Translation != nil && result.Translation.TitleIsMachineTranslated,
+			ReleaseDate:     date,
+			BackdropURL:     buildBackdropURL(result.BackdropPath),
+			ID:              result.ID,
+			MediaType:       mediaType,
+			Title:           title,
+			Year:            yearFromDate(date),
+			PosterURL:       poster,
+			Rating:          result.VoteAverage,
+			VoteCount:       result.VoteCount,
+			Popularity:      result.Popularity,
+			GenreIDs:        result.GenreIDs,
+			Overview:        strings.TrimSpace(result.Overview),
 		})
 	}
 	return out, nil

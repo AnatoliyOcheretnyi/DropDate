@@ -269,18 +269,21 @@ func (p *tmdbSuggestionProvider) Discover(
 			mediaType = "movie"
 		}
 		out = append(out, DiscoverItem{
-			ReleaseDate: result.ReleaseDate,
-			BackdropURL: result.BackdropURL,
-			TMDBID:      result.ID,
-			Title:       result.Title,
-			MediaType:   mediaType,
-			Year:        result.Year,
-			PosterURL:   result.PosterURL,
-			Rating:      result.Rating,
-			VoteCount:   result.VoteCount,
-			Popularity:  result.Popularity,
-			GenreIDs:    result.GenreIDs,
-			Overview:    result.Overview,
+			ReleaseDate:     result.ReleaseDate,
+			BackdropURL:     result.BackdropURL,
+			TMDBID:          result.ID,
+			Title:           result.Title,
+			MediaType:       mediaType,
+			Year:            result.Year,
+			PosterURL:       result.PosterURL,
+			Rating:          result.Rating,
+			VoteCount:       result.VoteCount,
+			Popularity:      result.Popularity,
+			GenreIDs:        result.GenreIDs,
+			Adult:           result.Adult,
+			ForeignOriginal: result.ForeignOriginal,
+			MachineTitle:    result.MachineTitle,
+			Overview:        result.Overview,
 		})
 	}
 	return out, nil

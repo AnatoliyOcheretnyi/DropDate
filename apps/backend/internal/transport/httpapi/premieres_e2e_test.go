@@ -34,7 +34,8 @@ func TestPremieresThroughTheRealTMDBClient(t *testing.T) {
 		switch r.URL.Path {
 		case "/3/discover/movie":
 			if q.Get("page") == "1" && q.Get("region") == "" && within("primary_release_date") {
-				body = `{"results":[{"id":1,"title":"Світовий фільм","original_title":"Світовий фільм","original_language":"uk","release_date":"` + day + `","poster_path":"/p.jpg","backdrop_path":"/b.jpg","popularity":5},
+				body = `{"results":[{"id":99,"adult":true,"title":"Adult","poster_path":"/a.jpg","release_date":"` + day + `","popularity":100},
+					{"id":1,"title":"Світовий фільм","original_title":"Світовий фільм","original_language":"uk","release_date":"` + day + `","poster_path":"/p.jpg","backdrop_path":"/b.jpg","popularity":5},
 					{"id":2,"title":"Без постера","original_language":"uk","release_date":"` + day + `","popularity":50}]}`
 			}
 		case "/3/movie/1/release_dates":

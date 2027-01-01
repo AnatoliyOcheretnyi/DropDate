@@ -19,7 +19,6 @@ var frameFilms = []frameFilm{
 	{672, 2002},    // Harry Potter and the Chamber of Secrets
 	{338, 2003},    // Good Bye, Lenin!
 	{118, 2005},    // Charlie and the Chocolate Factory
-	{77338, 2011},  // The Intouchables
 	{101, 1994},    // Léon: The Professional
 	{758866, 2021}, // Drive My Car
 	{207, 1989},    // Dead Poets Society
@@ -166,7 +165,6 @@ var frameFilms = []frameFilm{
 	{360814, 2016}, // Dangal
 	{398818, 2017}, // Call Me by Your Name
 	{45269, 2010},  // The King's Speech
-	{86837, 2012},  // Amour
 	{680, 1994},    // Pulp Fiction
 	{122, 2003},    // The Lord of the Rings: The Return of the King
 	{77, 2000},     // Memento
@@ -196,7 +194,7 @@ var frameFilms = []frameFilm{
 	{20453, 2009},  // 3 Idiots
 	{643, 1925},    // Battleship Potemkin
 	{218, 1984},    // The Terminator
-	{408, 1937},    // Snow White and the Seven Dwarfs
+	{408, 1938},    // Snow White and the Seven Dwarfs
 	{1124, 2006},   // The Prestige
 	{10681, 2008},  // WALL-E
 	{693134, 2024}, // Dune: Part Two
@@ -238,7 +236,6 @@ var frameFilms = []frameFilm{
 	{4977, 2006},   // Paprika
 	{496243, 2019}, // Parasite
 	{804, 1953},    // Roman Holiday
-	{219, 2006},    // Volver
 	{1891, 1980},   // Star Wars: Episode V – The Empire Strikes Back
 	{489, 1997},    // Good Will Hunting
 	{58, 2006},     // Pirates of the Caribbean: Dead Man's Chest

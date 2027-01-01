@@ -306,8 +306,11 @@ type DiscoverItem struct {
 	Overview string `json:"-"`
 	// Only the premiere calendar reads these: /discover and /world must not
 	// get new fields through it.
-	ReleaseDate string `json:"-"`
-	BackdropURL string `json:"-"`
+	ReleaseDate     string `json:"-"`
+	BackdropURL     string `json:"-"`
+	Adult           bool   `json:"-"`
+	ForeignOriginal bool   `json:"-"`
+	MachineTitle    bool   `json:"-"`
 }
 
 // DiscoverProvider runs TMDB /discover queries for movies.

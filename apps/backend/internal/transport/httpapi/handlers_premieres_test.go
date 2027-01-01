@@ -27,7 +27,7 @@ func (s premieresStub) Discover(_ context.Context, p release.DiscoverParams) ([]
 	if p.MediaType != "tv" || p.ReleaseDateGTE == "" || p.Page != 1 {
 		return nil, nil
 	}
-	return []release.DiscoverItem{{TMDBID: 1, Title: "T", PosterURL: "p", ReleaseDate: p.ReleaseDateGTE}}, nil
+	return []release.DiscoverItem{{TMDBID: 1, Title: "T", Popularity: 12, PosterURL: "p", ReleaseDate: p.ReleaseDateGTE}}, nil
 }
 
 func premieresRouter(stub premieresStub, limit int) http.Handler {
