@@ -2,13 +2,14 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TasteOnboarding } from "./TasteOnboarding";
+import { TASTE_PICKS_KEY, useTastePicks } from "../store/tastePicks";
 
-const mocks = vi.hoisted(() => ({ fetch: vi.fn(), signedIn: true }));
+const mocks = vi.hoisted(() => ({ fetch: vi.fn(), signedIn: true, query: "" }));
 vi.mock("../../../shared/state/auth", () => ({
   useAuth: () => ({ user: mocks.signedIn ? { id: "u1" } : null, accessToken: mocks.signedIn ? "token" : null }),
   fetchWithAuth: mocks.fetch,
 }));
-vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams() }));
+vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(mocks.query) }));
 vi.mock("../../../shared/lib/analytics", () => ({ track: vi.fn() }));
 
 const status = { stage: "genre", completed: false, genreComparisons: 0, countryComparisons: 0, targetComparisons: 8 };
@@ -18,7 +19,13 @@ function mount() {
 }
 
 describe("optional taste onboarding", () => {
-  beforeEach(() => { vi.resetAllMocks(); mocks.signedIn = true; });
+  beforeEach(() => {
+    vi.resetAllMocks();
+    mocks.signedIn = true;
+    mocks.query = "";
+    localStorage.clear();
+    useTastePicks.setState({ items: [], transfer: undefined, isRead: false, storageUnavailable: false });
+  });
 
   it.each([401, 500, 503])("does not show an error panel on the home page for HTTP %s", async (code) => {
     mocks.fetch.mockImplementation(async () => new Response("{}", { status: code }));
@@ -50,5 +57,51 @@ describe("optional taste onboarding", () => {
     expect(await screen.findByRole("button", { name: "Бойовик" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Комедія" })).toBeInTheDocument();
     expect(mocks.fetch.mock.calls.every((call) => call[2] === "u1")).toBe(true);
+  });
+
+  describe("after picking three titles as a guest", () => {
+    const mark = (userId = "u1") =>
+      localStorage.setItem(TASTE_PICKS_KEY, JSON.stringify({ v: 1, items: [], transfer: { state: "sent", userId, at: Date.now() } }));
+    const posts = () => mocks.fetch.mock.calls.filter((call) => call[1]?.method === "POST").map((call) => JSON.parse(call[1].body as string));
+    const answer = (post: () => Response) =>
+      mocks.fetch.mockImplementation(async (url: string, init?: RequestInit) => {
+        if (init?.method === "POST") return post();
+        return new Response(JSON.stringify(url.endsWith("onboarding") ? status : url.includes("/next") ? { kind: "genre", left: "action", right: "comedy", round: 1 } : { items: [] }));
+      });
+
+    it("does not ask, puts the step off for 90 days and drops the mark", async () => {
+      mark();
+      // The server remembers it: later reads say so too.
+      const snoozed = { ...status, snoozedUntil: "2999-01-01T00:00:00Z" };
+      let stored = false;
+      mocks.fetch.mockImplementation(async (url: string, init?: RequestInit) => {
+        stored ||= init?.method === "POST";
+        return new Response(JSON.stringify(url.endsWith("onboarding") ? (stored ? snoozed : status) : url.includes("/next") ? { kind: "genre", left: "action", right: "comedy", round: 1 } : { items: [] }));
+      });
+      const { container } = mount();
+      await waitFor(() => expect(localStorage.getItem(TASTE_PICKS_KEY)).toBeNull());
+      expect(posts()).toEqual([{ action: "snooze", days: 90 }]);
+      expect(container).toBeEmptyDOMElement();
+    });
+
+    it("keeps the mark, and stays hidden, when the server did not take it", async () => {
+      mark();
+      answer(() => new Response("{}", { status: 500 }));
+      const { container, client } = mount();
+      await waitFor(() => expect(posts()).toHaveLength(1));
+      await waitFor(() => expect(client.isMutating()).toBe(0));
+      expect(container).toBeEmptyDOMElement();
+      expect(localStorage.getItem(TASTE_PICKS_KEY)).not.toBeNull();
+      expect(posts()).toHaveLength(1);
+    });
+
+    it.each([["another account's picks", "u2", ""], ["a calibration opened on purpose", "u1", "taste=1"]])("still asks for %s", async (_name, userId, query) => {
+      mark(userId);
+      mocks.query = query;
+      answer(() => new Response("{}"));
+      mount();
+      expect(await screen.findByRole("button", { name: "Бойовик" })).toBeInTheDocument();
+      expect(posts()).toEqual([]);
+    });
   });
 });

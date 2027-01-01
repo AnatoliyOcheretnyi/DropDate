@@ -1,1 +1,10 @@
-import{NextRequest,NextResponse}from"next/server";const B="http://localhost:8080";const u=()=>NextResponse.json({message:"Не вдалося зʼєднатись із бекендом"},{status:502});export async function GET(r:NextRequest){const url=new URL(`/recommendations/similar${r.nextUrl.search}`,process.env.BACKEND_URL||B);try{const x=await fetch(url,{cache:"no-store"});return NextResponse.json(await x.json(),{status:x.status})}catch{return u()}}
+import { NextRequest } from "next/server";
+import { proxyBackend } from "../../../../src/shared/api/backendProxy";
+
+// Cached and anonymous: the answer is the same for everyone.
+export function GET(request: NextRequest) {
+  return proxyBackend(request, "/recommendations/similar", {
+    revalidate: 3600,
+    forwardAuth: false,
+  });
+}

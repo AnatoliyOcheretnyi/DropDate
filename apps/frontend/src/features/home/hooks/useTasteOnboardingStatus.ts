@@ -90,7 +90,8 @@ export function useTasteOnboardingStatus() {
     error: status.error?.message,
     saveError: mutate.error?.message,
     refetch: status.refetch,
-    snooze: (days = 1) => mutate.mutate({ action: "snooze", days }),
+    snooze: (days = 1, onSaved?: () => void) =>
+      mutate.mutate({ action: "snooze", days }, { onSuccess: onSaved }),
     sendFeedback: (payload: Omit<TasteOnboardingTitle, "sentiment"> & { sentiment: "liked" | "disliked" | "watchlist" }) =>
       mutate.mutate({ action: "feedback", ...payload }),
     complete: () => mutate.mutate({ action: "complete" }),

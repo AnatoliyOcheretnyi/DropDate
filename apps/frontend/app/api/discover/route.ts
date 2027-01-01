@@ -1,50 +1,27 @@
 import { NextRequest, NextResponse } from "next/server";
+import { proxyBackend } from "../../../src/shared/api/backendProxy";
 
-const DEFAULT_BACKEND_URL = "http://localhost:8080";
+const FORWARDED = ["genres", "countries", "page"];
 
-export async function GET(request: NextRequest) {
+export function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
-  const genres = searchParams.get("genres");
-  const countries = searchParams.get("countries");
-  const page = searchParams.get("page");
-
-  if (!genres && !countries) {
+  if (!searchParams.get("genres") && !searchParams.get("countries")) {
     return NextResponse.json(
       { message: "genres or countries is required" },
       { status: 400 }
     );
   }
 
-  const backendBase = process.env.BACKEND_URL || DEFAULT_BACKEND_URL;
-  const backendURL = new URL("/discover", backendBase);
-  if (genres) {
-    backendURL.searchParams.set("genres", genres);
+  // Only what the backend reads: anything else would only split the cache.
+  const query = new URLSearchParams();
+  for (const name of FORWARDED) {
+    const value = searchParams.get(name);
+    if (value) query.set(name, value);
   }
-  if (countries) {
-    backendURL.searchParams.set("countries", countries);
-  }
-  if (page) {
-    backendURL.searchParams.set("page", page);
-  }
-
-  try {
-    const backendResponse = await fetch(backendURL, {
-      headers: { accept: "application/json" },
-      cache: "no-store",
-    });
-
-    const payload = await backendResponse
-      .json()
-      .catch(() => ({ message: "DropDate backend повернув не JSON" }));
-
-    if (!backendResponse.ok) {
-      return NextResponse.json(payload, { status: backendResponse.status });
-    }
-
-    return NextResponse.json(payload, { status: 200 });
-  } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Не вдалося зʼєднатись із бекендом";
-    return NextResponse.json({ message }, { status: 502 });
-  }
+  // Cached and anonymous: the backend's quota is shared by the site's visitors.
+  return proxyBackend(request, `/discover?${query}`, {
+    forwardQuery: false,
+    revalidate: 3600,
+    forwardAuth: false,
+  });
 }
