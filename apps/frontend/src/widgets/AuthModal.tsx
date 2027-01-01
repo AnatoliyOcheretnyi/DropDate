@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useGuestSaves, visibleGuestSaves } from "../features/saved/store/guestSaves";
 import { passwordErrorMessage } from "../shared/api/passwordErrors";
 import { requestApi } from "../shared/api/http";
+import { track } from "../shared/lib/analytics";
+import { currentSurface } from "../shared/lib/analyticsSurface";
 import {
   checkPassword,
   isPasswordTooLong,
@@ -91,6 +93,8 @@ export function AuthModal({ isOpen, onClose, initialMode, reason, notice }: Prop
   const forgotEmailRef = useRef<HTMLInputElement>(null);
   const forgotSentRef = useRef<HTMLParagraphElement>(null);
   const returnedFromForgot = useRef(false);
+  // The form of a new account is counted once for one opening of the window.
+  const signupCounted = useRef(false);
   // The same for sign-in, registration and the repeated letter.
   const authRequest = useRef(0);
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -117,17 +121,26 @@ export function AuthModal({ isOpen, onClose, initialMode, reason, notice }: Prop
     setForgotState("idle");
   };
 
+  const countSignupOpened = useCallback(() => {
+    if (signupCounted.current) return;
+    signupCounted.current = true;
+    track("signup_opened", currentSurface(true));
+  }, []);
+
   useEffect(() => {
     if (!isOpen) {
+      signupCounted.current = false;
       return;
     }
-    setMode(initialMode ?? (hasSignedInBefore() ? "login" : "register"));
+    const opening = initialMode ?? (hasSignedInBefore() ? "login" : "register");
+    setMode(opening);
+    if (opening === "register") countSignupOpened();
     setEmail("");
     setPassword("");
     setShowPassword(false);
     returnedFromForgot.current = false;
     reset();
-  }, [isOpen, initialMode]);
+  }, [isOpen, initialMode, countSignupOpened]);
 
   useEffect(() => {
     if (isOpen && isMounted) dialogRef.current?.focus();
@@ -214,6 +227,7 @@ export function AuthModal({ isOpen, onClose, initialMode, reason, notice }: Prop
   const switchMode = (next: "login" | "register") => {
     reset();
     setMode(next);
+    if (next === "register") countSignupOpened();
   };
 
   const handleForgot = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -289,7 +303,11 @@ export function AuthModal({ isOpen, onClose, initialMode, reason, notice }: Prop
         await login(trimmedEmail, password);
         onClose();
       } else {
+        const where = currentSurface(true);
+        track("signup_submitted", where);
         const result = await register(trimmedEmail, password);
+        // Before the check for a left form: the account exists either way.
+        track("signup_completed", where);
         if (result.status !== "verification_required") {
           onClose();
         } else if (request === authRequest.current) {

@@ -1,5 +1,5 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { act, renderHook, waitFor } from "@testing-library/react";
+import { act, render, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthProvider, useAuth } from "../../../shared/state/auth";
@@ -7,7 +7,13 @@ import { webApi } from "../../../shared/api/http";
 import { webQueryClient } from "../../../shared/api/queryClient";
 import { toggleListType } from "../../../shared/lib/listMeta";
 import type { ListType } from "../../../shared/types/releases";
+import { track } from "../../../shared/lib/analytics";
 import { retrySavedWrite } from "../api/savedApi";
+import {
+  GUEST_SAVES_LIMIT,
+  queueGuestSave,
+  useGuestSaves,
+} from "../store/guestSaves";
 import { useSavedStore } from "../store/savedStore";
 import { hydrateSavedWrites, useSavedWrites } from "../store/savedWrites";
 import { useSavedReleases } from "./useSavedReleases";
@@ -561,5 +567,122 @@ describe("the list kept for offline use", () => {
     const auth = renderHook(() => useAuth()).result;
     await act(() => auth.current.refresh());
     await waitFor(() => expect(kept()?.items).toHaveLength(1));
+  });
+});
+
+describe("counting reminders", () => {
+  const tmdb = { tmdbId: 101, mediaType: "movie" as const };
+  const reminders = () =>
+    vi
+      .mocked(track)
+      .mock.calls.filter(([event]) => event === "premiere_reminder_set");
+  const counted = (surface?: string) => [
+    "premiere_reminder_set",
+    { ...(surface && { surface }), mediaType: "movie" },
+  ];
+  const ways = [
+    [
+      "setSuggestionLists",
+      (result: Hook) =>
+        result.current.setSuggestionLists(film, ["follow"], release),
+    ],
+    [
+      "addRelease",
+      (result: Hook) => result.current.addRelease(release, tmdb),
+    ],
+  ] as const;
+
+  async function guest() {
+    const { result: auth } = renderHook(() => useAuth());
+    vi.mocked(webApi.post).mockResolvedValueOnce({ status: 401, data: {} });
+    const view = render(<AuthProvider>{null}</AuthProvider>);
+    await waitFor(() => expect(auth.current.isLoading).toBe(false));
+    view.unmount();
+    const { result } = renderHook(() => useSavedReleases(), { wrapper });
+    await waitFor(() => expect(result.current.isReady).toBe(true));
+    return result;
+  }
+
+  beforeEach(() => {
+    vi.mocked(track).mockClear();
+    useGuestSaves.setState({
+      items: [],
+      owner: undefined,
+      limitReached: false,
+      savedHere: false,
+    });
+  });
+  afterEach(() => window.history.pushState(null, "", "/"));
+
+  describe.each(ways)("through %s", (_name, add) => {
+    it.each([
+      ["/", "guest_home"],
+      ["/calendar", "calendar"],
+      ["/search", undefined],
+    ])("counts a guest's new reminder on %s once", async (path, surface) => {
+      window.history.pushState(null, "", path);
+      const result = await guest();
+      act(() => void add(result));
+      act(() => void add(result));
+      expect(reminders()).toEqual([counted(surface)]);
+    });
+
+    it("counts an account's new reminder once", async () => {
+      window.history.pushState(null, "", "/");
+      const result = await loaded([]);
+      await waitFor(() => expect(result.current.isSavedLoaded).toBe(true));
+      act(() => void add(result));
+      act(() => void add(result));
+      await idle();
+      expect(reminders()).toEqual([counted("home")]);
+    });
+  });
+
+  it("counts nothing for a removal or another list beside a kept reminder", async () => {
+    const result = await loaded(["follow"]);
+    await press(result, "watched");
+    await press(result, "follow");
+    await idle();
+    expect(reminders()).toEqual([]);
+  });
+
+  it("counts nothing when a guest removes a reminder or adds another list", async () => {
+    const result = await guest();
+    act(() => void result.current.addRelease(release, tmdb));
+    vi.mocked(track).mockClear();
+    act(() => void result.current.addRelease(release, tmdb, ["liked"]));
+    act(() => result.current.removeRelease("tmdb:101:movie"));
+    expect(reminders()).toEqual([]);
+  });
+
+  it("counts nothing for a full queue or a missing release", async () => {
+    const result = await guest();
+    act(() => {
+      result.current.setSuggestionLists(film, ["follow"]);
+    });
+    act(() => {
+      for (let id = 1; id <= GUEST_SAVES_LIMIT; id += 1) {
+        queueGuestSave(
+          { ...release, tmdbId: 1000 + id, mediaType: "movie" },
+          ["liked"],
+        );
+      }
+    });
+    let outcome;
+    act(() => {
+      outcome = result.current.addRelease(release, tmdb);
+    });
+    expect(outcome).toBe("full");
+    expect(reminders()).toEqual([]);
+    expect(useGuestSaves.getState().savedHere).toBe(false);
+  });
+
+  it("counts nothing before the saved list has loaded", async () => {
+    const open = hold();
+    const result = await mount([]);
+    act(() => void result.current.addRelease(release, tmdb));
+    expect(reminders()).toEqual([]);
+    open();
+    await waitFor(() => expect(result.current.isSavedLoaded).toBe(true));
   });
 });

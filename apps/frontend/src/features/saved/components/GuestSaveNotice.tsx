@@ -150,7 +150,8 @@ function observeJournal(userId: () => string | undefined) {
 
 export function GuestSaveNotice() {
   const { user, accessToken, isLoading } = useAuth();
-  const { items, owner, limitReached, storageUnavailable } = useGuestSaves();
+  const { items, owner, limitReached, storageUnavailable, savedHere } =
+    useGuestSaves();
   useGuestReleaseDates();
   // The confirmation page asks to sign in itself, and the account exists.
   const confirming = usePathname()?.startsWith("/auth/verify") ?? false;
@@ -385,10 +386,11 @@ export function GuestSaveNotice() {
           : "";
 
   useEffect(() => {
-    if (!prompt || loginPrompted) return;
+    // Counted as «saved»: a restored list or a refused save is not one.
+    if (!prompt || !savedHere || !visibleCount || loginPrompted) return;
     loginPrompted = true;
     track("save_login_prompted");
-  }, [prompt]);
+  }, [prompt, savedHere, visibleCount]);
 
   // The pressed button usually disappears: keep the focus somewhere useful.
   useEffect(() => {

@@ -35,6 +35,11 @@
     },
     "test": {
       "executor": "nx:run-commands",
+      "inputs": [
+        "default",
+        "^default",
+        "{workspaceRoot}/apps/backend/internal/transport/httpapi/handlers_events.go"
+      ],
       "outputs": ["{projectRoot}/coverage"],
       "options": {
         "command": "yarn test",

@@ -1,7 +1,11 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { StrictMode } from "react";
 import { useWakeStore } from "../../../shared/state/backendWake";
 import { OfflineScreen } from "./OfflineScreen";
+
+const track = vi.hoisted(() => vi.fn());
+vi.mock("../../../shared/lib/analytics", () => ({ track }));
 
 const network = vi.fn<typeof fetch>();
 const gone = () => Promise.reject(new TypeError("Failed to fetch"));
@@ -10,6 +14,7 @@ const tick = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 beforeEach(() => {
   localStorage.clear();
   vi.useFakeTimers();
+  track.mockReset();
   network.mockReset().mockImplementation(gone);
   vi.stubGlobal("fetch", network);
 });
@@ -25,6 +30,18 @@ describe("offline page", () => {
     expect(useWakeStore.getState().quiet).toBe(true);
     view.unmount();
     expect(useWakeStore.getState().quiet).toBe(false);
+  });
+
+  it("counts one opening, also under StrictMode and after the network returns", async () => {
+    render(
+      <StrictMode>
+        <OfflineScreen />
+      </StrictMode>,
+    );
+    await tick(0);
+    network.mockImplementation(async () => new Response("{}"));
+    await tick(10_000);
+    expect(track.mock.calls).toEqual([["offline_opened"]]);
   });
 
   it("says when nothing is saved and offers to try again", async () => {

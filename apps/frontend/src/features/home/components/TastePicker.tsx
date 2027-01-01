@@ -2,6 +2,8 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { track } from "../../../shared/lib/analytics";
+import { currentSurface } from "../../../shared/lib/analyticsSurface";
 import type { ReleaseInfo, Suggestion } from "../../../shared/lib/release";
 import type { ListType } from "../../../shared/types/releases";
 import { useUnsavedItems } from "../../../shared/lib/unsavedItems";
@@ -45,6 +47,9 @@ function GuestTastePicker() {
   const headingRef = useRef<HTMLHeadingElement>(null);
   const resultRef = useRef<HTMLHeadingElement>(null);
   const focusResult = useRef(false);
+  const countedStart = useRef(false);
+  // Set by the button, until the advice it asked for is on screen.
+  const countShown = useRef(false);
   const [openList, setOpenList] = useState<string | null>(null);
   const posters = useTastePosters();
   const { picks } = posters;
@@ -73,6 +78,18 @@ function GuestTastePicker() {
   });
   const shown = unsaved.slice(0, RECOMMENDATION_COUNT);
   const waiting = advice.isLoading || (!advice.isError && !isSavedLoaded);
+
+  useEffect(() => {
+    if (!advice.active) {
+      countShown.current = false;
+    } else if (countShown.current && !waiting && !advice.isError && shown.length) {
+      countShown.current = false;
+      track("taste_picks_shown", {
+        ...currentSurface(true),
+        count: shown.length,
+      });
+    }
+  });
 
   useEffect(() => {
     if (!advice.active) {
@@ -158,6 +175,10 @@ function GuestTastePicker() {
                   aria-describedby={full && !pressed ? fullId : undefined}
                   onClick={() => {
                     if (full && !pressed) return;
+                    if (!picks.length && !pressed && !countedStart.current) {
+                      countedStart.current = true;
+                      track("taste_picks_started", currentSurface(true));
+                    }
                     advice.reset();
                     posters.toggle(item);
                   }}
@@ -214,6 +235,8 @@ function GuestTastePicker() {
           disabled={!picks.length}
           onClick={() => {
             focusResult.current = true;
+            // Advice already on screen has been counted.
+            if (!advice.active) countShown.current = true;
             advice.ask();
           }}
         >

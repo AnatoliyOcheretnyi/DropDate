@@ -5,6 +5,9 @@ import { FRAME_KEY } from "../store/frameStore";
 import { FrameScreen } from "./FrameScreen";
 
 const api = vi.hoisted(() => ({ day: "2027-01-01", frame: "ok" as string }));
+const track = vi.hoisted(() => vi.fn());
+
+vi.mock("../../../shared/lib/analytics", () => ({ track }));
 
 vi.mock("../../../shared/api/http", () => ({
   requestApi: async ({ url }: { url: string }) => {
@@ -70,6 +73,7 @@ beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true, now: new Date("2027-01-01T12:00:00Z") });
   api.day = "2027-01-01";
   api.frame = "ok";
+  track.mockReset();
 });
 afterEach(() => {
   cleanup();
@@ -90,6 +94,44 @@ describe("FrameScreen", () => {
     open();
     await field();
     expect(screen.getByText("Спроба 2 з 6")).toBeInTheDocument();
+  });
+
+  const games = (event: string) => [event, { surface: "games" }];
+
+  it("counts the start on the first attempt of the day and the end on a win", async () => {
+    const first = open();
+    await field();
+    expect(track).not.toHaveBeenCalled();
+    await pick(2);
+    expect(track.mock.calls).toEqual([games("daily_frame_started")]);
+    // A repeat does not count, and a restored round says nothing.
+    fireEvent.change(await field(), { target: { value: "ам" } });
+    fireEvent.click(await screen.findByRole("option", { name: /Амадей/ }));
+    first.unmount();
+    const second = open();
+    await field();
+    expect(track).toHaveBeenCalledTimes(1);
+
+    await pick(1);
+    await screen.findByRole("heading", { name: /Вгадано 2\/6/ });
+    expect(track.mock.calls).toEqual([
+      games("daily_frame_started"),
+      games("daily_frame_finished"),
+    ]);
+    second.unmount();
+    open();
+    await screen.findByRole("heading", { name: /Вгадано 2\/6/ });
+    expect(track).toHaveBeenCalledTimes(2);
+  });
+
+  it("counts both for a win at the first attempt", async () => {
+    open();
+    await pick(1);
+    await screen.findByRole("heading", { name: /Вгадано 1\/6/ });
+    expect(track.mock.calls).toEqual([
+      games("daily_frame_started"),
+      games("daily_frame_finished"),
+    ]);
   });
 
   it("offers films only and does not spend an attempt on a repeat", async () => {

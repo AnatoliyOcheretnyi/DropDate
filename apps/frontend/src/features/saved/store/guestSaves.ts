@@ -57,11 +57,14 @@ export const useGuestSaves = create<{
   storageUnavailable: boolean;
   /** Whether the queue has been read in this page. */
   isRead: boolean;
+  /** Whether a guest saved something in this page load. Never stored. */
+  savedHere: boolean;
 }>(() => ({
   items: [],
   limitReached: false,
   storageUnavailable: false,
   isRead: false,
+  savedHere: false,
 }));
 
 export const isSameTitle = (a: Partial<TitleKey>, b: Partial<TitleKey>) =>

@@ -7,9 +7,13 @@ import { AuthError } from "../shared/state/auth";
 import { AuthModal } from "./AuthModal";
 import { authCopy } from "./authCopy";
 
+const track = vi.fn();
 const requestApi = vi.fn();
 const login = vi.fn();
 const register = vi.fn();
+vi.mock("../shared/lib/analytics", () => ({
+  track: (...args: unknown[]) => track(...args),
+}));
 vi.mock("../shared/api/http", () => ({
   requestApi: (config: unknown) => requestApi(config),
 }));
@@ -27,6 +31,7 @@ vi.mock("../shared/state/auth", () => ({
 }));
 
 beforeEach(() => {
+  track.mockReset();
   requestApi.mockReset();
   login.mockReset();
   register.mockReset();
@@ -353,4 +358,72 @@ it("keeps one sign-in at a time, also across closing and opening again", async (
   await act(async () => answer());
   await submit();
   expect(login).toHaveBeenCalledTimes(2);
+});
+
+const counted = () => track.mock.calls.map(([event]) => event);
+const fill = () => {
+  type(emailInput(), "me@example.com");
+  type(passwordInput(), "Abcdef1!");
+};
+
+it("counts the new-account form once for one opening, not the sign-in one", () => {
+  const view = open({ initialMode: "login" });
+  expect(track).not.toHaveBeenCalled();
+  click(copy.auth.submitRegister);
+  click(copy.auth.loginTitle);
+  click(copy.auth.submitRegister);
+  expect(track.mock.calls).toEqual([["signup_opened", { surface: "guest_home" }]]);
+
+  view.rerender(<AuthModal isOpen={false} initialMode="login" onClose={() => {}} />);
+  view.rerender(<AuthModal isOpen initialMode="register" onClose={() => {}} />);
+  expect(counted()).toEqual(["signup_opened", "signup_opened"]);
+});
+
+it.each([
+  ["a session", { status: "authenticated" }],
+  ["a letter to confirm", { status: "verification_required" }],
+])("counts a sign-up that ends in %s, without what was typed", async (_, result) => {
+  register.mockResolvedValue(result);
+  open();
+  await submit();
+  expect(counted()).toEqual(["signup_opened"]);
+  fill();
+  await submit();
+  expect(track.mock.calls).toEqual(
+    ["signup_opened", "signup_submitted", "signup_completed"].map((event) => [
+      event,
+      { surface: "guest_home" },
+    ]),
+  );
+});
+
+it("counts each new attempt after a refusal, and no completion", async () => {
+  register.mockRejectedValue(failed("email_exists", 409));
+  open();
+  fill();
+  await submit();
+  await submit();
+  expect(counted()).toEqual(["signup_opened", "signup_submitted", "signup_submitted"]);
+});
+
+it("counts a completion that arrives after the window was closed", async () => {
+  let answer!: (value: unknown) => void;
+  register.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+  const view = open();
+  fill();
+  await submit();
+  view.rerender(<AuthModal isOpen={false} onClose={() => {}} />);
+  await act(async () => answer({ status: "verification_required" }));
+  expect(counted()).toEqual(["signup_opened", "signup_submitted", "signup_completed"]);
+});
+
+it("counts nothing for sign-in or password recovery", async () => {
+  login.mockResolvedValue(undefined);
+  requestApi.mockResolvedValue({ ok: true, status: 202, payload: null });
+  open({ initialMode: "login" });
+  fill();
+  await submit();
+  click(authCopy.forgotLink);
+  await act(async () => click(copy.auth.forgotSubmit));
+  expect(track).not.toHaveBeenCalled();
 });

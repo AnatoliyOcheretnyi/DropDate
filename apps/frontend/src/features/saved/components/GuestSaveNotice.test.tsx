@@ -178,6 +178,7 @@ beforeEach(async () => {
     items: [],
     limitReached: false,
     storageUnavailable: false,
+    savedHere: false,
   });
   useSavedWrites.setState({
     writes: [],
@@ -196,9 +197,82 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
+const prompted = () =>
+  vi.mocked(track).mock.calls.filter(([e]) => e === "save_login_prompted");
+
+/** A guest's save the way every page makes it. */
+function guestHook() {
+  const { result } = renderHook(() => useSavedReleases(), {
+    wrapper: ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={webQueryClient}>
+        {children}
+      </QueryClientProvider>
+    ),
+  });
+  return (tmdbId: number) => {
+    let outcome: string | undefined;
+    act(() => {
+      outcome = result.current.setSuggestionLists(
+        { id: tmdbId, mediaType: "movie", title: `Фільм ${tmdbId}` },
+        ["follow"],
+        { ...film(tmdbId), type: "movie", source: "tmdb" },
+      );
+    });
+    return outcome;
+  };
+}
+
+// First in the file, in this order: the prompt event is counted once per page
+// load, so nothing before the last of these may count it.
+describe("counting the prompt", () => {
+  it("says nothing of a list restored from storage", () => {
+    queue(1, "follow");
+    useGuestSaves.setState({ items: [] });
+    render(<GuestSaveNotice />);
+    expect(screen.getByRole("button", { name: "Увійти" })).toBeVisible();
+    expect(prompted()).toHaveLength(0);
+  });
+
+  it("says nothing of a save made in another tab", () => {
+    render(<GuestSaveNotice />);
+    localStorage.setItem(
+      GUEST_SAVES_KEY,
+      JSON.stringify({
+        v: 1,
+        items: [{ ...film(1), listTypes: ["follow"], at: Date.now() }],
+      }),
+    );
+    act(() => {
+      window.dispatchEvent(
+        new StorageEvent("storage", { key: GUEST_SAVES_KEY }),
+      );
+    });
+    expect(screen.getByRole("button", { name: "Увійти" })).toBeVisible();
+    expect(prompted()).toHaveLength(0);
+  });
+
+  it("says nothing of a save refused at the limit", () => {
+    for (let id = 101; id <= 150; id += 1) queue(id, "follow");
+    render(<GuestSaveNotice />);
+    expect(guestHook()(1)).toBe("full");
+    expect(screen.getByRole("alert")).toBeVisible();
+    expect(prompted()).toHaveLength(0);
+  });
+
+  it("counts a new save beside a restored list, once for ten saves", () => {
+    queue(100, "follow");
+    const view = render(<GuestSaveNotice />);
+    const save = guestHook();
+    expect(prompted()).toHaveLength(0);
+    for (let id = 1; id <= 10; id += 1) save(id);
+    view.unmount();
+    render(<GuestSaveNotice />);
+    expect(prompted()).toEqual([["save_login_prompted"]]);
+  });
+});
+
 describe("guest save notice", () => {
-  // First in the file: the prompt event is counted once per page load.
-  it("asks a guest to sign in, counts that once, and replays without a reload", async () => {
+  it("asks a guest to sign in and replays without a reload", async () => {
     queue(1, "follow");
     const view = render(<GuestSaveNotice />);
     // Nothing is claimed while the session is still being restored.
@@ -217,9 +291,6 @@ describe("guest save notice", () => {
     expect(screen.getByRole("dialog")).toBeVisible();
     view.unmount();
     render(<GuestSaveNotice />);
-    expect(
-      vi.mocked(track).mock.calls.filter(([e]) => e === "save_login_prompted"),
-    ).toHaveLength(1);
     expect(fetchMock).not.toHaveBeenCalled();
 
     await signIn();
@@ -229,6 +300,11 @@ describe("guest save notice", () => {
     expect(queued()).toEqual([]);
     expect(localStorage.getItem(GUEST_SAVES_KEY)).toBeNull();
     expect(track).toHaveBeenCalledWith("save_replayed", { count: 1 });
+    // Moving the queue into an account is not a new reminder.
+    expect(track).not.toHaveBeenCalledWith(
+      "premiere_reminder_set",
+      expect.anything(),
+    );
   });
 
   it("queues what two mounted hooks are given and replays it once", async () => {

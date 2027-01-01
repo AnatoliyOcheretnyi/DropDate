@@ -7,6 +7,8 @@ import { copy } from "../../../shared/lib/strings";
 import { webQueryKeys } from "../../../shared/api/queryKeys";
 import { useAuth } from "../../../shared/state/auth";
 import { writeOfflineList } from "../../../shared/lib/offlineList";
+import { track } from "../../../shared/lib/analytics";
+import { currentSurface } from "../../../shared/lib/analyticsSurface";
 import {
   bulkRefreshSaved,
   fetchSavedRemote,
@@ -51,18 +53,24 @@ import {
 /** "queued" and "full": nothing was saved, so do not tell the person it was. */
 type SaveOutcome = "ok" | "queued" | "full" | "loading";
 
+// «Підписка» is the only list that sends notifications. No title, id or date.
+function countReminder(isGuest: boolean, mediaType: Suggestion["mediaType"]) {
+  track("premiere_reminder_set", { ...currentSurface(isGuest), mediaType });
+}
+
 // A guest's choice goes to the queue, which is also what they see.
 function saveForGuest(
   key: { tmdbId?: number; mediaType?: Suggestion["mediaType"] },
   release: ReleaseInfo | null | undefined,
   choose: (current: ListType[]) => ListType[],
+  isGuest: boolean,
 ): SaveOutcome {
   const { tmdbId, mediaType } = key;
   if (!tmdbId || !mediaType) return "queued";
   const previous = guestListsOf({ tmdbId, mediaType });
   // The latest click wins, not the higher priority.
   const lists = keepNewestChoice(previous, choose(previous));
-  return setGuestLists(
+  const outcome = setGuestLists(
     { tmdbId, mediaType },
     lists,
     release
@@ -77,6 +85,13 @@ function saveForGuest(
         }
       : undefined,
   );
+  // Read back: a refused write answers "queued" too.
+  const added = guestListsOf({ tmdbId, mediaType }).filter(
+    (list) => !previous.includes(list),
+  );
+  if (added.length) useGuestSaves.setState({ savedHere: true });
+  if (added.includes("follow")) countReminder(isGuest, mediaType);
+  return outcome;
 }
 
 const STATUSES: SavedRelease["status"][] = ["upcoming", "released", "ended"];
@@ -307,8 +322,11 @@ export function useSavedReleases() {
     ): SaveOutcome => {
       if (!isSavedLoaded) return "loading";
       if (!isAuthed) {
-        return saveForGuest(meta ?? {}, release, (current) =>
-          Array.from(new Set([...current, ...listTypes])),
+        return saveForGuest(
+          meta ?? {},
+          release,
+          (current) => Array.from(new Set([...current, ...listTypes])),
+          !user,
         );
       }
 
@@ -355,6 +373,9 @@ export function useSavedReleases() {
           ...previous.filter((entry) => !combined.includes(entry)),
           ...abandoned,
         ];
+        if (combined.includes("follow") && !previous.includes("follow")) {
+          countReminder(false, meta.mediaType);
+        }
         nextListTypes.forEach((listType) => {
           addRemoteMutation.mutate({
             tmdbId: meta.tmdbId!,
@@ -379,7 +400,7 @@ export function useSavedReleases() {
     (id: string) => {
       const target = saved.find((item) => item.id === id);
       if (!user) {
-        if (target) saveForGuest(target, null, () => []);
+        if (target) saveForGuest(target, null, () => [], true);
         return;
       }
       persist((prev) => prev.filter((item) => item.id !== id));
@@ -512,6 +533,7 @@ export function useSavedReleases() {
           { tmdbId: suggestion.id, mediaType: suggestion.mediaType },
           release,
           () => listTypes,
+          !user,
         );
       }
 
@@ -597,6 +619,7 @@ export function useSavedReleases() {
       const moved = carrier ? leaving.filter(isExclusiveList) : [];
 
       if (payloadRelease) {
+        if (toAdd.includes("follow")) countReminder(false, suggestion.mediaType);
         toAdd.forEach((listType) => {
           addRemoteMutation.mutate({
             tmdbId: suggestion.id,
