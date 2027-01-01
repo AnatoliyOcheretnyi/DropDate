@@ -74,13 +74,15 @@
 
 .calendar-nav {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   align-items: center;
   gap: 0.6rem;
 }
 
 .calendar-nav-btn {
-  width: 2.4rem;
-  height: 2.4rem;
+  width: 44px;
+  height: 44px;
   display: grid;
   place-items: center;
   border: 1px solid var(--border);
@@ -107,6 +109,7 @@
 }
 
 .calendar-today-btn {
+  min-height: 44px;
   margin-left: 0.35rem;
   padding: 0.5rem 0.95rem;
   border: 1px solid var(--border);
@@ -137,6 +140,7 @@
 }
 
 .calendar-mode-btn {
+  min-height: 44px;
   padding: 0.45rem 1.1rem;
   border: none;
   border-radius: 999px;
@@ -192,6 +196,7 @@
 }
 
 .calendar-empty button {
+  min-height: 44px;
   margin-top: 0.75rem;
   padding: 0.6rem 1.4rem;
   border: none;

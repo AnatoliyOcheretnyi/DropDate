@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { copy } from "../shared/lib/strings";
 import { BrandMark } from "../shared/ui/BrandMark";
+import { useBrowserValue } from "../shared/hooks/useBrowserValue";
 
 type LinkColumn = {
   title: string;
@@ -49,8 +50,10 @@ const COLUMNS: LinkColumn[] = [
   },
 ];
 
+const currentYear = () => new Date().getFullYear();
+
 export function Footer() {
-  const year = new Date().getFullYear();
+  const year = useBrowserValue(currentYear);
 
   return (
     <footer className="site-footer">
@@ -82,7 +85,7 @@ export function Footer() {
 
         <div className="footer-bottom">
           <span className="footer-year">
-            © {year} {copy.appName} · Release radar for film and TV drops
+            {year === null ? `© ${copy.appName}` : `© ${year} ${copy.appName}`}
           </span>
         </div>
       </div>

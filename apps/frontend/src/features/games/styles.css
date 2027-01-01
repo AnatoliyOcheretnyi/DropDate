@@ -1807,6 +1807,7 @@
 }
 
 .daily-banner__cta {
+  min-height: 44px;
   padding: 0.7rem 1.25rem;
   border: 0;
   border-radius: 0.75rem;

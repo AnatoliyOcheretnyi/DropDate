@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
+import { useBrowserValue } from "../../../shared/hooks/useBrowserValue";
 import { useQuery } from "@tanstack/react-query";
 import type { Suggestion } from "../../../shared/lib/release";
 import type { ListType, SavedRelease } from "../../../shared/types/releases";
@@ -69,6 +70,7 @@ const startOfDay = (date: Date) =>
   new Date(date.getFullYear(), date.getMonth(), date.getDate());
 
 const startOfToday = () => startOfDay(new Date());
+const currentDay = () => new Date().toDateString();
 
 const addDays = (date: Date, amount: number) => {
   const next = new Date(date);
@@ -101,6 +103,8 @@ export function useCalendarReleases() {
   const [mode, setMode] = useState<CalendarMode>("month");
   const [anchor, setAnchor] = useState<Date>(() => startOfToday());
 
+  // The page HTML is built on an earlier day, so it names no month.
+  const isDayKnown = useBrowserValue(currentDay) !== null;
   const today = useMemo(() => startOfToday(), []);
   const todayKey = useMemo(() => toDateKey(today), [today]);
 
@@ -384,7 +388,7 @@ export function useCalendarReleases() {
     weekDays,
     monthWeeks,
     weekdayLabels,
-    periodLabel,
+    periodLabel: isDayKnown ? periodLabel : "",
     periodEventCount,
     nextReleaseDate,
     goToNextRelease,
