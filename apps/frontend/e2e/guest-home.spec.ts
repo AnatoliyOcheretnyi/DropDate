@@ -206,12 +206,11 @@ for (const [width, height] of [
 
     const remind = page.getByRole("button", { name: `Нагадати: ${LONG}` }).first();
     await remind.click();
-    const dialog = page.getByRole("dialog");
-    await dialog.getByRole("button", { name: "Хочу подивитись" }).click();
-    await dialog.getByRole("button", { name: "Готово" }).click({ timeout: 5000 });
-    await expect(dialog).toHaveCount(0);
-    await expect(rows(page).first().locator(".calendar-remind")).toHaveText(
-      "Списки · 1",
+    const pressed = rows(page).first().locator(".calendar-remind");
+    await expect(pressed).toHaveAttribute("aria-pressed", "true");
+    await expect(pressed).toContainText("Нагадаємо");
+    await expect(page.locator(".reminder-feedback")).toContainText(
+      "Збережено в цьому браузері",
     );
     await expect(rows(page).first().locator(".calendar-remind")).toBeFocused();
     expect(await overflow(page)).toBeLessThanOrEqual(0);

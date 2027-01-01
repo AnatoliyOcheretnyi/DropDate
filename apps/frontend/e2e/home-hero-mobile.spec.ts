@@ -33,6 +33,7 @@ for (const width of [320, 360, 390, 430, 1280]) {
   }) => {
     let asleep = true;
     let saves = 0;
+    let kept: Record<string, unknown> | null = null;
 
     await page.route("**/api/**", async (route) => {
       const url = new URL(route.request().url());
@@ -75,8 +76,13 @@ for (const width of [320, 360, 390, 430, 1280]) {
         return;
       }
       if (url.pathname === "/api/saved") {
-        if (route.request().method() === "POST") saves += 1;
-        await route.fulfill({ json: { items: [] } });
+        if (route.request().method() === "POST") {
+          saves += 1;
+          kept = route.request().postDataJSON();
+          await route.fulfill({ status: 201, json: kept });
+          return;
+        }
+        await route.fulfill({ json: { items: kept ? [kept] : [] } });
         return;
       }
       if (url.pathname === "/api/notifications") {
