@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Reveal } from "../../../shared/ui/Reveal";
@@ -16,11 +16,15 @@ import { DuelPanel } from "../components/DuelPanel";
 import { GameLeaderboard, type LeaderRow } from "../components/GameLeaderboard";
 import { useAllGameStats } from "../hooks/useGameStats";
 import { useGamePosters } from "../hooks/useGamePosters";
+import { nextGameAt, score, utcDay, type FrameRound } from "../frameRules";
+import { readFrameState } from "../store/frameStore";
+import type { IconName } from "../../../shared/ui/Icon";
 
 type HubCard = {
   id: string;
   href: string;
-  emoji: string;
+  emoji?: string;
+  icon?: IconName;
   title: string;
   description: string;
   accentA: string;
@@ -30,6 +34,14 @@ type HubCard = {
 };
 
 const CARDS: HubCard[] = [
+  {
+    id: "frame",
+    href: "/games/frame",
+    icon: "clapperboard",
+    title: "Кадр дня",
+    description: "Один фільм на день для всіх — впізнай його за шість спроб",
+    accentA: "rgba(115, 190, 255, 0.35)",
+  },
   {
     id: "people",
     href: "/games/people",
@@ -126,6 +138,27 @@ export function GamesHubScreen() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const stats = useAllGameStats();
+  // Storage and the clock are read after mount only.
+  const [frame, setFrame] = useState<FrameRound | null>(null);
+  useEffect(() => {
+    let timer = 0;
+    const refresh = () => {
+      const today = utcDay(Date.now());
+      const { round } = readFrameState();
+      setFrame(round?.day === today ? round : null);
+      window.clearTimeout(timer);
+      timer = window.setTimeout(refresh, nextGameAt(today) - Date.now() + 1000);
+    };
+    refresh();
+    // The game may be finished in another tab, or the day may end meanwhile.
+    window.addEventListener("storage", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("storage", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, []);
   const { accessToken, user } = useAuth();
   const { friends, isLoading: friendsLoading } = useFriends();
   const { saved } = useSavedReleases();
@@ -273,8 +306,15 @@ export function GamesHubScreen() {
         {CARDS.map((card, index) => {
           const stat = card.statsKey ? stats[card.statsKey] : undefined;
           const hasRecord = Boolean(stat && stat.plays > 0);
+          const frameDone = card.id === "frame" && frame !== null && frame.status !== "playing";
           const meta =
-            card.id === "wheel"
+            card.id === "frame"
+              ? frameDone
+                ? score(frame!)
+                : frame?.guesses.length
+                  ? "Не завершено"
+                  : "Ще не грав"
+              : card.id === "wheel"
               ? watchlistCount > 0
                 ? `У колі: ${watchlistCount}`
                 : "Додай тайтли у «Хочу»"
@@ -286,10 +326,11 @@ export function GamesHubScreen() {
             <Reveal key={card.id} delay={index * 60}>
               <GameHubCard
                 emoji={card.emoji}
+                icon={card.icon}
                 title={card.title}
                 description={card.description}
                 meta={meta}
-                isRecord={hasRecord}
+                isRecord={hasRecord || frameDone}
                 accentA={card.accentA}
                 posters={sliceFor(index)}
                 onClick={() => router.push(card.href)}

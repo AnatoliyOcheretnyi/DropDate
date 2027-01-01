@@ -1,6 +1,8 @@
 import { requestApi } from "../../../shared/api/http";
+import type { FrameCard } from "../frameRules";
+import { isFrameCard } from "../store/frameStore";
 
-export type GameMode = "release_date" | "rating" | "poster" | "timeline" | "year" | "movie_director" | "director_movie" | "movie_actor" | "actor_movie";
+export type GameMode = "release_date" | "rating" | "poster" | "timeline" | "year" | "movie_director" | "director_movie" | "movie_actor" | "actor_movie" | "frame";
 
 export type GamePersonCard = { tmdbId: number; name: string; profileUrl?: string; role?: string };
 
@@ -13,6 +15,8 @@ export type GameTitleCard = {
   backdropUrl?: string;
   releaseDate?: string;
   rating?: number;
+  /** Only mode frame sends it. */
+  genres?: string[];
 };
 
 /**
@@ -41,6 +45,8 @@ export type GameQuestionsResponse = {
     mode: GameMode;
     count: number;
     generatedAt: string;
+    /** Only mode frame sends it: the UTC day of the film. */
+    day?: string;
   };
 };
 
@@ -73,4 +79,27 @@ export async function fetchGameQuestions(
   }
 
   return Array.isArray(response.payload.items) ? response.payload.items : [];
+}
+
+/**
+ * The film of the current UTC day. Returns null when the server has none; throws
+ * on a failed request or a response without the fields the game needs, which is
+ * what an older backend looks like.
+ */
+export async function fetchFrameOfTheDay(): Promise<{ day: string; card: FrameCard } | null> {
+  const response = await requestApi<GameQuestionsResponse>({
+    url: "/api/games/questions",
+    method: "GET",
+    params: { mode: "frame", count: 1, daily: 1 },
+  });
+  const { items, meta } = response.payload ?? {};
+  if (!response.ok || !Array.isArray(items)) {
+    throw new Error("Не вдалося завантажити гру");
+  }
+  if (items.length === 0) return null;
+  const { card, answerId } = items[0];
+  if (!isFrameCard(card) || answerId !== card.tmdbId || !/^\d{4}-\d{2}-\d{2}$/.test(meta?.day ?? "")) {
+    throw new Error("Не вдалося завантажити гру");
+  }
+  return { day: meta!.day!, card };
 }

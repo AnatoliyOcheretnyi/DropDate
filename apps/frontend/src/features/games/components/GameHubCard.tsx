@@ -2,9 +2,12 @@
 
 import type { CSSProperties } from "react";
 import { CoverImage } from "../../../shared/ui/CoverImage";
+import { Icon, type IconName } from "../../../shared/ui/Icon";
 
 type Props = {
-  emoji: string;
+  emoji?: string;
+  /** Shown in the chip instead of an emoji. */
+  icon?: IconName;
   title: string;
   description: string;
   /** "Рекорд 8/10", "У колі: 12" or the nudge for a game never played. */
@@ -22,6 +25,7 @@ type Props = {
  */
 export function GameHubCard({
   emoji,
+  icon,
   title,
   description,
   meta,
@@ -49,7 +53,7 @@ export function GameHubCard({
       <span className="game-hub-card__tint" aria-hidden="true" />
 
       <span className="game-hub-card__chip" aria-hidden="true">
-        {emoji}
+        {icon ? <Icon name={icon} size={18} /> : emoji}
       </span>
       <span className={`game-hub-card__meta${isRecord ? " is-record" : ""}`}>{meta}</span>
 

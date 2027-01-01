@@ -13,6 +13,7 @@ type Props = {
  */
 export function ShareResultButton({ text }: Props) {
   const [copied, setCopied] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   const share = async () => {
     if (typeof navigator.share === "function") {
@@ -25,16 +26,28 @@ export function ShareResultButton({ text }: Props) {
     }
     try {
       await navigator.clipboard.writeText(text);
+      setFailed(false);
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2000);
     } catch {
-      // Clipboard unavailable — nothing else to do.
+      // No clipboard: show the text so that it can be copied by hand.
+      setFailed(true);
     }
   };
 
   return (
-    <button type="button" className="games-share" onClick={() => void share()}>
-      {copied ? "Скопійовано ✓" : "Поділитись результатом"}
-    </button>
+    <>
+      <button type="button" className="games-share" onClick={() => void share()}>
+        {copied ? "Скопійовано ✓" : "Поділитись результатом"}
+      </button>
+      <span className="visually-hidden" aria-live="polite">
+        {copied ? "Результат скопійовано" : ""}
+      </span>
+      {failed ? (
+        <span className="games-share__error" role="alert">
+          {`Не вдалося скопіювати. Виділи текст і скопіюй сам:\n${text}`}
+        </span>
+      ) : null}
+    </>
   );
 }
