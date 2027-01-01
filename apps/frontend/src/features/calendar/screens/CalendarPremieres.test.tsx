@@ -239,7 +239,7 @@ it("lists the days on a phone and saves a guest's reminder", async () => {
     screen.getByText("Тисни «Нагадати» — не пропустиш."),
   ).toBeInTheDocument();
   expect(mocks.premieres).toHaveBeenCalledWith(
-    "/api/premieres?from=2027-01-11&to=2027-01-17&type=all",
+    "/api/premieres?from=2027-01-12&to=2027-01-18&type=all",
   );
   const row = title.closest("li")!;
   expect(within(row).getByText("Сезон 3")).toBeInTheDocument();
@@ -434,4 +434,73 @@ it.each([
   expect(
     Boolean(screen.queryByRole("button", { name: "Спробувати ще" })),
   ).toBe(retry);
+});
+
+it("shows seven rolling days from today on a phone on Saturday and steps by seven days", async () => {
+  vi.setSystemTime(new Date(2027, 0, 16, 12)); // Saturday
+  phone = true;
+  show();
+
+  await screen.findByText(/Сьогодні тут тихо/);
+  expect(mocks.premieres).toHaveBeenCalledWith(
+    "/api/premieres?from=2027-01-16&to=2027-01-22&type=all",
+  );
+  const todayBtn = screen.getByRole("button", { name: "Сьогодні" });
+  expect(todayBtn).toBeDisabled();
+
+  fireEvent.click(screen.getByRole("button", { name: "Наступний період" }));
+  await waitFor(() =>
+    expect(mocks.premieres).toHaveBeenCalledWith(
+      "/api/premieres?from=2027-01-23&to=2027-01-29&type=all",
+    ),
+  );
+  expect(todayBtn).toBeEnabled();
+
+  fireEvent.click(screen.getByRole("button", { name: "Попередній період" }));
+  fireEvent.click(screen.getByRole("button", { name: "Попередній період" }));
+  await waitFor(() =>
+    expect(mocks.premieres).toHaveBeenCalledWith(
+      "/api/premieres?from=2027-01-09&to=2027-01-15&type=all",
+    ),
+  );
+
+  fireEvent.click(todayBtn);
+  await waitFor(() => expect(todayBtn).toBeDisabled());
+});
+
+it("keeps «Сьогодні» enabled on a phone when a rolling week contains today after jumping", async () => {
+  vi.setSystemTime(new Date(2027, 0, 16, 12)); // Saturday
+  phone = true;
+  mocks.user = { id: "u1" };
+  mocks.query = "view=my";
+  mocks.saved.mockResolvedValue([
+    {
+      id: "tmdb:27:movie",
+      tmdbId: 27,
+      mediaType: "movie",
+      title: "Далекий реліз",
+      type: "movie",
+      status: "upcoming",
+      nextRelease: "2027-01-27",
+      source: "tmdb",
+      listTypes: ["follow"],
+    },
+  ]);
+  show();
+
+  const jumpBtn = await screen.findByRole("button", { name: "Перейти" });
+  fireEvent.click(jumpBtn);
+  expect(screen.getByText(/27 січ\./)).toBeInTheDocument();
+
+  const todayBtn = screen.getByRole("button", { name: "Сьогодні" });
+  expect(todayBtn).toBeEnabled();
+
+  fireEvent.click(screen.getByRole("button", { name: "Попередній період" }));
+  fireEvent.click(screen.getByRole("button", { name: "Попередній період" }));
+  expect(screen.getByText(/13 січ\./)).toBeInTheDocument();
+  expect(todayBtn).toBeEnabled();
+
+  fireEvent.click(todayBtn);
+  expect(screen.getByText(/16 січ\./)).toBeInTheDocument();
+  expect(todayBtn).toBeDisabled();
 });

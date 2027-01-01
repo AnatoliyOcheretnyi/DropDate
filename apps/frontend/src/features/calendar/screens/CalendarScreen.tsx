@@ -153,7 +153,7 @@ export function CalendarScreen() {
     focusDay,
     focusedKey,
     premieres,
-  } = useCalendarReleases(view ?? "my", isPhone ? "week" : "month");
+  } = useCalendarReleases(view ?? "my", isPhone ? "week" : "month", isPhone);
 
   const choose = (next: CalendarView) => {
     const params = new URLSearchParams(searchParams.toString());

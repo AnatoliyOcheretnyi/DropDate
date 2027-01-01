@@ -1,6 +1,13 @@
 "use client";
 
+import Link from "next/link";
+
 type EmptyKind = "library" | "list" | "filters";
+
+type SecondaryAction = {
+  label: string;
+  href: string;
+};
 
 type Props = {
   kind: EmptyKind;
@@ -8,6 +15,7 @@ type Props = {
   listLabel?: string;
   filterSummary?: string;
   onAction: () => void;
+  secondaryAction?: SecondaryAction;
 };
 
 const ICONS: Record<EmptyKind, JSX.Element> = {
@@ -48,7 +56,13 @@ const ICONS: Record<EmptyKind, JSX.Element> = {
  * Three states, not one. The middle one matters most: it is also how the user
  * discovers that the "Усі" tab exists.
  */
-export function SavedEmpty({ kind, listLabel, filterSummary, onAction }: Props) {
+export function SavedEmpty({
+  kind,
+  listLabel,
+  filterSummary,
+  onAction,
+  secondaryAction,
+}: Props) {
   const content = {
     library: {
       title: "Тут поки порожньо",
@@ -78,13 +92,20 @@ export function SavedEmpty({ kind, listLabel, filterSummary, onAction }: Props) 
       </span>
       <h2>{content.title}</h2>
       <p>{content.description}</p>
-      <button
-        type="button"
-        className={kind === "filters" ? "is-ghost" : ""}
-        onClick={onAction}
-      >
-        {content.action}
-      </button>
+      <div className="saved-empty-actions">
+        <button
+          type="button"
+          className={kind === "filters" ? "is-ghost" : ""}
+          onClick={onAction}
+        >
+          {content.action}
+        </button>
+        {secondaryAction ? (
+          <Link href={secondaryAction.href} className="saved-empty-link">
+            {secondaryAction.label}
+          </Link>
+        ) : null}
+      </div>
     </div>
   );
 }

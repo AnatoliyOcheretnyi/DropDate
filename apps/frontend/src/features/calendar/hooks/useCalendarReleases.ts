@@ -90,7 +90,8 @@ const capitalize = (value: string) =>
 
 export function useCalendarReleases(
   view: CalendarView = "my",
-  defaultMode: CalendarMode = "month"
+  defaultMode: CalendarMode = "month",
+  rollingWeek = false
 ) {
   const { saved, savedCount, isReady, isRemoteReady } = useSavedReleases();
   const { user, accessToken, isLoading } = useAuth();
@@ -107,10 +108,14 @@ export function useCalendarReleases(
   const isDayKnown = useBrowserValue(currentDay) !== null;
   const today = useMemo(() => startOfToday(), []);
   const todayKey = useMemo(() => toDateKey(today), [today]);
+  const weekStart = useMemo(
+    () => (rollingWeek ? startOfDay(anchor) : startOfWeek(anchor)),
+    [anchor, rollingWeek]
+  );
 
   const range = useMemo(() => {
     const start =
-      mode === "week" ? startOfWeek(anchor) : startOfMonth(anchor);
+      mode === "week" ? weekStart : startOfMonth(anchor);
     const end =
       mode === "week"
         ? addDays(start, 6)
@@ -124,7 +129,7 @@ export function useCalendarReleases(
       today
     );
     return shown && { ...shown, clipped: period.clipped };
-  }, [anchor, mode, today]);
+  }, [anchor, mode, today, weekStart]);
   const premieres = usePremieres(range, view === "all");
   const premiereItems = premieres.items;
 
@@ -322,12 +327,13 @@ export function useCalendarReleases(
     [eventsByDay, today, todayKey]
   );
 
-  const weekDays = useMemo(() => {
-    const start = startOfWeek(anchor);
-    return Array.from({ length: 7 }, (_, index) =>
-      buildDay(addDays(start, index), anchor.getMonth())
-    );
-  }, [anchor, buildDay]);
+  const weekDays = useMemo(
+    () =>
+      Array.from({ length: 7 }, (_, index) =>
+        buildDay(addDays(weekStart, index), anchor.getMonth())
+      ),
+    [anchor, buildDay, weekStart]
+  );
 
   const monthWeeks = useMemo(() => {
     const monthRef = anchor.getMonth();
@@ -389,10 +395,9 @@ export function useCalendarReleases(
     if (mode === "month") {
       return capitalize(MONTH_FMT.format(anchor));
     }
-    const start = startOfWeek(anchor);
-    const end = addDays(start, 6);
-    return `${RANGE_FMT.format(start)} – ${RANGE_FMT.format(end)}`;
-  }, [anchor, mode]);
+    const end = addDays(weekStart, 6);
+    return `${RANGE_FMT.format(weekStart)} – ${RANGE_FMT.format(end)}`;
+  }, [anchor, mode, weekStart]);
 
   const weekdayLabels = useMemo(() => {
     const monday = startOfWeek(new Date(2024, 0, 1)); // any Monday reference
@@ -431,8 +436,11 @@ export function useCalendarReleases(
   }, []);
 
   const isTodayInView = useMemo(
-    () => periodDays.some((day) => day.isToday),
-    [periodDays]
+    () =>
+      rollingWeek && mode === "week"
+        ? weekDays[0]?.isToday ?? false
+        : periodDays.some((day) => day.isToday),
+    [mode, periodDays, rollingWeek, weekDays]
   );
 
   return {
