@@ -8,7 +8,9 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
+import type { ListType } from "../../../shared/types/releases";
 import { useAuth } from "../../../shared/state/auth";
+import { useReminder } from "../../saved/components/ReminderAction";
 import { Header } from "../../../widgets/Header";
 import { ListPickerModal } from "../../../widgets/ListPickerModal";
 import { useSavedReleases } from "../../saved/hooks/useSavedReleases";
@@ -186,10 +188,43 @@ export function CalendarScreen() {
     title: event.title,
     posterUrl: event.posterUrl,
   });
+  const { toggle, feedback } = useReminder(user?.id);
+  const saveLists = (event: CalendarEvent, next: ListType[]) => {
+    if (!event.tmdbId) return;
+    const suggestion = toSuggestion(event);
+    const known = getSavedItem(suggestion);
+    const knownDay = parseLocalDay(known?.nextRelease);
+    // A title already saved keeps its date while that is still ahead;
+    // a past one, say of the last season, gives way to this premiere.
+    const keepsDate =
+      known &&
+      (event.status !== "upcoming" ||
+        (knownDay !== null && toDateKey(knownDay) >= today));
+    return setSuggestionLists(
+      suggestion,
+      next,
+      keepsDate
+        ? null
+        : {
+            title: event.title,
+            type: event.type,
+            nextRelease: event.dateKey,
+            source: "tmdb",
+            posterUrl: event.posterUrl,
+            backdropUrl: event.backdropUrl,
+            status: event.status,
+          }
+    );
+  };
   const reminder: Reminder = {
     listsOf: (event) => getListTypes(toSuggestion(event)),
-    canRemind: isSavedLoaded,
-    onRemind: setPicking,
+    canRemind: isSavedLoaded && !savedError,
+    onRemind: (event) => toggle(
+      toSuggestion(event),
+      getListTypes(toSuggestion(event)),
+      (next) => saveLists(event, next),
+      () => setPicking(event),
+    ),
   };
 
   const days =
@@ -477,6 +512,7 @@ export function CalendarScreen() {
         </div>
       </section>
 
+      {feedback}
       <div className="calendar-picker">
         <ListPickerModal
           modal
@@ -485,33 +521,7 @@ export function CalendarScreen() {
           isOpen={picking !== null}
           selected={picking ? reminder.listsOf(picking) : []}
           onClose={() => setPicking(null)}
-          onChange={(next) => {
-            if (!picking?.tmdbId) return;
-            const suggestion = toSuggestion(picking);
-            const known = getSavedItem(suggestion);
-            const knownDay = parseLocalDay(known?.nextRelease);
-            // A title already saved keeps its date while that is still ahead;
-            // a past one, say of the last season, gives way to this premiere.
-            const keepsDate =
-              known &&
-              (picking.status !== "upcoming" ||
-                (knownDay !== null && toDateKey(knownDay) >= today));
-            setSuggestionLists(
-              suggestion,
-              next,
-              keepsDate
-                ? null
-                : {
-                    title: picking.title,
-                    type: picking.type,
-                    nextRelease: picking.dateKey,
-                    source: "tmdb",
-                    posterUrl: picking.posterUrl,
-                    backdropUrl: picking.backdropUrl,
-                    status: picking.status,
-                  }
-            );
-          }}
+          onChange={(next) => picking && saveLists(picking, next)}
         />
       </div>
     </main>

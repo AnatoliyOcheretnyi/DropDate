@@ -23,6 +23,8 @@ const mocks = vi.hoisted(() => ({
   query: "",
   replace: vi.fn(),
   saved: vi.fn(),
+  save: vi.fn(),
+  remove: vi.fn(),
   premieres: vi.fn(),
 }));
 
@@ -42,8 +44,8 @@ vi.mock("../../../shared/state/auth", () => ({
 }));
 vi.mock("../../saved/api/savedApi", () => ({
   fetchSavedRemote: mocks.saved,
-  createSavedRemote: vi.fn(),
-  removeSavedRemote: vi.fn(),
+  createSavedRemote: mocks.save,
+  removeSavedRemote: mocks.remove,
   patchSavedStatsRemote: vi.fn(),
   bulkRefreshSaved: vi.fn(),
 }));
@@ -252,6 +254,14 @@ it("lists the days on a phone and saves a guest's reminder", async () => {
   await waitFor(() => expect(button).toBeEnabled());
   button.focus();
   fireEvent.click(button);
+  expect(button).toHaveAttribute("aria-pressed", "true");
+  expect(screen.queryByRole("dialog")).toBeNull();
+  fireEvent.click(button, { detail: 2 });
+  expect(readGuestSaves()).toHaveLength(1);
+  expect(readGuestSaves()[0].listTypes).toEqual(["follow"]);
+  expect(screen.getByText(/в цьому браузері/)).toHaveTextContent(/лише з акаунтом/);
+  expect(screen.getByRole("button", { name: "Створити акаунт" })).toBeEnabled();
+  fireEvent.click(screen.getByText("Інший список"));
   const dialog = screen.getByRole("dialog", {
     name: "Додати у список: Серіал року",
   });
@@ -266,16 +276,17 @@ it("lists the days on a phone and saves a guest's reminder", async () => {
       mediaType: "tv",
       nextRelease: "2027-01-15",
       status: "upcoming",
-      listTypes: ["watchlist"],
+      listTypes: ["follow", "watchlist"],
     },
   ]);
   expect(within(row).getByText("У твоєму списку")).toBeInTheDocument();
   fireEvent.keyDown(document, { key: "Escape" });
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(button).toHaveFocus();
-  expect(button).toHaveAccessibleName(
-    "Списки · 1: Хочу подивитись. Серіал року",
-  );
+  expect(button).toHaveAccessibleName("Нагадаємо: Серіал року");
+  fireEvent.click(button);
+  expect(button).toHaveAttribute("aria-pressed", "false");
+  expect(readGuestSaves()[0].listTypes).toEqual(["watchlist"]);
 });
 
 it.each([
@@ -290,10 +301,12 @@ it.each([
   ]);
   show();
   const row = (await screen.findByText("Серіал року")).closest("li")!;
-  fireEvent.click(await within(row).findByRole("button", { name: /^Списки/ }));
+  fireEvent.click(await within(row).findByRole("button", { name: /^Нагадати/ }));
+  expect(readGuestSaves()[0].listTypes).toEqual(["watched", "follow"]);
+  fireEvent.click(screen.getByText("Інший список"));
   const dialog = screen.getByRole("dialog");
   expect(dialog).toHaveTextContent(/лише для списку «Підписка»/);
-  fireEvent.click(within(dialog).getByRole("button", { name: "Підписка" }));
+
   expect(readGuestSaves()[0].nextRelease).toBe(after);
   fireEvent.click(within(dialog).getByRole("button", { name: "Готово" }));
   expect(screen.queryByRole("dialog")).toBeNull();
@@ -352,6 +365,88 @@ it("shows up to three premieres per day on a phone and expands the rest", async 
   expect(screen.queryByRole("button", { name: "Ще 2" })).toBeNull();
 });
 
+it.each([false, true])("rolls back a refused follow change (active %s)", async (active) => {
+  mocks.user = { id: "u1" };
+  mocks.query = "view=all";
+  phone = true;
+  mocks.saved.mockResolvedValue([{
+    id: "tmdb:8:tv",
+    tmdbId: 8,
+    mediaType: "tv",
+    title: season.title,
+    type: "series",
+    status: "upcoming",
+    nextRelease: "2027-01-15",
+    source: "tmdb",
+    listTypes: active ? ["watchlist", "follow"] : ["watchlist"],
+  }]);
+  const request = active ? mocks.remove : mocks.save;
+  request.mockRejectedValueOnce(new Error("refused"));
+  show();
+  const row = (await screen.findByText(season.title)).closest("li")!;
+  const button = await within(row).findByRole("button", {
+    name: active ? /^Нагадаємо/ : /^Нагадати/,
+  });
+  await waitFor(() => expect(button).toBeEnabled());
+  fireEvent.click(button, { detail: 1 });
+  fireEvent.click(button, { detail: 2 });
+  expect(button).toHaveAttribute("aria-pressed", String(!active));
+  await screen.findByText(/Не вдалося змінити нагадування/);
+  expect(request).toHaveBeenCalledTimes(1);
+  expect(button).toHaveAttribute("aria-pressed", String(active));
+  expect(useSavedStore.getState().saved[0].listTypes).toEqual(
+    active ? ["watchlist", "follow"] : ["watchlist"],
+  );
+  expect(screen.queryByText("Створити акаунт")).toBeNull();
+});
+
+it("queues a separate second press during a slow account save", async () => {
+  mocks.user = { id: "u1" };
+  mocks.query = "view=all";
+  phone = true;
+  mocks.saved.mockResolvedValue([]);
+  let finish!: () => void;
+  mocks.save.mockReturnValueOnce(new Promise<void>((resolve) => {
+    finish = resolve;
+  }));
+  show();
+  const row = (await screen.findByText(season.title)).closest("li")!;
+  const button = await within(row).findByRole("button", { name: /^Нагадати/ });
+  await waitFor(() => expect(button).toBeEnabled());
+  fireEvent.click(button, { detail: 1 });
+  await waitFor(() => expect(mocks.save).toHaveBeenCalledTimes(1));
+  fireEvent.click(button, { detail: 1 });
+  expect(mocks.remove).not.toHaveBeenCalled();
+  finish();
+  await waitFor(() => expect(mocks.remove).toHaveBeenCalledTimes(1));
+  expect(button).toHaveAttribute("aria-pressed", "false");
+});
+
+it("reads a legacy subscription and removes the last list", async () => {
+  mocks.user = { id: "u1" };
+  mocks.query = "view=all";
+  phone = true;
+  mocks.saved.mockResolvedValue([{
+    id: "tmdb:8:tv",
+    tmdbId: season.id,
+    mediaType: "tv",
+    title: season.title,
+    type: "series",
+    status: "upcoming",
+    nextRelease: "2027-01-15",
+    source: "tmdb",
+  }]);
+  mocks.remove.mockResolvedValueOnce(undefined);
+  show();
+  const row = (await screen.findByText(season.title)).closest("li")!;
+  const button = await within(row).findByRole("button", { name: /^Нагадаємо/ });
+  expect(button).toHaveAttribute("aria-pressed", "true");
+  fireEvent.click(button);
+  await waitFor(() => expect(mocks.remove).toHaveBeenCalledTimes(1));
+  expect(button).toHaveAttribute("aria-pressed", "false");
+  expect(useSavedStore.getState().saved).toEqual([]);
+});
+
 it("an account's title takes the premiere's date at once", async () => {
   mocks.user = { id: "u1" };
   mocks.query = "view=all";
@@ -371,8 +466,8 @@ it("an account's title takes the premiere's date at once", async () => {
   phone = true;
   show();
   const row = (await screen.findByText("Серіал року")).closest("li")!;
-  fireEvent.click(await within(row).findByRole("button", { name: /^Списки/ }));
-  fireEvent.click(screen.getByRole("button", { name: "Підписка" }));
+  fireEvent.click(await within(row).findByRole("button", { name: /^Нагадати/ }));
+
   expect(useSavedStore.getState().saved[0]).toMatchObject({
     nextRelease: "2027-01-15",
     status: "upcoming",

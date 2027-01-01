@@ -1,0 +1,56 @@
+.reminder-feedback {
+  position: fixed;
+  z-index: 210;
+  inset-inline: 0;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  margin: auto;
+  width: min(32rem, calc(100% - 24px));
+  max-height: 80dvh;
+  overflow: auto;
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 14px;
+  border: 1px solid #64748b;
+  border-radius: 16px;
+  background: #142134;
+  color: #fff;
+  box-shadow: 0 6px 30px #0006;
+}
+
+@media (max-width: 720px) {
+  .reminder-feedback {
+    bottom: calc(var(--mobile-nav-space) + 8px);
+    max-height: calc(100dvh - var(--mobile-nav-space) - 20px);
+  }
+}
+
+.reminder-feedback p {
+  flex-basis: 100%;
+  margin: 0;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.reminder-feedback button {
+  min-height: 44px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  padding: 8px 12px;
+  border: 1px solid #97c9bf;
+  border-radius: 12px;
+  color: #afffe5;
+  background: #142134;
+  cursor: pointer;
+}
+
+body:has(.reminder-feedback) .saved-sync-notice,
+body:has(.calendar-picker .list-popover) .saved-sync-notice {
+  display: none;
+}
+
+.calendar-remind[aria-pressed="true"] {
+  color: #10291f;
+  background: #9aeaca;
+}

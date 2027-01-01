@@ -49,13 +49,13 @@ describe("home card links", () => {
     expect(select).toHaveBeenLastCalledWith(item);
   });
 
-  it("links the hero title and keeps the saved-list shortcut separate", () => {
+  it("links the hero title and keeps the reminder separate", () => {
     const item = { id: 12, title: "Сон", mediaType: "movie" } as const;
     const change = vi.fn();
     const hero = (saved: boolean) => (
       <HomeHero
         spotlight={item}
-        getListTypes={() => (saved ? ["watchlist"] : [])}
+        getListTypes={() => (saved ? ["watchlist", "follow"] : ["watchlist"])}
         onChangeLists={change}
       />
     );
@@ -70,11 +70,36 @@ describe("home card links", () => {
     const save = screen.getByRole("button", { name: /Нагадати/ });
     expect(save.closest("a")).toBeNull();
     fireEvent.click(save);
-    expect(change).toHaveBeenCalledWith(item, ["watchlist"]);
+    expect(change).toHaveBeenCalledWith(item, ["watchlist", "follow"]);
     expect(push).not.toHaveBeenCalled();
     view.rerender(hero(true));
-    fireEvent.click(screen.getByRole("button", { name: /У твоєму списку/ }));
-    expect(push).toHaveBeenCalledWith("/saved");
+    const active = screen.getByRole("button", { name: "Нагадаємо" });
+    expect(active).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(active);
+    expect(change).toHaveBeenLastCalledWith(item, ["watchlist"]);
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("reports a refused guest save and leaves the reminder off", () => {
+    const item = { id: 12, title: "Сон", mediaType: "movie" } as const;
+    const change = vi.fn(() => "full");
+    const hero = (id: number, ready: boolean) => (
+      <HomeHero
+        spotlight={{ ...item, id }}
+        savedLoaded={ready}
+        getListTypes={() => []}
+        onChangeLists={change}
+      />
+    );
+    const view = render(hero(0, true));
+    const button = () => screen.getByRole("button", { name: "Нагадати" });
+    expect(button()).toBeDisabled();
+    view.rerender(hero(12, false));
+    expect(button()).toBeDisabled();
+    view.rerender(hero(12, true));
+    fireEvent.click(button());
+    expect(button()).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("alert")).toHaveTextContent(/заповнено/);
   });
 
   it("keeps calendar entries without an ID readable without a broken link", () => {
