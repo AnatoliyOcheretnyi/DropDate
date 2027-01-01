@@ -42,9 +42,6 @@ export const savedIdentifier = (data: {
   return releaseIdentifier(data.title, data.type);
 };
 
-export const getReleaseId = (release: ReleaseInfo) =>
-  releaseIdentifier(release.title, release.type);
-
 export const getSuggestionId = (suggestion: Suggestion) =>
   savedIdentifier({
     title: suggestion.title,

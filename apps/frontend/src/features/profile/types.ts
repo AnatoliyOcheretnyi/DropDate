@@ -19,3 +19,5 @@ export type ProfileStat = {
   label: string;
   tone: ProfileStatTone;
 };
+
+export type TasteKind = "genre" | "country";

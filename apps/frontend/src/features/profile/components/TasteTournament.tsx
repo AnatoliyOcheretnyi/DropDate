@@ -1,6 +1,6 @@
 "use client";
 
-import type { TasteKind } from "../store/tasteStore";
+import type { TasteKind } from "../types";
 import { useTasteTournament } from "../hooks/useTasteTournament";
 
 const labels: Record<TasteKind, Record<string, string>> = {

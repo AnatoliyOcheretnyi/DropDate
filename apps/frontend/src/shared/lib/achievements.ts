@@ -117,9 +117,3 @@ export function getTierMeta(
 ): TierMeta | undefined {
   return LADDERS[listKey]?.[tier as AchievementTier];
 }
-
-export function getLadder(
-  listKey: AchievementListKey
-): Record<AchievementTier, TierMeta> {
-  return LADDERS[listKey];
-}
