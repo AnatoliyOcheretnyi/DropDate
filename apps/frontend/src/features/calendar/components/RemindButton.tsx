@@ -29,11 +29,14 @@ export function RemindButton({
 }) {
   // Without a TMDB id there is nothing to put in a list.
   if (!event.tmdbId) return null;
+  const lists = reminder.listsOf(event);
+  // What is already out cannot be reminded of; a reminder set before can go.
+  if (event.status === "released" && !lists.includes("follow")) return null;
   return (
     <ReminderAction
       className="calendar-remind"
       title={event.title}
-      lists={reminder.listsOf(event)}
+      lists={lists}
       ready={reminder.canRemind}
       onClick={() => reminder.onRemind(event)}
     />
