@@ -139,7 +139,7 @@ func (f *premiereFake) count(value *int) int {
 }
 
 func film(id int, popularity float64, date string) DiscoverItem {
-	return DiscoverItem{TMDBID: id, MediaType: "movie", Title: "T" + strconv.Itoa(id), PosterURL: "p", Popularity: popularity, ReleaseDate: date}
+	return DiscoverItem{TMDBID: id, MediaType: "movie", Title: "Т" + strconv.Itoa(id), PosterURL: "p", Popularity: popularity, ReleaseDate: date}
 }
 
 func newPremiereService(t *testing.T, suggester SuggestionProvider) *Service {
@@ -252,21 +252,66 @@ func TestPremieresChooseFilmDatesAndSeasons(t *testing.T) {
 		}
 	}
 	encoded, _ := json.Marshal(items[0])
-	if want := `{"id":1,"mediaType":"movie","title":"T1","releaseDate":"2027-03-02","posterUrl":"p","backdropUrl":"","popularity":5}`; string(encoded) != want {
+	if want := `{"id":1,"mediaType":"movie","title":"Т1","releaseDate":"2027-03-02","posterUrl":"p","backdropUrl":"","popularity":5}`; string(encoded) != want {
 		t.Fatalf("json=%s", encoded)
 	}
 }
 
-func TestPremieresKeepTheMostPopularEightOfADay(t *testing.T) {
+func TestPremieresCacheEmptyDayAfterSelection(t *testing.T) {
+	adult := film(1, 100, testMonday)
+	adult.Adult = true
+	original := film(2, 6, testMonday)
+	original.ForeignOriginal = true
+	fake := &premiereFake{worldFilms: []DiscoverItem{adult, original}}
+	s := newPremiereService(t, fake)
+	for range 2 {
+		items, partial, err := weekOf(s, "movie")
+		if err != nil || partial || len(items) != 0 {
+			t.Fatalf("items=%v partial=%v err=%v", items, partial, err)
+		}
+	}
+	s.premieres.mu.Lock()
+	defer s.premieres.mu.Unlock()
+	entry := s.premieres.entries[premiereKey{"movie", testMonday}]
+	if entry == nil || len(entry.items) != 0 || fake.count(&fake.lists) != 2*premiereListPages {
+		t.Fatal("expected a cached empty week")
+	}
+}
+
+func TestPremiereSelection(t *testing.T) {
+	for _, genre := range []int{10763, 10764, 10766, 10767} {
+		item := film(1, 100, testMonday)
+		item.GenreIDs = []int{18, genre}
+		if len(premiereCandidates([]DiscoverItem{item}, map[int]bool{}, 1)) != 0 {
+			t.Errorf("accepted genre %d", genre)
+		}
+	}
+	for _, tc := range []struct {
+		title string
+		score float64
+		want  bool
+	}{
+		{"Unknown", 6, false}, {"Unknown", 9.99, false}, {"Unknown", 10, true},
+		{"Новобранець", 1, true}, {"Новобранець", 0.99, false},
+	} {
+		item := film(1, tc.score, testMonday)
+		item.Title = tc.title
+		if got := len(premiereCandidates([]DiscoverItem{item}, map[int]bool{}, 1)) == 1; got != tc.want {
+			t.Errorf("%s at %v accepted=%v", tc.title, tc.score, got)
+		}
+	}
+}
+
+func TestPremieresKeepTheMostPopularSixOfADay(t *testing.T) {
 	fake := &premiereFake{}
 	noPoster, noTitle := film(100, 99, testMonday), film(101, 98, testMonday)
 	noPoster.PosterURL, noTitle.Title = "", ""
-	fake.newSeries = []DiscoverItem{noPoster, noTitle, film(50, 4.5, testMonday), film(60, 50, "2027-03-03")}
+	fake.newSeries = []DiscoverItem{noPoster, noTitle, film(50, 5.5, testMonday), film(60, 50, "2027-03-03")}
 	for id := 1; id <= 10; id++ {
 		fake.worldFilms = append(fake.worldFilms, film(id, float64(id), testMonday))
 	}
 	items, _, err := weekOf(newPremiereService(t, fake), "all")
-	want := "10@03-01 9@03-01 8@03-01 7@03-01 6@03-01 5@03-01 50@03-01 4@03-01 60@03-03"
+	want := "10@03-01 9@03-01 8@03-01 7@03-01 6@03-01 50@03-01 60@03-03"
 	if got := describe(items); err != nil || got != want {
 		t.Fatalf("got %q err=%v, want %q", got, err, want)
 	}
@@ -285,7 +330,7 @@ func TestPremieresTolerateAndReportFailedChecks(t *testing.T) {
 	}
 	s := newPremiereService(t, many)
 	items, partial, err := weekOf(s, "tv")
-	if err != nil || !partial || len(items) != 8 {
+	if err != nil || !partial || len(items) != 6 {
 		t.Fatalf("items=%d partial=%v err=%v", len(items), partial, err)
 	}
 	s.premieres.mu.Lock()
@@ -419,7 +464,7 @@ func TestPremiereCacheIsBounded(t *testing.T) {
 
 func TestPremiereTitlesAreTranslatedAfterTheBuild(t *testing.T) {
 	fake := &premiereFake{
-		worldFilms: []DiscoverItem{film(1, 2, testMonday), film(2, 1, testMonday)},
+		worldFilms: []DiscoverItem{film(1, 10, testMonday), film(2, 1, testMonday)},
 		pending:    []int{1},
 		// The first attempt is refused, the next one succeeds.
 		localize: func(call int, items []Suggestion) []Suggestion {
@@ -441,7 +486,7 @@ func TestPremiereTitlesAreTranslatedAfterTheBuild(t *testing.T) {
 			defer wg.Done()
 			for range 20 {
 				items, _, err := weekOf(s, "movie")
-				if err != nil || len(items) != 2 || items[1].Title != "T2" {
+				if err != nil || len(items) != 2 || items[1].Title != "Т2" {
 					t.Errorf("items=%+v err=%v", items, err)
 					return
 				}
@@ -459,7 +504,7 @@ func TestPremiereTitlesAreTranslatedAfterTheBuild(t *testing.T) {
 }
 
 func TestPremiereTitleAttemptsAreLimitedAndSpaced(t *testing.T) {
-	fake := &premiereFake{worldFilms: []DiscoverItem{film(1, 1, testMonday)}, pending: []int{1}}
+	fake := &premiereFake{worldFilms: []DiscoverItem{film(1, 10, testMonday)}, pending: []int{1}}
 	s := newPremiereService(t, fake)
 	interval := 10 * time.Millisecond
 	s.premieres.titleInterval, s.premieres.titleDelays = interval, []time.Duration{time.Millisecond}
@@ -524,7 +569,7 @@ func TestRunStopsPremiereBuilds(t *testing.T) {
 }
 
 func TestDiscoverItemsGainNoFields(t *testing.T) {
-	encoded, err := json.Marshal(DiscoverItem{TMDBID: 1, ReleaseDate: testMonday, BackdropURL: "b"})
+	encoded, err := json.Marshal(DiscoverItem{TMDBID: 1, ReleaseDate: testMonday, BackdropURL: "b", Adult: true, ForeignOriginal: true})
 	if err != nil || string(encoded) != `{"tmdbId":1,"title":"","mediaType":""}` {
 		t.Fatalf("%s %v", encoded, err)
 	}

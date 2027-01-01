@@ -27,7 +27,13 @@ const (
 	premiereRetry    = time.Minute
 	premiereMaxAge   = 24 * time.Hour
 
-	premieresPerDay          = 8
+	premieresPerDay = 6
+
+	// January 2027 had many untranslated results at 2–6. Require a clear
+	// margin above that range, while letting small Ukrainian releases through.
+	premiereMinPopularity             = 1.0
+	premiereUntranslatedMinPopularity = 10.0
+
 	premiereListPages        = 2
 	premiereLocalCandidates  = 40
 	premiereWorldCandidates  = 24
@@ -42,8 +48,8 @@ const (
 	premiereTitleTimeout  = 30 * time.Second
 )
 
-// Daily news, talk shows and soaps would push real new seasons out.
-var premiereDailyGenres = []int{10763, 10767, 10766}
+// News, reality (including wrestling), soap and talk shows.
+var premiereDailyGenres = []int{10763, 10764, 10766, 10767}
 
 // ErrPremieresUnavailable means that there is nothing to answer with and that
 // something could not be collected.
@@ -603,7 +609,19 @@ func premiereCandidates(items []DiscoverItem, seen map[int]bool, limit int) []Di
 		if len(out) >= limit {
 			break
 		}
-		if item.Title == "" || item.PosterURL == "" || seen[item.TMDBID] {
+		if item.Title == "" || item.PosterURL == "" || seen[item.TMDBID] || item.Adult {
+			continue
+		}
+		if slices.ContainsFunc(item.GenreIDs, func(id int) bool {
+			return slices.Contains(premiereDailyGenres, id)
+		}) {
+			continue
+		}
+		minimum := premiereMinPopularity
+		if item.MachineTitle || item.ForeignOriginal || !tmdb.LikelyUkrainianTitle(item.Title) {
+			minimum = premiereUntranslatedMinPopularity
+		}
+		if item.Popularity < minimum {
 			continue
 		}
 		seen[item.TMDBID] = true
@@ -727,7 +745,7 @@ func (s *Service) moviePremieres(ctx context.Context, week premiereWeek, listFai
 // season search alone.
 func (s *Service) seriesPremieres(ctx context.Context, week premiereWeek, listFailed *atomic.Bool) ([]Premiere, premiereLosses) {
 	lists := s.premiereLists(ctx, listFailed,
-		DiscoverParams{MediaType: "tv", ReleaseDateGTE: week.first, ReleaseDateLTE: week.last},
+		DiscoverParams{MediaType: "tv", ReleaseDateGTE: week.first, ReleaseDateLTE: week.last, WithoutGenres: premiereDailyGenres},
 		DiscoverParams{MediaType: "tv", AirDateGTE: week.first, AirDateLTE: week.last, WithoutGenres: premiereDailyGenres},
 	)
 	var items []Premiere

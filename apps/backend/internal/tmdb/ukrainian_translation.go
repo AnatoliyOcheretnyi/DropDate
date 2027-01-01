@@ -134,6 +134,11 @@ func (c *Client) EnableUkrainianTranslation(apiKey, model string, logger *log.Lo
 	return nil
 }
 
+// LikelyUkrainianTitle estimates localization when discover omits translation records.
+func LikelyUkrainianTitle(value string) bool {
+	return hasCyrillic(value) && !looksRussian(value) && !unsupportedScript(value)
+}
+
 func hasCyrillic(value string) bool {
 	cyrillic, other := 0, 0
 	for _, r := range value {
@@ -183,7 +188,7 @@ func nativeUkrainian(m map[string]any, field string) bool {
 		}
 	}
 	value := text(m, field)
-	if !hasCyrillic(value) || looksRussian(value) || unsupportedScript(value) {
+	if !LikelyUkrainianTitle(value) {
 		return false
 	}
 	if field == "title" || field == "name" {
