@@ -707,6 +707,7 @@
   z-index: 1;
   display: grid;
   grid-template-columns: minmax(280px, 0.82fr) minmax(380px, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   animation: auth-card-in 0.2s ease-out;
 }
 
@@ -808,11 +809,13 @@
 
 .auth-header h2 {
   margin: 0.4rem 0 0;
+  overflow-wrap: anywhere;
   font-family: var(--font-display), var(--font-body), sans-serif;
   font-size: 1.8rem;
 }
 
 .auth-close {
+  flex: none;
   width: 44px;
   height: 44px;
   padding: 0;
@@ -837,8 +840,8 @@
   min-height: 44px;
   border: none;
   background: transparent;
-  color: var(--text-dim);
-  padding: 0.55rem 0.8rem;
+  color: var(--text-muted);
+  padding: 0.55rem 0.25rem;
   border-radius: 0.75rem;
   font-size: 0.86rem;
   font-weight: 700;
@@ -854,6 +857,12 @@
   display: flex;
   flex-direction: column;
   gap: 0.9rem;
+}
+
+.auth-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
 }
 
 .auth-form label {
@@ -874,6 +883,11 @@
   padding: 0.7rem 0.85rem;
 }
 
+.auth-form input::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
+}
+
 .auth-form input:focus {
   border-color: rgba(115, 240, 193, 0.45);
 }
@@ -885,17 +899,20 @@
 
 .auth-password-field input {
   flex: 1;
-  padding-right: 5.25rem;
+  min-width: 0;
+  padding-right: 6rem;
 }
 
 .auth-password-toggle {
   position: absolute;
   top: 50%;
-  right: 0.5rem;
+  right: 0.25rem;
+  min-width: 44px;
+  min-height: 44px;
   transform: translateY(-50%);
   border: none;
   background: transparent;
-  color: var(--text-dim);
+  color: var(--text-muted);
   font-size: 0.75rem;
   font-weight: 600;
   cursor: pointer;
@@ -917,7 +934,62 @@
   display: grid;
   gap: 0.25rem;
   font-size: 0.75rem;
-  color: var(--text-dim);
+  color: var(--text-muted);
+}
+
+.auth-helper ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.2rem;
+}
+
+.auth-helper li {
+  display: flex;
+  gap: 0.45rem;
+}
+
+.auth-helper li > span:first-child {
+  width: 1em;
+  flex: none;
+  text-align: center;
+}
+
+.auth-helper li.met {
+  color: var(--accent-strong);
+}
+
+/* Focused by the program only, so that a screen reader starts here. */
+.auth-card:focus-visible {
+  outline: none;
+}
+
+.auth-notice {
+  margin: 0;
+  color: var(--accent-strong);
+  font-size: 0.9rem;
+}
+
+.auth-legal {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: 1.25rem;
+}
+
+.auth-legal a {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  text-decoration: underline;
+}
+
+.auth-address {
+  color: var(--text);
+  overflow-wrap: anywhere;
 }
 
 .auth-error {
@@ -941,7 +1013,8 @@
   cursor: pointer;
 }
 
-.auth-submit:disabled {
+.auth-submit:disabled,
+.auth-submit[aria-disabled="true"] {
   opacity: 0.6;
   cursor: wait;
 }
@@ -1039,8 +1112,9 @@
   padding: 3rem 1.5rem;
 }
 
+/* 92vw is wider than the page's content box on a phone and sits off centre. */
 .verify-card {
-  width: min(520px, 92vw);
+  width: min(520px, calc(100vw - 3rem));
   background: rgba(12, 22, 24, 0.9);
   border-radius: 24px;
   border: 1px solid rgba(255, 255, 255, 0.12);
@@ -1087,13 +1161,16 @@
 
 .verify-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.6rem;
   margin-top: 0.6rem;
 }
 
 .verify-actions .auth-submit,
 .verify-actions .auth-secondary {
-  flex: 1;
+  flex: 1 1 9rem;
+  display: grid;
+  place-items: center;
   text-align: center;
   text-decoration: none;
 }
@@ -1109,20 +1186,10 @@
   gap: 0.45rem;
 }
 
-/* 92vw is wider than the page's content box on a phone and sits off centre. */
-.reset-card {
-  width: min(520px, calc(100vw - 3rem));
-}
-
 /* The toggle reads «Показати пароль»: keep typed dots out from under it. */
 .reset-card .auth-password-field input {
   min-width: 0;
   padding-right: 8.5rem;
-}
-
-.reset-card .verify-actions > a {
-  display: grid;
-  place-items: center;
 }
 
 @keyframes verify-shimmer {
@@ -1710,32 +1777,22 @@
     margin: 0;
     max-height: calc(100dvh - 0.5rem);
     overflow: hidden;
-    grid-template-columns: 1fr;
+    display: flex;
+    flex-direction: column;
     border-radius: 1.5rem 1.5rem 0 0;
   }
 
+  /* The heading of the form says why; the decoration would push it off. */
   .auth-brand-panel {
-    min-height: 150px;
-    padding: 1.25rem;
-  }
-
-  .auth-brand-panel h2 {
-    max-width: 16ch;
-    font-size: 1.8rem;
-  }
-
-  .auth-brand-panel p:last-child,
-  .auth-brand-points {
     display: none;
-  }
-
-  .auth-brand-mark {
-    width: 44px;
-    height: 44px;
   }
 
   .auth-panel {
     padding: 1.25rem;
+  }
+
+  .auth-header h2 {
+    font-size: 1.4rem;
   }
 
   .auth-verify-actions {

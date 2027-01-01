@@ -416,7 +416,11 @@ export function Header({
           </button>
         )}
       </nav>
-      <AuthModal isOpen={isAuthOpen} onClose={() => setIsAuthOpen(false)} />
+      <AuthModal
+        isOpen={isAuthOpen}
+        initialMode="login"
+        onClose={() => setIsAuthOpen(false)}
+      />
     </header>
   );
 }

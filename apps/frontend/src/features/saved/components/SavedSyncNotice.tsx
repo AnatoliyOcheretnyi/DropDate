@@ -99,7 +99,11 @@ export function SavedSyncNotice() {
           </button>
         )}
       </aside>
-      <AuthModal isOpen={loginOpen} onClose={() => setLoginOpen(false)} />
+      <AuthModal
+        isOpen={loginOpen}
+        initialMode="login"
+        onClose={() => setLoginOpen(false)}
+      />
     </>
   );
 }
