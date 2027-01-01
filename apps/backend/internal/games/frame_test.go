@@ -225,6 +225,14 @@ func TestFrameFilmList(t *testing.T) {
 	}
 	seen := map[int]bool{}
 	for _, film := range frameFilms {
+		switch film.id {
+		case 77338, 86837, 219:
+			t.Errorf("unsearchable film %d", film.id)
+		case 408:
+			if film.year != 1938 {
+				t.Errorf("408 year = %d", film.year)
+			}
+		}
 		if film.id <= 0 || seen[film.id] || film.year < 1895 || film.year > 2026 {
 			t.Fatalf("bad entry %+v", film)
 		}
