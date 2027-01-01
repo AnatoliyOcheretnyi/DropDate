@@ -13,6 +13,8 @@ import (
 const (
 	defaultCacheTTL = 30 * time.Minute
 	cacheVersion    = "v2"
+	// maxUpcomingLimit bounds the limit of Upcoming. Mobile asks for 60.
+	maxUpcomingLimit = 80
 )
 
 // Info описує наступний реліз фільму або серіалу.
@@ -34,6 +36,8 @@ type Suggestion struct {
 	Year        string           `json:"year,omitempty"`
 	PosterURL   string           `json:"posterUrl,omitempty"`
 	Translation *TranslationInfo `json:"translation,omitempty"`
+	// ReleaseDate (YYYY-MM-DD) is set only in "coming soon" lists.
+	ReleaseDate string `json:"releaseDate,omitempty"`
 }
 
 type SearchResults struct {
@@ -149,6 +153,10 @@ type Service struct {
 	cache    map[string]cacheEntry
 	cacheMu  sync.RWMutex
 	cacheTTL time.Duration
+
+	slotsOnce sync.Once
+	slots     chan struct{}
+	home      homeUpcomingCache
 }
 
 // LocalizeTitles resolves current display names for persisted list snapshots.
@@ -508,19 +516,49 @@ func (s *Service) TopRated(ctx context.Context, mediaType string, limit int) ([]
 	return s.topRated.TopRated(ctx, mediaType, limit)
 }
 
-// Upcoming повертає найближчі релізи за типом.
+// Upcoming повертає найближчі релізи за типом, впорядковані за датою.
 func (s *Service) Upcoming(ctx context.Context, mediaType string, limit int) ([]Suggestion, error) {
+	limit = clampUpcomingLimit(limit)
+	health := &buildHealth{}
+	out, err := s.upcomingList(ctx, mediaType, limit, health, nil)
+	if err != nil {
+		return nil, err
+	}
+	// An empty list because nothing could be checked is a failure, not a result.
+	calls := health.detailCalls.Load()
+	if len(out) == 0 && (ctx.Err() != nil || calls > 0 && health.detailFailures.Load() == calls) {
+		return nil, ErrUpcomingIncomplete
+	}
+	if len(out) < limit && (ctx.Err() != nil || health.degraded(len(out))) {
+		return out, ErrUpcomingIncomplete
+	}
+	return out, nil
+}
+
+// clampUpcomingLimit bounds the limit, which comes from the request and sizes
+// the result.
+func clampUpcomingLimit(limit int) int {
+	if limit <= 0 {
+		return 18
+	}
+	return min(limit, maxUpcomingLimit)
+}
+
+func (s *Service) upcomingList(
+	ctx context.Context,
+	mediaType string,
+	limit int,
+	health *buildHealth,
+	publish func([]Suggestion),
+) ([]Suggestion, error) {
 	if s.upcoming == nil {
 		return []Suggestion{}, nil
 	}
-	if limit <= 0 {
-		limit = 18
-	}
-	listLimit := limit * 4
-	if listLimit > 80 {
-		listLimit = 80
-	}
-	results, err := s.upcoming.Upcoming(ctx, mediaType, listLimit)
+	limit = clampUpcomingLimit(limit)
+	listLimit := min(limit*4, maxUpcomingLimit)
+	results, err := limited(ctx, s, func() ([]Suggestion, error) {
+		return s.upcoming.Upcoming(ctx, mediaType, listLimit)
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -531,198 +569,23 @@ func (s *Service) Upcoming(ctx context.Context, mediaType string, limit int) ([]
 		return results, nil
 	}
 
-	out := make([]Suggestion, 0, limit)
-	now := time.Now()
-	startToday := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
-	for _, item := range results {
-		if len(out) >= limit {
-			break
-		}
-		details, err := s.details.Details(ctx, item.ID, mediaType)
-		if err != nil {
-			continue
-		}
-		dateSource := ""
-		if mediaType == "movie" {
-			dateSource = details.ReleaseDate
-		} else {
-			// For TV, prefer next episode date (upcoming season start), fallback to first air date.
-			dateSource = details.NextAirDate
-			if dateSource == "" {
-				dateSource = details.FirstAirDate
-			}
+	startToday := startOfToday()
+	out := s.collectByDetails(ctx, make([]Suggestion, 0, limit), results, mediaType, limit, health, publish,
+		func(item Suggestion, details Details) (Suggestion, bool) {
 			// Exclude shows where the new season has already started.
-			if details.LastEpisodeSeason > 0 && details.NextEpisodeSeason > 0 {
-				if details.NextEpisodeSeason == details.LastEpisodeSeason {
-					continue
-				}
+			if mediaType != "movie" && details.LastEpisodeSeason > 0 &&
+				details.NextEpisodeSeason == details.LastEpisodeSeason {
+				return item, false
 			}
-		}
-		if dateSource == "" {
-			// Keep if release date missing to avoid empty upcoming lists.
-			out = append(out, item)
-			continue
-		}
-		parsed, err := time.Parse("2006-01-02", dateSource)
-		if err != nil {
-			out = append(out, item)
-			continue
-		}
-		if !parsed.Before(startToday) {
-			out = append(out, item)
-		}
-	}
-	return out, nil
-}
-
-// HomeUpcoming returns a curated "coming soon" feed for the homepage. Unlike
-// raw TMDB upcoming endpoints, it intentionally mixes several origin-country
-// buckets so the rail is not dominated by one market.
-func (s *Service) HomeUpcoming(ctx context.Context, limit int) ([]Suggestion, []Suggestion, error) {
-	limit = clampHomeUpcomingLimit(limit)
-	if s.discover == nil {
-		movies, err := s.Upcoming(ctx, "movie", limit)
-		if err != nil {
-			return nil, nil, err
-		}
-		series, err := s.Upcoming(ctx, "tv", limit)
-		if err != nil {
-			return nil, nil, err
-		}
-		return movies, series, nil
-	}
-
-	now := time.Now().UTC()
-	windowStart := now.Format(time.DateOnly)
-	windowEnd := now.AddDate(1, 0, 0).Format(time.DateOnly)
-
-	movieBuckets := s.fetchUpcomingBuckets(ctx, []DiscoverParams{
-		{MediaType: "movie", ReleaseDateGTE: windowStart, ReleaseDateLTE: windowEnd, SortBy: "popularity.desc", VoteCountGTE: 10, VoteAverageGTE: 4.8},
-		{MediaType: "movie", WithOriginCountry: []string{"US"}, ReleaseDateGTE: windowStart, ReleaseDateLTE: windowEnd, SortBy: "popularity.desc", VoteCountGTE: 120, VoteAverageGTE: 5.8},
-		{MediaType: "movie", WithOriginCountry: []string{"GB"}, ReleaseDateGTE: windowStart, ReleaseDateLTE: windowEnd, SortBy: "popularity.desc", VoteCountGTE: 50, VoteAverageGTE: 5.8},
-		{MediaType: "movie", WithOriginCountry: []string{"JP"}, ReleaseDateGTE: windowStart, ReleaseDateLTE: windowEnd, SortBy: "popularity.desc", VoteCountGTE: 25, VoteAverageGTE: 5.5},
-		{MediaType: "movie", WithOriginCountry: []string{"KR"}, ReleaseDateGTE: windowStart, ReleaseDateLTE: windowEnd, SortBy: "popularity.desc", VoteCountGTE: 25, VoteAverageGTE: 5.5},
-		{MediaType: "movie", WithOriginCountry: []string{"FR"}, ReleaseDateGTE: windowStart, ReleaseDateLTE: windowEnd, SortBy: "popularity.desc", VoteCountGTE: 20, VoteAverageGTE: 5.4},
-		{MediaType: "movie", WithOriginCountry: []string{"ES"}, ReleaseDateGTE: windowStart, ReleaseDateLTE: windowEnd, SortBy: "popularity.desc", VoteCountGTE: 18, VoteAverageGTE: 5.4},
-		{MediaType: "movie", WithOriginCountry: []string{"IN"}, ReleaseDateGTE: windowStart, ReleaseDateLTE: windowEnd, SortBy: "popularity.desc", VoteCountGTE: 25, VoteAverageGTE: 5.3},
-	}, limit)
-	seriesBuckets := s.fetchUpcomingBuckets(ctx, []DiscoverParams{
-		{MediaType: "tv", ReleaseDateGTE: windowStart, ReleaseDateLTE: windowEnd, SortBy: "popularity.desc", VoteCountGTE: 8, VoteAverageGTE: 4.8},
-		{MediaType: "tv", WithOriginCountry: []string{"US"}, ReleaseDateGTE: windowStart, ReleaseDateLTE: windowEnd, SortBy: "popularity.desc", VoteCountGTE: 80, VoteAverageGTE: 5.8},
-		{MediaType: "tv", WithOriginCountry: []string{"GB"}, ReleaseDateGTE: windowStart, ReleaseDateLTE: windowEnd, SortBy: "popularity.desc", VoteCountGTE: 35, VoteAverageGTE: 5.6},
-		{MediaType: "tv", WithOriginCountry: []string{"JP"}, ReleaseDateGTE: windowStart, ReleaseDateLTE: windowEnd, SortBy: "popularity.desc", VoteCountGTE: 15, VoteAverageGTE: 5.3},
-		{MediaType: "tv", WithOriginCountry: []string{"KR"}, ReleaseDateGTE: windowStart, ReleaseDateLTE: windowEnd, SortBy: "popularity.desc", VoteCountGTE: 15, VoteAverageGTE: 5.3},
-	}, limit)
-
-	movies := interleaveDiscoverBuckets(movieBuckets, limit)
-	seriesLimit := limit
-	if seriesLimit > 8 {
-		seriesLimit = 8
-	}
-	series := interleaveDiscoverBuckets(seriesBuckets, seriesLimit)
-
-	if len(movies) < limit && s.upcoming != nil {
-		fallback, err := s.Upcoming(ctx, "movie", limit)
-		if err == nil {
-			movies = mergeSuggestionsUnique(movies, fallback, limit)
-		}
-	}
-	if len(series) < seriesLimit && s.upcoming != nil {
-		fallback, err := s.Upcoming(ctx, "tv", seriesLimit)
-		if err == nil {
-			series = mergeSuggestionsUnique(series, fallback, seriesLimit)
-		}
-	}
-	if len(movies) < limit {
-		movies = s.supplementFutureSuggestions(ctx, movies, "movie", limit)
-	}
-	if len(series) < seriesLimit {
-		series = s.supplementFutureSuggestions(ctx, series, "tv", seriesLimit)
-	}
-
-	return movies, series, nil
-}
-
-func (s *Service) supplementFutureSuggestions(
-	ctx context.Context,
-	base []Suggestion,
-	mediaType string,
-	limit int,
-) []Suggestion {
-	if len(base) >= limit || s.details == nil {
-		return base
-	}
-
-	candidates := make([]Suggestion, 0, limit*6)
-	nowUTC := time.Now().UTC()
-	windowStart := nowUTC.Format(time.DateOnly)
-	windowEnd := nowUTC.AddDate(1, 0, 0).Format(time.DateOnly)
-
-	if s.discover != nil {
-		for page := 1; page <= 3 && len(candidates) < limit*4; page++ {
-			items, err := s.discover.Discover(ctx, DiscoverParams{
-				MediaType:      mediaType,
-				ReleaseDateGTE: windowStart,
-				ReleaseDateLTE: windowEnd,
-				SortBy:         "popularity.desc",
-				VoteCountGTE:   0,
-				VoteAverageGTE: 0,
-				Page:           page,
-			})
-			if err != nil {
-				continue
+			item.ReleaseDate = titleDate(details, mediaType)
+			if item.ReleaseDate == "" {
+				// Keep if release date missing to avoid empty upcoming lists.
+				return item, true
 			}
-			for _, item := range items {
-				candidates = append(candidates, Suggestion{
-					ID:        item.TMDBID,
-					Title:     item.Title,
-					MediaType: item.MediaType,
-					Year:      item.Year,
-					PosterURL: item.PosterURL,
-				})
-			}
-		}
-	}
-
-	if s.popular != nil {
-		if items, err := s.popular.Popular(ctx, mediaType, limit*3); err == nil {
-			candidates = append(candidates, items...)
-		}
-	}
-	if len(candidates) < limit*5 && s.topRated != nil {
-		if items, err := s.topRated.TopRated(ctx, mediaType, limit*3); err == nil {
-			candidates = append(candidates, items...)
-		}
-	}
-
-	out := append([]Suggestion(nil), base...)
-	seen := make(map[string]bool, len(out))
-	for _, item := range out {
-		seen[fmt.Sprintf("%s:%d", item.MediaType, item.ID)] = true
-	}
-
-	now := time.Now()
-	startToday := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
-	for _, item := range candidates {
-		if len(out) >= limit {
-			break
-		}
-		key := fmt.Sprintf("%s:%d", item.MediaType, item.ID)
-		if seen[key] {
-			continue
-		}
-		details, err := s.details.Details(ctx, item.ID, mediaType)
-		if err != nil {
-			continue
-		}
-		if !isFutureTitle(details, mediaType, startToday) {
-			continue
-		}
-		seen[key] = true
-		out = append(out, item)
-	}
-
-	return out
+			parsed, err := time.Parse(time.DateOnly, item.ReleaseDate)
+			return item, err == nil && !parsed.Before(startToday)
+		})
+	return sortByReleaseDate(out), nil
 }
 
 func isFutureTitle(details Details, mediaType string, startToday time.Time) bool {
@@ -748,7 +611,14 @@ func isFutureTitle(details Details, mediaType string, startToday time.Time) bool
 	return !parsed.Before(startToday)
 }
 
-func (s *Service) fetchUpcomingBuckets(ctx context.Context, params []DiscoverParams, limit int) [][]DiscoverItem {
+// fetchUpcomingBuckets reports every finished bucket to observe, one call at a
+// time: the buckets collected so far, or the error.
+func (s *Service) fetchUpcomingBuckets(
+	ctx context.Context,
+	params []DiscoverParams,
+	limit int,
+	observe ...func([][]DiscoverItem, error),
+) [][]DiscoverItem {
 	// Preserve country ordering while limiting concurrent upstream requests.
 	buckets := make([][]DiscoverItem, len(params))
 	perBucket := limit
@@ -761,7 +631,10 @@ func (s *Service) fetchUpcomingBuckets(ctx context.Context, params []DiscoverPar
 	}
 	close(jobs)
 	var wg sync.WaitGroup
-	for worker := 0; worker < min(4, len(params)); worker++ {
+	var mu sync.Mutex
+	// Three for movies and three for series leave room in upstreamSlots for the
+	// two plain upcoming lists that are read at the same time.
+	for worker := 0; worker < min(3, len(params)); worker++ {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
@@ -769,14 +642,20 @@ func (s *Service) fetchUpcomingBuckets(ctx context.Context, params []DiscoverPar
 				if ctx.Err() != nil {
 					return
 				}
-				items, err := s.discover.Discover(ctx, params[i])
-				if err != nil {
-					continue
-				}
+				items, err := limited(ctx, s, func() ([]DiscoverItem, error) {
+					return s.discover.Discover(ctx, params[i])
+				})
 				if len(items) > perBucket {
 					items = items[:perBucket]
 				}
-				buckets[i] = items
+				mu.Lock()
+				if err == nil {
+					buckets[i] = items
+				}
+				for _, report := range observe {
+					report(buckets, err)
+				}
+				mu.Unlock()
 			}
 		}()
 	}

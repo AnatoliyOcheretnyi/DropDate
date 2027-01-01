@@ -37,6 +37,7 @@ import (
 
 type App struct {
 	atlas                 *atlas.Service
+	releases              *release.Service
 	server                *http.Server
 	notifier              *notifications.ReleaseNotifier
 	akinatorBuilder       *akinator.Builder
@@ -265,6 +266,7 @@ func New(cfg Config, logger *log.Logger) (*App, error) {
 
 	return &App{
 		atlas:                 atlasService,
+		releases:              releaseService,
 		server:                server,
 		notifier:              notifier,
 		akinatorBuilder:       akinatorBuilder,
@@ -281,6 +283,7 @@ func (a *App) Run(ctx context.Context) error {
 	defer a.closeResources()
 
 	group, ctx := errgroup.WithContext(ctx)
+	group.Go(func() error { a.releases.Run(ctx); return nil })
 	if a.atlas != nil {
 		group.Go(func() error { a.atlas.Run(ctx); return nil })
 	}
