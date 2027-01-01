@@ -4,6 +4,9 @@ import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { requestApi } from "../../../src/shared/api/http";
+import { useAuth } from "../../../src/shared/state/auth";
+import { AuthModal } from "../../../src/widgets/AuthModal";
+import { authCopy } from "../../../src/widgets/authCopy";
 import { copy } from "../../../src/shared/lib/strings";
 
 type VerifyState = "idle" | "loading" | "success" | "error";
@@ -15,7 +18,21 @@ function VerifyEmailClient() {
   const [state, setState] = useState<VerifyState>("idle");
   const [message, setMessage] = useState<string | null>(null);
   const hasRun = useRef(false);
-  const redirectTimeout = useRef<number | null>(null);
+  const [isAuthOpen, setIsAuthOpen] = useState(false);
+  const signInRef = useRef<HTMLButtonElement>(null);
+  const [askedToSignIn, setAskedToSignIn] = useState(false);
+  const { user } = useAuth();
+
+  const openSignIn = useCallback(() => {
+    setAskedToSignIn(true);
+    setIsAuthOpen(true);
+  }, []);
+
+  // Confirming does not sign in. Once the person has, show them their list. A
+  // session that was there before must not hide what became of the link.
+  useEffect(() => {
+    if (user && askedToSignIn) router.replace("/saved");
+  }, [user, askedToSignIn, router]);
 
   const resolveErrorMessage = useCallback((payload: any) => {
     switch (payload?.code) {
@@ -27,7 +44,7 @@ function VerifyEmailClient() {
       case "token_expired":
         return copy.auth.verifyErrorExpired;
       default:
-        return payload?.error || copy.auth.verifyErrorText;
+        return authCopy.verifyUnavailable;
     }
   }, []);
 
@@ -43,7 +60,7 @@ function VerifyEmailClient() {
     }
     setState("loading");
     try {
-      const response = await requestApi<{ message?: string; code?: string; error?: string }>({
+      const response = await requestApi<{ code?: string }>({
         url: "/api/auth/verify",
         wake: "once",
         method: "GET",
@@ -55,15 +72,13 @@ function VerifyEmailClient() {
         return;
       }
       setState("success");
-      setMessage(response.payload?.message || copy.auth.verifySuccessText);
-      redirectTimeout.current = window.setTimeout(() => {
-        router.replace("/");
-      }, 1400);
+      setMessage(authCopy.verifiedText);
+      openSignIn();
     } catch {
       setState("error");
-      setMessage(copy.auth.verifyErrorText);
+      setMessage(authCopy.verifyUnavailable);
     }
-  }, [resolveErrorMessage, router, token]);
+  }, [openSignIn, resolveErrorMessage, token]);
 
   useEffect(() => {
     if (!token) {
@@ -72,11 +87,6 @@ function VerifyEmailClient() {
       return;
     }
     runVerification();
-    return () => {
-      if (redirectTimeout.current !== null) {
-        window.clearTimeout(redirectTimeout.current);
-      }
-    };
   }, [runVerification, token]);
 
   return (
@@ -118,11 +128,27 @@ function VerifyEmailClient() {
           <Link href="/" className="auth-secondary">
             {copy.auth.verifyBackHome}
           </Link>
-          <Link href="/saved" className="auth-submit">
-            {copy.auth.verifyBackLogin}
-          </Link>
+          {state !== "loading" ? (
+            <button
+              ref={signInRef}
+              type="button"
+              className="auth-submit"
+              onClick={openSignIn}
+            >
+              {state === "success" ? copy.auth.signIn : copy.auth.verifyBackLogin}
+            </button>
+          ) : null}
         </div>
       </div>
+      <AuthModal
+        isOpen={isAuthOpen}
+        initialMode="login"
+        notice={state === "success" ? authCopy.verifiedNotice : undefined}
+        onClose={() => {
+          setIsAuthOpen(false);
+          signInRef.current?.focus();
+        }}
+      />
     </div>
   );
 }
