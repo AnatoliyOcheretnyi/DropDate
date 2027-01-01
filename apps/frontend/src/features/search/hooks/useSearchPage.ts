@@ -8,7 +8,7 @@ import {
   useState,
 } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { ReleaseInfo, Suggestion } from "../../../shared/lib/release";
 import type { ListType } from "../../../shared/types/releases";
 import { webQueryKeys } from "../../../shared/api/queryKeys";
@@ -20,6 +20,7 @@ import { fetchSearchResults } from "../api/searchApi";
 
 export function useSearchPage() {
   const router = useRouter();
+  const pathname = usePathname();
   const searchParams = useSearchParams();
   const [title, setTitle] = useState("");
   const [filter, setFilter] = useState<SearchFilter>("all");
@@ -42,7 +43,10 @@ export function useSearchPage() {
     handleClearSelection
   );
 
-  const currentQuery = (searchParams.get("query") || "").trim();
+  const currentQuery =
+    searchParams.get("query")?.trim() ||
+    (pathname === "/search" && searchParams.get("q")?.trim()) ||
+    "";
 
   const searchQuery = useInfiniteQuery({
     queryKey: webQueryKeys.search(currentQuery),

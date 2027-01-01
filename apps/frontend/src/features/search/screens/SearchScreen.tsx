@@ -1,6 +1,10 @@
 "use client";
 
 import { Suspense, useMemo, useState } from "react";
+import Link from "next/link";
+import { useQuery } from "@tanstack/react-query";
+import { backendFetch } from "../../../shared/api/backendFetch";
+import type { Suggestion } from "../../../shared/lib/release";
 import { AppPageShell } from "../../../widgets/AppPageShell";
 import { SearchResultsGrid } from "../../../widgets/SearchResultsGrid";
 import { copy } from "../../../shared/lib/strings";
@@ -41,8 +45,21 @@ export function SearchScreen() {
     suggestions,
     title,
     totalPages,
-    totalResults,
   } = useSearchPage();
+  const popular = useQuery({
+    queryKey: ["home-chart", "popular"],
+    enabled: !currentQuery,
+    staleTime: 10 * 60_000,
+    retry: 1,
+    queryFn: async ({ signal }) => {
+      const response = await backendFetch("/api/popular?limit=10", { signal });
+      if (!response.ok) throw new Error("Чарт тимчасово недоступний");
+      const data = (await response.json()) as { movies: Suggestion[] };
+      return { items: data.movies, period: "popular" as const };
+    },
+  });
+  const noMatches = currentQuery && !isLoading && !error &&
+    !allResults.length && !people.length && !personTitles.length;
   const sortedResults = useMemo(() => {
     if (sort === "relevance") {
       return filteredResults;
@@ -125,6 +142,34 @@ export function SearchScreen() {
           </form>
         </section>
 
+        {(!currentQuery || noMatches) && (
+          <section className="search-paths">
+            {noMatches && (
+              <p role="status">
+                Нічого не знайшли. Перевір написання назви або спробуй описати сюжет.
+              </p>
+            )}
+            <Link href="/mood">За настроєм</Link>
+            <Link href={currentQuery ? `/vibe?q=${encodeURIComponent(currentQuery)}` : "/vibe"}>
+              Описати словами
+            </Link>
+          </section>
+        )}
+
+        {!currentQuery && (
+          <SearchResultsGrid
+            title="Популярне зараз"
+            items={popular.data?.items.slice(0, 10) ?? []}
+            isLoading={popular.isLoading}
+            getListTypes={getListTypes}
+            onSelect={handleSelect}
+            onChangeLists={handleResultListChange}
+            showEmpty
+            emptyLabel="Популярні назви зараз недоступні. Спробуй пошук за назвою."
+          />
+        )}
+
+        {allResults.length > 0 && (
         <div className="search-toolbar">
           <div className="search-filters" aria-label="Тип контенту">
             <button
@@ -167,6 +212,8 @@ export function SearchScreen() {
           </label>
         </div>
 
+        )}
+
         {error ? <div className="search-state search-state--error">{error}</div> : null}
 
         <SearchPeopleStrip people={people} />
@@ -189,12 +236,8 @@ export function SearchScreen() {
           getListTypes={getListTypes}
           onChangeLists={handleResultListChange}
           title={copy.sections.searchResults}
-          emptyLabel={
-            currentQuery
-              ? "Нічого не знайшли. Перевір назву або зміни тип контенту."
-              : "Введи назву фільму або серіалу, щоб почати пошук."
-          }
-          showEmpty
+          emptyLabel="За цим фільтром нічого немає. Вибери інший тип контенту."
+          showEmpty={allResults.length > 0}
         />
 
         {page < totalPages && (

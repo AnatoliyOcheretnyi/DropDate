@@ -1,5 +1,38 @@
 .page--search {
   gap: 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+.search-paths {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  color: #fff;
+}
+
+.search-paths p {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.search-paths a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 1rem;
+  border-radius: 1rem;
+  background: #183741;
+  color: #fff;
+}
+
+@media (max-width: 420px) {
+  .search-sort {
+    flex-wrap: wrap;
+  }
+
+  .search-sort select {
+    max-width: 100%;
+  }
 }
 
 .search-hero {
@@ -200,6 +233,12 @@
 .page--search .grid-head h3 {
   font-family: var(--font-display), var(--font-body), sans-serif;
   font-size: 1.35rem;
+}
+
+.page--search .poster-grid .poster-card {
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
 }
 
 .page--search .poster-grid {
