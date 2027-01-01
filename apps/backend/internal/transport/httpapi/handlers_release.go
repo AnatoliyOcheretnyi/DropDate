@@ -622,6 +622,8 @@ func (s *Server) detailsHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	details = s.releases.InCinemas(r.Context(), details)
+
 	recommendations, err := s.releases.Recommendations(r.Context(), tmdbID, mediaType, 12)
 	if err != nil {
 		s.logger.Printf("recommendations failed: %v", err)
@@ -682,6 +684,8 @@ func (s *Server) bulkNextReleaseHandler(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
+	var ids []int
+	var found []*release.Info
 	for _, item := range payload.Items {
 		entry := bulkNextReleaseResult{ClientID: item.ClientID}
 		title := strings.TrimSpace(item.Title)
@@ -705,7 +709,7 @@ func (s *Server) bulkNextReleaseHandler(w http.ResponseWriter, r *http.Request) 
 			}
 		}
 
-		info, err := s.releases.NextRelease(r.Context(), lookupTitle, hint)
+		info, err := s.releases.GeneralRelease(r.Context(), lookupTitle, hint)
 		if err != nil {
 			if errors.Is(err, release.ErrNotFound) {
 				entry.Error = "not found"
@@ -715,10 +719,15 @@ func (s *Server) bulkNextReleaseHandler(w http.ResponseWriter, r *http.Request) 
 		} else {
 			copyInfo := info
 			entry.Info = &copyInfo
+			if hint != nil {
+				ids, found = append(ids, hint.TMDBID), append(found, entry.Info)
+			}
 		}
 
 		results = append(results, entry)
 	}
+
+	s.releases.InCinemasAll(r.Context(), ids, found)
 
 	writeJSON(w, http.StatusOK, map[string]any{"results": results})
 }

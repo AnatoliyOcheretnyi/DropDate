@@ -194,3 +194,72 @@ func TestApplySavedDetails(t *testing.T) {
 		}
 	}
 }
+
+// datedInUkraine also knows when Ukrainian cinemas open the film.
+type datedInUkraine struct {
+	savedDetails
+	local string
+	down  error
+}
+
+func (d datedInUkraine) UkrainianReleaseDate(context.Context, int) (string, error) {
+	return d.local, d.down
+}
+
+func TestSavedAndDetailsUseThePremiereDate(t *testing.T) {
+	day := func(offset int) string { return time.Now().UTC().AddDate(0, 0, offset).Format(time.DateOnly) }
+	general, local := day(30), day(31)
+	film := savedDetails{details: release.Details{ID: 1, Title: "Фільм", MediaType: "movie", ReleaseDate: general}}
+	for name, tc := range map[string]struct {
+		down error
+		want string
+	}{
+		"Ukrainian date": {nil, local},
+		"lookup fails":   {errors.New("down"), general},
+	} {
+		provider := datedInUkraine{film, local, tc.down}
+
+		recorder := &upsertRecorder{}
+		db := sql.OpenDB(recorder)
+		t.Cleanup(func() { db.Close() })
+		server := &Server{
+			auth:     savedAuth{},
+			saved:    saved.NewService(saved.NewStore(db)),
+			releases: release.NewService(nil, provider, nil),
+			logger:   log.New(io.Discard, "", 0),
+		}
+		request := httptest.NewRequest(http.MethodPost, "/saved", strings.NewReader(`{"tmdbId":1,"mediaType":"movie","title":"Фільм"}`))
+		request.Header.Set("Authorization", "Bearer test")
+		response := httptest.NewRecorder()
+		server.handleSavedUpsert(response, request)
+		if !strings.Contains(response.Body.String(), `"nextRelease":"`+tc.want+`T00:00:00Z"`) {
+			t.Errorf("%s, saved: %s", name, response.Body)
+		}
+
+		response = httptest.NewRecorder()
+		server.releases = release.NewService([]release.ReleaseProvider{byID{general}}, provider, nil)
+		server.bulkNextReleaseHandler(response, httptest.NewRequest(http.MethodPost, "/bulk-next-release",
+			strings.NewReader(`{"items":[{"clientId":"a","tmdbId":1,"mediaType":"movie"}]}`)))
+		if !strings.Contains(response.Body.String(), `"nextRelease":"`+tc.want+`T00:00:00Z"`) {
+			t.Errorf("%s, bulk: %d %s", name, response.Code, response.Body)
+		}
+
+		response = httptest.NewRecorder()
+		server.detailsHandler(response, httptest.NewRequest(http.MethodGet, "/details?tmdbId=1&mediaType=movie", nil))
+		if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), `"releaseDate":"`+tc.want+`"`) {
+			t.Errorf("%s, details: %d %s", name, response.Code, response.Body)
+		}
+	}
+}
+
+// byID knows the general date of the film.
+type byID struct{ general string }
+
+func (byID) Name() string { return "tmdb" }
+func (p byID) NextRelease(context.Context, string) (release.Info, error) {
+	date, err := time.Parse(time.DateOnly, p.general)
+	return release.Info{Type: "movie", NextRelease: date}, err
+}
+func (p byID) LookupByID(ctx context.Context, _ int, _ string) (release.Info, error) {
+	return p.NextRelease(ctx, "")
+}

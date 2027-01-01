@@ -718,7 +718,7 @@ func (s *Service) moviePremieres(ctx context.Context, week premiereWeek, listFai
 		}
 	} else {
 		dates, answered, failures = premiereChecks(ctx, s, candidates, func(id int) (string, error) {
-			return s.localDates.UkrainianReleaseDate(ctx, id)
+			return s.askUkrainianDate(ctx, id)
 		})
 	}
 

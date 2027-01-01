@@ -302,6 +302,9 @@ func (s *Server) handleSavedUpsert(w http.ResponseWriter, r *http.Request) {
 		detailsContext, cancelDetails := context.WithTimeout(r.Context(), 4*time.Second)
 		defer cancelDetails()
 		if details, detailsErr := s.releases.Details(detailsContext, payload.TMDBID, payload.MediaType); detailsErr == nil {
+			if input.NextRelease == nil {
+				details = s.releases.InCinemas(detailsContext, details)
+			}
 			input = applySavedDetails(input, details, input.NextRelease != nil, time.Now())
 			enrichContext, cancelEnrich := context.WithTimeout(context.WithoutCancel(r.Context()), 5*time.Second)
 			defer cancelEnrich()
