@@ -14,6 +14,7 @@ import { useSavedReleases } from "../../saved/hooks/useSavedReleases";
 import { useAuth } from "../../../shared/state/auth";
 import { useRecommendations } from "../hooks/useRecommendations";
 import { useHomeSections } from "../hooks/useHomeSections";
+import { toDateKey } from "../../calendar/utils/localDay";
 import { HomeHero } from "../components/HomeHero";
 import { DiscoverySection } from "../components/DiscoverySection";
 import { HomeCalendar } from "../components/HomeCalendar";
@@ -71,14 +72,15 @@ export function HomeScreen({ sections }: Props) {
   const isSignedIn = Boolean(user);
 
   const handleChangeLists = useCallback(
-    (suggestion: Suggestion, next: ListType[]) => {
-      setSuggestionLists(suggestion, next, {
+    (suggestion: Suggestion, next: ListType[], releaseAt?: number | null) => {
+      const nextRelease = releaseAt ? toDateKey(new Date(releaseAt)) : "";
+      return setSuggestionLists(suggestion, next, {
         title: suggestion.title,
         type: suggestion.mediaType === "movie" ? "movie" : "series",
-        nextRelease: "",
+        nextRelease,
         source: "tmdb",
         posterUrl: suggestion.posterUrl,
-        status: "released",
+        status: nextRelease > toDateKey(new Date()) ? "upcoming" : "released",
       });
     },
     [setSuggestionLists],
@@ -139,6 +141,7 @@ export function HomeScreen({ sections }: Props) {
           <TasteOnboarding emphasis="overlay" />
         </Suspense>
         <HomeHero
+          userId={user?.id}
           savedLoaded={isSavedLoaded}
           spotlight={spotlight}
           getListTypes={getListTypes}

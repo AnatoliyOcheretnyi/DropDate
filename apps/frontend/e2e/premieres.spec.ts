@@ -57,7 +57,7 @@ const tall = async (page: Page, selector: string) => {
 
 const CALENDAR_CONTROLS = ".calendar button, .calendar-agenda summary";
 
-for (const width of [320, 1280]) {
+for (const width of [320, 390, 1280]) {
   test(`a guest browses premieres and sets a reminder, ${width}px`, async ({
     page,
   }, testInfo) => {
@@ -77,21 +77,21 @@ for (const width of [320, 1280]) {
       page.getByRole("button", { name: "Усі прем’єри" }),
     ).toHaveAttribute("aria-pressed", "true");
     await expect(
-      page.getByRole("tab", { name: width === 320 ? "Тиждень" : "Місяць" }),
+      page.getByRole("tab", { name: width <= 620 ? "Тиждень" : "Місяць" }),
     ).toHaveAttribute("aria-selected", "true");
     await expect(page.getByText(LONG).first()).toBeVisible();
     await expect(page.locator(".calendar-agenda")).toHaveCount(
-      width === 320 ? 1 : 0,
+      width <= 620 ? 1 : 0,
     );
     // Only a real browser puts the weekday beside a date in the accusative.
-    if (width === 320)
+    if (width <= 620)
       await expect(
         page.getByRole("heading", { name: "субота, 16 січня" }),
       ).toBeVisible();
     await fits(page);
     await shot("calendar-month");
 
-    if (width === 320) {
+    if (width <= 620) {
       await page.getByRole("tab", { name: "Місяць" }).click();
       await expect(
         page.getByRole("tab", { name: "Місяць" }),
@@ -101,11 +101,36 @@ for (const width of [320, 1280]) {
 
     await page.getByRole("tab", { name: "Тиждень" }).click();
     await fits(page);
-    if (width === 320) await tall(page, CALENDAR_CONTROLS);
+    if (width <= 620) await tall(page, CALENDAR_CONTROLS);
     const remind = page.getByRole("button", { name: `Нагадати: ${LONG}` });
     await remind.first().click();
+    const active = page.getByRole("button", { name: `Нагадаємо: ${LONG}` }).first();
+    await expect(active).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    const notice = page.locator(".reminder-feedback");
+    await expect(notice).toContainText("в цьому браузері");
+    await expect(notice).toContainText("лише з акаунтом");
+    await expect(notice.getByRole("button", { name: "Створити акаунт" })).toBeVisible();
+    await fits(page);
+    await tall(page, ".reminder-feedback button");
+    if (width <= 620) {
+      const nav = page.locator(".mobile-nav");
+      await expect(nav).toBeVisible();
+      const panel = (await notice.boundingBox())!;
+      expect(panel.y + panel.height).toBeLessThanOrEqual((await nav.boundingBox())!.y);
+    }
+    if (width === 390) {
+      await page.mouse.move(0, 0);
+      await expect(notice).toHaveCount(0, { timeout: 8000 });
+    }
+    await active.click();
+    await expect(remind.first()).toHaveAttribute("aria-pressed", "false");
+    await notice.getByRole("button", { name: "Закрити" }).click();
+    await remind.first().click();
+    await notice.getByRole("button", { name: "Інший список" }).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Підписка" })).toHaveAttribute("aria-pressed", "true");
     await tall(page, ".list-popover button");
     const box = (await dialog.locator(".list-popover__card").boundingBox())!;
     expect(box.x).toBeGreaterThanOrEqual(0);

@@ -27,7 +27,7 @@ const details = {
   voteCount: 1240,
 };
 
-for (const width of [320, 360, 390, 430]) {
+for (const width of [320, 360, 390, 430, 1280]) {
   test(`home hero fits and buttons are clickable at ${width}px`, async ({
     page,
   }) => {
@@ -90,7 +90,7 @@ for (const width of [320, 360, 390, 430]) {
     const cta = page.locator(".home-hero__cta");
     const countdown = page.locator(".hero-countdown");
     const remindButton = hero.getByRole("button", {
-      name: "Нагадати про реліз",
+      name: "Нагадати",
     });
     const detailsLink = hero.getByRole("link", { name: "Детальніше" });
 
@@ -112,48 +112,71 @@ for (const width of [320, 360, 390, 430]) {
     );
     expect(scrollWidth).toBeLessThanOrEqual(width);
 
-    const [copyBox, overviewBox, ctaBox, remindBox, detailsBox, countdownBox] =
-      await Promise.all([
-        copy.boundingBox(),
-        overview.boundingBox(),
-        cta.boundingBox(),
-        remindButton.boundingBox(),
-        detailsLink.boundingBox(),
-        countdown.boundingBox(),
-      ]);
+    if (width < 1280) {
+      const [copyBox, overviewBox, ctaBox, remindBox, detailsBox, countdownBox] =
+        await Promise.all([
+          copy.boundingBox(),
+          overview.boundingBox(),
+          cta.boundingBox(),
+          remindButton.boundingBox(),
+          detailsLink.boundingBox(),
+          countdown.boundingBox(),
+        ]);
 
-    expect(copyBox).not.toBeNull();
-    expect(overviewBox).not.toBeNull();
-    expect(ctaBox).not.toBeNull();
-    expect(remindBox).not.toBeNull();
-    expect(detailsBox).not.toBeNull();
-    expect(countdownBox).not.toBeNull();
+      expect(copyBox).not.toBeNull();
+      expect(overviewBox).not.toBeNull();
+      expect(ctaBox).not.toBeNull();
+      expect(remindBox).not.toBeNull();
+      expect(detailsBox).not.toBeNull();
+      expect(countdownBox).not.toBeNull();
 
-    // Countdown sits strictly below the action buttons and never overlaps them.
-    expect(countdownBox!.y).toBeGreaterThanOrEqual(ctaBox!.y + ctaBox!.height - 1);
-    expect(countdownBox!.y).toBeGreaterThanOrEqual(
-      remindBox!.y + remindBox!.height - 1,
-    );
-    expect(countdownBox!.y).toBeGreaterThanOrEqual(
-      detailsBox!.y + detailsBox!.height - 1,
-    );
+      // Countdown sits strictly below the action buttons and never overlaps them.
+      expect(countdownBox!.y).toBeGreaterThanOrEqual(ctaBox!.y + ctaBox!.height - 1);
+      expect(countdownBox!.y).toBeGreaterThanOrEqual(
+        remindBox!.y + remindBox!.height - 1,
+      );
+      expect(countdownBox!.y).toBeGreaterThanOrEqual(
+        detailsBox!.y + detailsBox!.height - 1,
+      );
 
-    // Overview spans the full copy column width.
-    expect(overviewBox!.width).toBeGreaterThanOrEqual(copyBox!.width - 2);
+      // Overview spans the full copy column width.
+      expect(overviewBox!.width).toBeGreaterThanOrEqual(copyBox!.width - 2);
 
-    // Meta chips sit horizontally in a row instead of being squeezed into a narrow column.
-    const chipTops = await meta
-      .locator("li")
-      .evaluateAll((items) => items.map((el) => el.getBoundingClientRect().top));
-    expect(chipTops.length).toBeGreaterThanOrEqual(2);
-    expect(Math.abs(chipTops[1] - chipTops[0])).toBeLessThanOrEqual(2);
+      // Meta chips sit horizontally in a row instead of being squeezed into a narrow column.
+      const chipTops = await meta
+        .locator("li")
+        .evaluateAll((items) => items.map((el) => el.getBoundingClientRect().top));
+      expect(chipTops.length).toBeGreaterThanOrEqual(2);
+      expect(Math.abs(chipTops[1] - chipTops[0])).toBeLessThanOrEqual(2);
 
-    // Primary button stays >= 44px tall and can actually be tapped on a phone.
-    expect(remindBox!.height).toBeGreaterThanOrEqual(44);
-    expect(detailsBox!.height).toBeGreaterThanOrEqual(44);
+      // Primary button stays >= 44px tall and can actually be tapped on a phone.
+      expect(remindBox!.height).toBeGreaterThanOrEqual(44);
+      expect(detailsBox!.height).toBeGreaterThanOrEqual(44);
+    }
     await remindButton.click();
+    const active = hero.getByRole("button", { name: "Нагадаємо" });
+    await expect(active).toHaveAttribute("aria-pressed", "true");
     await expect(
-      page.locator(".saved-sync-notice").getByText(/Збережено в цьому браузері/),
+      page.locator(".reminder-feedback").getByText(/збережено в цьому браузері/i),
     ).toBeVisible();
+    const notice = page.locator(".reminder-feedback");
+    if (width <= 720) {
+      const panel = (await notice.boundingBox())!;
+      const nav = page.locator(".mobile-nav");
+      await expect(nav).toBeVisible();
+      expect(panel.y + panel.height).toBeLessThanOrEqual((await nav.boundingBox())!.y);
+    }
+    await notice.getByRole("button", { name: "Інший список" }).click();
+    const picker = page.getByRole("dialog");
+    await expect(picker.getByRole("button", { name: "Підписка" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await page.keyboard.press("Escape");
+    await expect(picker).toHaveCount(0);
+    await active.click();
+    await expect(remindButton).toHaveAttribute("aria-pressed", "false");
+    await notice.getByRole("button", { name: "Створити акаунт" }).click();
+    await expect(page.getByRole("dialog").locator('input[type="email"]')).toBeVisible();
   });
 }

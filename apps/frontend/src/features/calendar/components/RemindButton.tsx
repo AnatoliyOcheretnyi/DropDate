@@ -1,6 +1,6 @@
 "use client";
 
-import { copy } from "../../../shared/lib/strings";
+import { ReminderAction } from "../../saved/components/ReminderAction";
 import type { ListType } from "../../../shared/types/releases";
 import type { CalendarEvent } from "../hooks/useCalendarReleases";
 
@@ -29,23 +29,13 @@ export function RemindButton({
 }) {
   // Without a TMDB id there is nothing to put in a list.
   if (!event.tmdbId) return null;
-  const lists = reminder.listsOf(event);
-  const text = lists.length ? `Списки · ${lists.length}` : "Нагадати";
-  // The name starts with what is on the button and says which title it is for.
-  const name = lists.length
-    ? `${text}: ${lists.map((list) => copy.lists[list]).join(", ")}. ${event.title}`
-    : `${text}: ${event.title}`;
   return (
-    <button
-      type="button"
-      className={`calendar-remind${lists.length ? " is-saved" : ""}`}
-      aria-haspopup="dialog"
-      aria-label={name}
-      disabled={!reminder.canRemind}
-      data-saved-wait={!reminder.canRemind || undefined}
+    <ReminderAction
+      className="calendar-remind"
+      title={event.title}
+      lists={reminder.listsOf(event)}
+      ready={reminder.canRemind}
       onClick={() => reminder.onRemind(event)}
-    >
-      {text}
-    </button>
+    />
   );
 }
