@@ -1,4 +1,6 @@
 "use client";
+
+import { useEffect, useState } from "react";
 import { MovieCardSurface } from "../../../shared/ui/MovieCardSurface";
 
 import type { PersonCredit } from "../../../shared/lib/release";
@@ -6,15 +8,39 @@ import { Reveal } from "../../titleDetails/components/Reveal";
 import type { TimelineEntry } from "../hooks/usePersonDetails";
 import { CoverImage } from "../../../shared/ui/CoverImage";
 
+const MOBILE_MEDIA_QUERY = "(max-width: 640px)";
+const MOBILE_INITIAL_COUNT = 20;
+
 type Props = {
   entries: TimelineEntry[];
   onSelect: (credit: Pick<PersonCredit, "tmdbId" | "mediaType">) => void;
 };
 
 export function PersonTimeline({ entries, onSelect }: Props) {
+  const [isMobile, setIsMobile] = useState(false);
+  const [showAll, setShowAll] = useState(false);
+
+  useEffect(() => {
+    if (
+      typeof window === "undefined" ||
+      typeof window.matchMedia !== "function"
+    ) {
+      return;
+    }
+    const query = window.matchMedia(MOBILE_MEDIA_QUERY);
+    setIsMobile(query.matches);
+    const onChange = (event: MediaQueryListEvent) => setIsMobile(event.matches);
+    query.addEventListener("change", onChange);
+    return () => query.removeEventListener("change", onChange);
+  }, []);
+
   if (entries.length === 0) {
     return null;
   }
+
+  const canCollapse = isMobile && entries.length > MOBILE_INITIAL_COUNT;
+  const visibleEntries =
+    canCollapse && !showAll ? entries.slice(0, MOBILE_INITIAL_COUNT) : entries;
 
   return (
     <section className="person-section person-timeline">
@@ -27,7 +53,7 @@ export function PersonTimeline({ entries, onSelect }: Props) {
       </div>
 
       <ol className="ptl">
-        {entries.map((entry) => (
+        {visibleEntries.map((entry) => (
           <Reveal key={entry.key} className="ptl__reveal">
             <li className="ptl__item">
               <div className="ptl__rail" aria-hidden="true">
@@ -75,6 +101,16 @@ export function PersonTimeline({ entries, onSelect }: Props) {
           </Reveal>
         ))}
       </ol>
+
+      {canCollapse && !showAll ? (
+        <button
+          type="button"
+          className="ptl__show-all"
+          onClick={() => setShowAll(true)}
+        >
+          Показати всі ({entries.length})
+        </button>
+      ) : null}
     </section>
   );
 }

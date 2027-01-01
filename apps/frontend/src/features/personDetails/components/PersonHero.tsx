@@ -1,11 +1,12 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { Person, PersonRole } from "../../../shared/lib/release";
 import type { ToastTone } from "../../../shared/hooks/useToasts";
 import { PersonFollowControls } from "./PersonFollowControls";
 import type { RoleFollow } from "../hooks/usePersonDetails";
 import { CoverImage } from "../../../shared/ui/CoverImage";
+import { personRoleLabel } from "../../../shared/lib/personRoles";
 
 type Props = {
   person: Person;
@@ -45,6 +46,9 @@ const computeAge = (birthday?: string, deathday?: string) => {
 const roleLabel = (role: PersonRole) =>
   role === "director" ? "Режисер" : "Актор";
 
+const isEnglishOnlyBio = (text: string) =>
+  /[a-z]/i.test(text) && !/[а-яіїєґ]/i.test(text);
+
 export function PersonHero({
   person,
   activeRole,
@@ -56,6 +60,8 @@ export function PersonHero({
   onToast,
 }: Props) {
   const [bioExpanded, setBioExpanded] = useState(false);
+  const [isBioOverflowing, setIsBioOverflowing] = useState(false);
+  const bioRef = useRef<HTMLParagraphElement>(null);
 
   const age = useMemo(
     () => computeAge(person.birthday, person.deathday),
@@ -63,8 +69,47 @@ export function PersonHero({
   );
 
   const bio = person.biography?.trim() || "";
+  const isEnglishBio = bio ? isEnglishOnlyBio(bio) : false;
+
+  useEffect(() => {
+    if (!bio || !isEnglishBio) {
+      setIsBioOverflowing(false);
+      return;
+    }
+    if (bioExpanded) return;
+
+    const el = bioRef.current;
+    if (!el) {
+      setIsBioOverflowing(false);
+      return;
+    }
+
+    const measure = () => {
+      setIsBioOverflowing(el.scrollHeight > el.clientHeight + 1);
+    };
+
+    measure();
+
+    const observer =
+      typeof ResizeObserver === "function" ? new ResizeObserver(measure) : null;
+    observer?.observe(el);
+    window.addEventListener("resize", measure);
+
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, [bio, isEnglishBio, bioExpanded]);
+
   const isLongBio = bio.length > 360;
-  const shownBio = bioExpanded || !isLongBio ? bio : `${bio.slice(0, 360)}…`;
+  const shownBio =
+    bioExpanded || isEnglishBio || !isLongBio ? bio : `${bio.slice(0, 360)}…`;
+  const showBioToggle = isEnglishBio
+    ? isBioOverflowing || bioExpanded
+    : isLongBio;
+  const departmentLabel = person.knownForDepartment
+    ? personRoleLabel({ department: person.knownForDepartment })
+    : "";
 
   const links: { href: string; label: string }[] = [];
   if (person.instagram) {
@@ -115,9 +160,7 @@ export function PersonHero({
                 </span>
               ) : null}
               {person.placeOfBirth ? <span>{person.placeOfBirth}</span> : null}
-              {person.knownForDepartment ? (
-                <span>{person.knownForDepartment}</span>
-              ) : null}
+              {departmentLabel ? <span>{departmentLabel}</span> : null}
             </div>
 
             {isAuthed ? (
@@ -131,18 +174,33 @@ export function PersonHero({
             ) : null}
 
             {bio ? (
-              <p className="person-hero__bio">
-                {shownBio}
-                {isLongBio ? (
+              <div className="person-hero__bio">
+                {isEnglishBio ? (
+                  <p className="person-hero__bio-note">
+                    Біографія поки лише англійською
+                  </p>
+                ) : null}
+                <p
+                  ref={bioRef}
+                  className={`person-hero__bio-text${
+                    isEnglishBio && !bioExpanded
+                      ? " person-hero__bio-text--clamped"
+                      : ""
+                  }`}
+                >
+                  {shownBio}
+                </p>
+                {showBioToggle ? (
                   <button
                     type="button"
                     className="person-hero__bio-toggle"
+                    aria-expanded={bioExpanded}
                     onClick={() => setBioExpanded((prev) => !prev)}
                   >
                     {bioExpanded ? "Згорнути" : "Більше"}
                   </button>
                 ) : null}
-              </p>
+              </div>
             ) : null}
 
             {links.length ? (
