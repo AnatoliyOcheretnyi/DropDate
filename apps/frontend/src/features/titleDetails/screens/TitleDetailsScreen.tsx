@@ -18,6 +18,7 @@ import { WatchProvidersPanel } from "../components/WatchProvidersPanel";
 import { RecommendToFriend } from "../components/RecommendToFriend";
 import { EpisodeTracker } from "../components/EpisodeTracker";
 import { AddToSharedList } from "../components/AddToSharedList";
+import { useAuth } from "../../../shared/state/auth";
 
 type Props = {
   /** Takes the place of the skeleton until the first data arrives. */
@@ -26,6 +27,7 @@ type Props = {
 
 export function TitleDetailsScreen({ initialContent }: Props) {
   const router = useRouter();
+  const { user } = useAuth();
   const {
     blurTimeoutRef,
     currentListTypes,
@@ -168,6 +170,7 @@ export function TitleDetailsScreen({ initialContent }: Props) {
                 <TitleDetailsInfoPanels
                   metaRows={metaRows}
                   statusListType={statusListType}
+                  canRate={Boolean(user)}
                   localRating={localRating}
                   localWatchCount={localWatchCount}
                   onRatingChange={handleRatingChange}

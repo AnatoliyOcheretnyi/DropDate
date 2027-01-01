@@ -7,6 +7,7 @@ import {
   readGuestOwner,
   readGuestSaves,
   removeGuestLists,
+  setGuestLists,
   useGuestSaves,
 } from "./guestSaves";
 
@@ -88,22 +89,75 @@ describe("guest save queue", () => {
     expect(readGuestSaves()[0].listTypes).toEqual(["disliked"]);
   });
 
-  it("refuses the 21st title and keeps the old ones", () => {
-    for (let id = 1; id <= 20; id += 1) queueGuestSave(film(id), ["follow"]);
-    expect(queueGuestSave(film(21), ["follow"])).toBe("full");
+  describe("the owner's hidden verdict", () => {
+    const claimed = () => {
+      queueGuestSave(film(1), ["favorite"]);
+      claimGuestSaves("viewer");
+    };
+    const lists = () => {
+      reload();
+      return [...readGuestSaves()[0].listTypes].sort();
+    };
+
+    it("returns once the guest takes the new verdict back", () => {
+      claimed();
+      setGuestLists(film(1), ["watched"]);
+      expect(lists()).toEqual(["watched"]);
+      setGuestLists(film(1), ["liked"]);
+      setGuestLists(film(1), []);
+      expect(lists()).toEqual(["favorite"]);
+      expect(readGuestSaves()[0].guestLists).toBeUndefined();
+    });
+
+    it("returns when the guest moves the title to the watchlist", () => {
+      claimed();
+      queueGuestSave(film(1), ["watched"]);
+      setGuestLists(film(1), ["watchlist"]);
+      expect(lists()).toEqual(["favorite", "watchlist"]);
+    });
+
+    it("survives the guest choosing it too and then another one", () => {
+      claimed();
+      setGuestLists(film(1), ["favorite"]);
+      setGuestLists(film(1), ["watched"]);
+      setGuestLists(film(1), []);
+      expect(lists()).toEqual(["favorite"]);
+    });
+
+    it("goes when the guest takes that same list back", () => {
+      claimed();
+      setGuestLists(film(1), ["favorite"]);
+      setGuestLists(film(1), []);
+      expect(readGuestSaves()).toEqual([]);
+    });
+
+    it("gives way to the guest's verdict once a replay begins", () => {
+      claimed();
+      setGuestLists(film(1), ["watched"]);
+      claimGuestSaves("viewer");
+      expect(lists()).toEqual(["watched"]);
+      expect(readGuestSaves()[0].heldVerdict).toBeUndefined();
+    });
+  });
+
+  it("refuses the 51st title and keeps the old ones", () => {
+    for (let id = 1; id <= 50; id += 1) queueGuestSave(film(id), ["follow"]);
+    expect(queueGuestSave(film(51), ["follow"])).toBe("full");
     expect(queueGuestSave(film(1), ["watchlist"])).toBe("queued");
     expect(readGuestSaves().map((item) => item.tmdbId)).toEqual(
-      Array.from({ length: 20 }, (_, index) => index + 1),
+      Array.from({ length: 50 }, (_, index) => index + 1),
     );
     expect(useGuestSaves.getState().limitReached).toBe(true);
     removeGuestLists(film(1));
     expect(useGuestSaves.getState().limitReached).toBe(false);
   });
 
-  it("drops items older than 7 days", () => {
+  it("keeps items for 90 days and drops older ones", () => {
     vi.useFakeTimers({ now: 0 });
     queueGuestSave(film(1), ["follow"]);
-    vi.setSystemTime(8 * 24 * 60 * 60 * 1000);
+    vi.setSystemTime(89 * 24 * 60 * 60 * 1000);
+    expect(readGuestSaves()).toHaveLength(1);
+    vi.setSystemTime(91 * 24 * 60 * 60 * 1000);
     expect(readGuestSaves()).toEqual([]);
   });
 

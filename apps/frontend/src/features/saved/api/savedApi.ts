@@ -275,3 +275,32 @@ export async function bulkRefreshSaved(
     ? response.payload.results
     : [];
 }
+
+/** Looks dates up for a guest's titles by id; nothing about the person is sent. */
+export async function fetchGuestDates(
+  items: {
+    title: string;
+    tmdbId: number;
+    mediaType: "movie" | "tv";
+  }[],
+  signal?: AbortSignal,
+): Promise<BulkRefreshResult[]> {
+  const response = await requestApi<{ results?: BulkRefreshResult[] }>({
+    url: "/api/bulk-refresh",
+    wake: "repeat",
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    signal,
+    data: {
+      items: items.map(({ title, tmdbId, mediaType }) => ({
+        clientId: `tmdb:${tmdbId}:${mediaType}`,
+        title,
+        tmdbId,
+        mediaType,
+      })),
+    },
+  });
+  if (!response.ok || !Array.isArray(response.payload?.results))
+    throw new Error("Не вдалося оновити список");
+  return response.payload.results;
+}

@@ -8,6 +8,8 @@ import { WatchStepper } from "./WatchStepper";
 type Props = {
   metaRows: TitleMetaRow[];
   statusListType: string | null;
+  /** A rating and a watch count belong to an account. */
+  canRate: boolean;
   localRating?: number;
   localWatchCount: number;
   onRatingChange: (value: number) => void;
@@ -17,13 +19,14 @@ type Props = {
 export function TitleDetailsInfoPanels({
   metaRows,
   statusListType,
+  canRate,
   localRating,
   localWatchCount,
   onRatingChange,
   onWatchCountChange,
 }: Props) {
   const hasInfo = metaRows.length > 0;
-  const hasPersonal = Boolean(statusListType);
+  const hasPersonal = Boolean(statusListType) && canRate;
 
   if (!hasInfo && !hasPersonal) {
     return null;

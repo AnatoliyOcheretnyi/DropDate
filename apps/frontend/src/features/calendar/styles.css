@@ -500,6 +500,12 @@
     justify-content: center;
   }
 
+  /* The arrows, the period and «Сьогодні» do not fit one row at 320px. */
+  .calendar-nav {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
   .calendar-weekday-row,
   .calendar-month-grid {
     gap: 0.3rem;

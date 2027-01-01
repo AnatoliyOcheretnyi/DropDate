@@ -1059,6 +1059,10 @@
     box-sizing: border-box;
   }
 
+  .list-status {
+    min-height: 44px;
+  }
+
   .details-page-layer {
     display: grid;
     grid-template-columns: clamp(92px, 29vw, 132px) minmax(0, 1fr);

@@ -25,8 +25,12 @@ const state = vi.hoisted(() => ({
   showRecommendations: false,
   details: null as Details | null,
   statusListType: null as string | null,
+  signedIn: false,
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ back: vi.fn() }) }));
+vi.mock("../../../shared/state/auth", () => ({
+  useAuth: () => ({ user: state.signedIn ? { id: 1 } : null }),
+}));
 vi.mock("../hooks/useTitleDetails", () => ({
   useTitleDetails: () => ({
     details: state.details,
@@ -61,6 +65,7 @@ describe("TitleDetailsScreen before its data", () => {
     state.showRecommendations = false;
     state.details = null;
     state.statusListType = null;
+    state.signedIn = false;
   });
 
   it("shows the server words instead of the skeleton", () => {
@@ -174,6 +179,7 @@ describe("TitleDetailsScreen loaded movie layout and copy", () => {
 
   it("shows personal progress when saved to a status list without duplicating list buttons", () => {
     state.isLoading = false;
+    state.signedIn = true;
     state.statusListType = "watched";
     state.details = {
       id: 693134,
@@ -252,6 +258,7 @@ describe("TitleDetailsInfoPanels", () => {
       <TitleDetailsInfoPanels
         metaRows={[]}
         statusListType={null}
+        canRate
         localWatchCount={0}
         onRatingChange={vi.fn()}
         onWatchCountChange={vi.fn()}
@@ -265,6 +272,7 @@ describe("TitleDetailsInfoPanels", () => {
       <TitleDetailsInfoPanels
         metaRows={[{ label: "Статус", value: "Вийшов" }]}
         statusListType={null}
+        canRate
         localWatchCount={0}
         onRatingChange={vi.fn()}
         onWatchCountChange={vi.fn()}
