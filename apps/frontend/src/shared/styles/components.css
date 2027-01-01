@@ -990,3 +990,7 @@ button[data-saved-wait][data-saved-wait]:disabled {
 .public-list button { min-width: 0; min-height: 44px; display: grid; align-content: start; gap: .5rem; padding: 0; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; }
 .public-list__poster { position: relative; display: block; aspect-ratio: 2 / 3; overflow: hidden; border-radius: .8rem; background: rgba(255, 255, 255, .05); }
 .public-list__poster img { object-fit: cover; }
+
+.list-popover__option {
+  min-height: 44px;
+}

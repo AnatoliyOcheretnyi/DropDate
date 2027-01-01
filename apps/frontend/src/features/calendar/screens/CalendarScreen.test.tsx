@@ -12,7 +12,12 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: vi.fn() }),
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  useSearchParams: () => new URLSearchParams("view=my"),
+}));
+
+vi.mock("../../../shared/state/auth", () => ({
+  useAuth: () => ({ user: { id: "user" }, isLoading: false }),
 }));
 
 vi.mock("../../../widgets/Header", () => ({
@@ -20,7 +25,14 @@ vi.mock("../../../widgets/Header", () => ({
 }));
 
 vi.mock("../../saved/hooks/useSavedReleases", () => ({
-  useSavedReleases: () => ({ savedCount: 0 }),
+  useSavedReleases: () => ({
+    saved: [],
+    savedCount: 0,
+    isReady: mocks.isReady,
+    isSavedLoaded: mocks.isReady,
+    savedError: false,
+    getListTypes: () => [],
+  }),
 }));
 
 vi.mock("../components/CalendarMonthView", () => ({
@@ -32,6 +44,7 @@ vi.mock("../components/CalendarWeekView", () => ({
 }));
 
 vi.mock("../hooks/useCalendarReleases", () => ({
+  isSubscription: () => true,
   useCalendarReleases: () => ({
     mode: mocks.mode,
     setMode: vi.fn(),
@@ -44,7 +57,8 @@ vi.mock("../hooks/useCalendarReleases", () => ({
     totalCount: mocks.totalCount,
     nextReleaseDate: mocks.nextReleaseDate,
     goToNextRelease: mocks.goToNextRelease,
-    isReady: mocks.isReady,
+    focusedKey: null,
+    premieres: {},
     canShowHint:
       mocks.isReady && mocks.totalCount > 0 && mocks.periodEventCount === 0,
     isTodayInView: true,

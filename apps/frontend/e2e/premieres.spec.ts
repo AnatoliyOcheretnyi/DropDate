@@ -1,0 +1,172 @@
+import { expect, test, type Page } from "@playwright/test";
+
+const LONG =
+  "Надзвичайно довга назва майбутньої прем’єри, яка не вміщується в один рядок";
+
+const item = (id: number, releaseDate: string, extra = {}) => ({
+  id,
+  mediaType: "movie",
+  title: `Фільм ${id}`,
+  releaseDate,
+  posterUrl: "",
+  popularity: 100 - id,
+  ...extra,
+});
+
+const ITEMS = [
+  item(1, "2027-01-05"),
+  item(2, "2027-01-12", { title: LONG }),
+  item(3, "2027-01-14", { mediaType: "tv", season: 12, title: LONG }),
+  item(4, "2027-01-14", {
+    title: "Суперкаліфраджилістикекспіалідоціозність",
+  }),
+  item(5, "2027-01-16", { mediaType: "tv" }),
+];
+
+async function stub(page: Page, premieres: number) {
+  await page.clock.setFixedTime(new Date("2027-01-12T12:00:00Z"));
+  await page.route("**/api/**", (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/auth/refresh")
+      return route.fulfill({ status: 401, json: {} });
+    if (path === "/api/premieres")
+      return route.fulfill({
+        status: premieres,
+        json: premieres === 200 ? { items: ITEMS } : {},
+      });
+    if (path === "/api/health") return route.fulfill({ json: {} });
+    return route.fulfill({ status: 404, json: {} });
+  });
+}
+
+const fits = async (page: Page) =>
+  expect(
+    await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth -
+        document.documentElement.clientWidth,
+    ),
+  ).toBeLessThanOrEqual(0);
+
+const tall = async (page: Page, selector: string) => {
+  for (const control of await page.locator(selector).all()) {
+    if (!(await control.isVisible())) continue;
+    expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(43.9);
+  }
+};
+
+const CALENDAR_CONTROLS = ".calendar button, .calendar-agenda summary";
+
+for (const width of [320, 1280]) {
+  test(`a guest browses premieres and sets a reminder, ${width}px`, async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "chromium", "sets its own width");
+    await page.setViewportSize({ width, height: 900 });
+    await stub(page, 200);
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    const shot = (name: string) =>
+      page.screenshot({
+        path: testInfo.outputPath(`${name}-${width}.png`),
+        fullPage: true,
+      });
+
+    await page.goto("/calendar");
+    await expect(
+      page.getByRole("button", { name: "Усі прем’єри" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByText(LONG).first()).toBeVisible();
+    await expect(page.locator(".calendar-agenda")).toHaveCount(
+      width === 320 ? 1 : 0,
+    );
+    // Only a real browser puts the weekday beside a date in the accusative.
+    if (width === 320)
+      await expect(
+        page.getByRole("heading", { name: "субота, 16 січня" }),
+      ).toBeVisible();
+    await fits(page);
+    await shot("calendar-month");
+
+    await page.getByRole("tab", { name: "Тиждень" }).click();
+    await fits(page);
+    if (width === 320) await tall(page, CALENDAR_CONTROLS);
+    const remind = page.getByRole("button", { name: `Нагадати: ${LONG}` });
+    await remind.first().click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    await tall(page, ".list-popover button");
+    const box = (await dialog.locator(".list-popover__card").boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(width);
+    await page.screenshot({
+      path: testInfo.outputPath(`picker-${width}.png`),
+    });
+    await dialog.getByRole("button", { name: "Хочу подивитись" }).click();
+    // The notice about guest saves must not cover the button.
+    await dialog.getByRole("button", { name: "Готово" }).click({ timeout: 5000 });
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByText("У твоєму списку").first()).toBeVisible();
+    await fits(page);
+    await shot("calendar-week");
+
+    await page.getByRole("button", { name: "Мої" }).click();
+    await expect(page).toHaveURL(/\/calendar\?view=my$/);
+    await expect(
+      page.getByRole("heading", { name: "Мої підписки за датами" }),
+    ).toBeVisible();
+    await page.reload();
+    await expect(page.getByText(LONG).first()).toBeAttached();
+    await expect(page.getByRole("button", { name: "Мої" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await fits(page);
+    await shot("calendar-my");
+
+    await page.evaluate(() => localStorage.clear());
+    await page.goto("/");
+    const week = page.locator(".calendar-home");
+    await week.scrollIntoViewIfNeeded();
+    await expect(week.getByRole("link", { name: LONG }).first()).toBeAttached();
+    await expect(week.getByText("Релізів немає")).toHaveCount(0);
+    await fits(page);
+    // The section fades in as it scrolls into view.
+    await page.waitForTimeout(1500);
+    await week.screenshot({
+      path: testInfo.outputPath(`home-week-${width}.png`),
+    });
+
+    expect(errors).toEqual([]);
+  });
+
+  test(`a server without premieres breaks nothing, ${width}px`, async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "chromium", "sets its own width");
+    await page.setViewportSize({ width, height: 900 });
+    await stub(page, 404);
+
+    await page.goto("/calendar");
+    await expect(
+      page.getByText("Список прем’єр поки недоступний"),
+    ).toBeVisible();
+    await fits(page);
+    await page.screenshot({
+      path: testInfo.outputPath(`calendar-404-${width}.png`),
+      fullPage: true,
+    });
+
+    await page.goto("/");
+    const week = page.locator(".calendar-home");
+    await week.scrollIntoViewIfNeeded();
+    await expect(
+      week.getByText("Список прем’єр поки недоступний"),
+    ).toBeVisible();
+    await tall(page, ".calendar-home__head a, .calendar-home__strip a");
+    await fits(page);
+    await week.screenshot({
+      path: testInfo.outputPath(`home-404-${width}.png`),
+    });
+  });
+}

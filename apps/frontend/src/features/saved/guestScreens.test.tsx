@@ -33,7 +33,8 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/search",
   useRouter: () => ({ push: vi.fn(), back: vi.fn(), replace: vi.fn() }),
   useParams: () => ({ mediaType: "movie", id: "7" }),
-  useSearchParams: () => new URLSearchParams(),
+  // A guest's calendar opens on all premieres; these tests are about their own.
+  useSearchParams: () => new URLSearchParams("view=my"),
 }));
 vi.mock("../../shared/api/http", () => ({
   webApi: { post: vi.fn(), request: vi.fn() },
@@ -83,6 +84,8 @@ beforeEach(async () => {
       disconnect() {}
     },
   );
+  // The public premieres are not what these tests are about.
+  vi.stubGlobal("fetch", async () => new Response("{}", { status: 404 }));
   localStorage.clear();
   useGuestSaves.setState({ items: [], owner: undefined, isRead: false });
   vi.mocked(requestApi).mockImplementation((async (config: {

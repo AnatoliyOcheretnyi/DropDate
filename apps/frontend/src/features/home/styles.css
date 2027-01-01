@@ -2523,7 +2523,7 @@
 }
 
 .calendar-home__weekday {
-  color: var(--dd-faint);
+  color: var(--dd-muted);
   font-size: 10px;
   font-weight: 800;
   letter-spacing: 1px;
@@ -2590,13 +2590,49 @@
 
 .calendar-home__event-meta {
   margin: 0 12px;
-  color: var(--dd-faint);
+  color: var(--dd-muted);
   font-size: 10.5px;
   font-weight: 800;
   letter-spacing: 0.8px;
 }
 
+.calendar-home__event-own {
+  margin: 6px 12px 0;
+  color: var(--dd-accent);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.calendar-home__status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin: 0 0 12px;
+  color: var(--dd-muted);
+  font-size: 14px;
+}
+
+.calendar-home__retry {
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 1px solid var(--dd-border-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--dd-accent);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.calendar-home__head .calendar-home__all,
+.calendar-home__strip-link {
+  min-height: 44px;
+}
+
 .calendar-home__empty {
+  /* Holds the hidden text: left loose, it escapes the scrolling week and
+     widens the whole page. */
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;

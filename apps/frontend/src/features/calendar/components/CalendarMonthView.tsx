@@ -2,16 +2,23 @@
 
 import type { CalendarDay } from "../hooks/useCalendarReleases";
 import { CalendarEventCard } from "./CalendarEventCard";
+import { isOwn, type Reminder } from "./RemindButton";
 
 type Props = {
   weeks: CalendarDay[][];
   weekdayLabels: string[];
   onSelectDay: (date: Date) => void;
+  reminder: Reminder;
 };
 
 const MAX_VISIBLE = 3;
 
-export function CalendarMonthView({ weeks, weekdayLabels, onSelectDay }: Props) {
+export function CalendarMonthView({
+  weeks,
+  weekdayLabels,
+  onSelectDay,
+  reminder,
+}: Props) {
   return (
     <div className="calendar-month">
       <div className="calendar-weekday-row" aria-hidden="true">
@@ -63,6 +70,7 @@ export function CalendarMonthView({ weeks, weekdayLabels, onSelectDay }: Props) 
                       key={event.id}
                       event={event}
                       variant="pill"
+                      own={isOwn(reminder.listsOf(event))}
                     />
                   ))}
                   {overflow > 0 ? (

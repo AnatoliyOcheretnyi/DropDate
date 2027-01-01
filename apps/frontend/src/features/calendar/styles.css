@@ -1,4 +1,6 @@
 .calendar {
+  /* The shared dim tone is under 4.5:1 for small text on a card. */
+  --text-dim: rgba(201, 211, 227, 0.74);
   display: flex;
   flex-direction: column;
   gap: 1.25rem;
@@ -111,6 +113,7 @@
 .calendar-today-btn {
   min-height: 44px;
   margin-left: 0.35rem;
+  min-height: 44px;
   padding: 0.5rem 0.95rem;
   border: 1px solid var(--border);
   border-radius: 999px;
@@ -198,6 +201,7 @@
 .calendar-empty button {
   min-height: 44px;
   margin-top: 0.75rem;
+  min-height: 44px;
   padding: 0.6rem 1.4rem;
   border: none;
   border-radius: 999px;
@@ -249,11 +253,11 @@
 
 .calendar-cell.is-outside {
   background: rgba(255, 255, 255, 0.015);
-  opacity: 0.55;
+  border-style: dashed;
 }
 
 .calendar-cell.is-past:not(.is-today) {
-  opacity: 0.7;
+  background: transparent;
 }
 
 .calendar-cell.is-today {
@@ -371,7 +375,7 @@
 }
 
 .calendar-week-column.is-past:not(.is-today) {
-  opacity: 0.72;
+  background: transparent;
 }
 
 .calendar-week-head {
@@ -407,7 +411,6 @@
 
 .calendar-week-empty {
   color: var(--text-dim);
-  opacity: 0.4;
   text-align: center;
   padding-top: 0.5rem;
 }
@@ -484,6 +487,270 @@
   color: var(--text-dim);
 }
 
+/* Premieres and reminders -------------------------------------------------- */
+.calendar-view {
+  align-self: flex-start;
+}
+
+.calendar-results {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.calendar-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.calendar-note .calendar-retry {
+  min-height: 44px;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--accent-strong);
+  cursor: pointer;
+}
+
+.calendar-own {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--accent-strong);
+}
+
+.calendar-event-card.is-own,
+.calendar-event-pill.is-own,
+.calendar-row.is-own {
+  border-left: 3px solid var(--accent);
+}
+
+.calendar-week-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+/* A column is too narrow for the poster and the title side by side. */
+@media (min-width: 901px) {
+  .calendar-week-item .movie-card-surface.calendar-event-card {
+    flex-direction: column;
+    padding-right: 0.5rem;
+  }
+}
+
+.calendar-week-item .calendar-event-card-title {
+  overflow-wrap: anywhere;
+  -webkit-line-clamp: 3;
+}
+
+.calendar-month .movie-card-surface.calendar-event-pill {
+  padding-right: 30px;
+}
+
+/* A pill is lower than the usual 30px button, which would hang over the next. */
+.calendar-month .calendar-event-pill .card-info-btn {
+  top: 50%;
+  right: 3px;
+  width: 24px;
+  height: 24px;
+  margin-top: -12px;
+}
+
+.calendar-remind {
+  min-height: 44px;
+  padding: 0.4rem 0.75rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--accent-strong);
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.calendar-remind.is-saved {
+  background: var(--accent-soft);
+}
+
+.calendar-remind:disabled {
+  cursor: default;
+  color: var(--text-muted);
+}
+
+/* One picker for the whole screen, over it, so no column can push it aside. */
+.calendar-picker .list-popover {
+  position: fixed;
+  /* Over the notice about guest saves (205), which appears at the first choice. */
+  z-index: 206;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  overflow-y: auto;
+  background: rgba(2, 8, 16, 0.6);
+  animation: none;
+}
+
+.calendar-picker .list-popover__option {
+  text-align: left;
+}
+
+.list-popover__note {
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.4;
+  color: rgba(245, 245, 245, 0.78);
+}
+
+.list-popover__done {
+  min-height: 44px;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--accent-strong);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.list-popover__subject {
+  overflow-wrap: anywhere;
+  color: rgba(245, 245, 245, 0.78);
+}
+
+/* Agenda (phone) ----------------------------------------------------------- */
+.calendar-agenda,
+.calendar-agenda__day,
+.calendar-agenda__earlier[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.calendar-agenda h2 {
+  margin: 0;
+  font-size: 0.95rem;
+  color: var(--text-muted);
+}
+
+.calendar-agenda h2::first-letter {
+  text-transform: uppercase;
+}
+
+.calendar-agenda__day.is-today h2 {
+  color: var(--accent-strong);
+}
+
+.calendar-agenda__none {
+  margin: 0;
+  padding: 0.85rem 1rem;
+  border: 1px dashed var(--border-strong);
+  border-radius: 0.9rem;
+  color: var(--text-muted);
+}
+
+.calendar-agenda__earlier summary {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: fit-content;
+  min-height: 44px;
+  padding: 0 1.1rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  cursor: pointer;
+  color: var(--text-muted);
+}
+
+.calendar-agenda__earlier summary::-webkit-details-marker {
+  display: none;
+}
+
+.calendar-agenda__earlier summary::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  margin-top: -4px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.calendar-agenda__earlier[open] summary::after {
+  margin-top: 4px;
+  transform: rotate(225deg);
+}
+
+.calendar-agenda ul {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.calendar-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 0.9rem;
+  background: var(--card-bg);
+}
+
+.calendar-row__link {
+  display: flex;
+  gap: 0.75rem;
+  min-width: 0;
+  text-decoration: none;
+}
+
+.calendar-row__poster {
+  position: relative;
+  flex-shrink: 0;
+  width: 64px;
+  height: 96px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 0.5rem;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-muted);
+}
+
+.calendar-row__poster img {
+  object-fit: cover;
+}
+
+.calendar-row__body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.calendar-row__title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.calendar-row__kind {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.calendar-row .calendar-remind {
+  align-self: stretch;
+}
+
 /* Responsive -------------------------------------------------------------- */
 @media (max-width: 900px) {
   .calendar-hero {
@@ -511,32 +778,4 @@
     justify-content: center;
   }
 
-  .calendar-weekday-row,
-  .calendar-month-grid {
-    gap: 0.3rem;
-  }
-
-  .calendar-cell {
-    min-height: 84px;
-    padding: 0.35rem;
-  }
-
-  .calendar-weekday {
-    font-size: 0.65rem;
-    text-align: center;
-    padding: 0;
-  }
-
-  .calendar-event-pill-title {
-    display: none;
-  }
-
-  .calendar-event-pill {
-    justify-content: center;
-    padding: 0.15rem;
-  }
-
-  .calendar-week {
-    grid-template-columns: 1fr;
-  }
 }

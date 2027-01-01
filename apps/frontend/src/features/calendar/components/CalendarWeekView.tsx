@@ -2,12 +2,14 @@
 
 import type { CalendarDay } from "../hooks/useCalendarReleases";
 import { CalendarEventCard } from "./CalendarEventCard";
+import { isOwn, RemindButton, type Reminder } from "./RemindButton";
 
 type Props = {
   days: CalendarDay[];
+  reminder: Reminder;
 };
 
-export function CalendarWeekView({ days }: Props) {
+export function CalendarWeekView({ days, reminder }: Props) {
   return (
     <div className="calendar-week">
       {days.map((day) => {
@@ -27,12 +29,19 @@ export function CalendarWeekView({ days }: Props) {
             </div>
             <div className="calendar-week-events">
               {day.events.length === 0 ? (
-                <span className="calendar-week-empty" aria-hidden="true">
-                  ·
+                <span className="calendar-week-empty">
+                  <span aria-hidden="true">·</span>
+                  <span className="visually-hidden">Порожньо</span>
                 </span>
               ) : (
                 day.events.map((event) => (
-                  <CalendarEventCard key={event.id} event={event} />
+                  <div key={event.id} className="calendar-week-item">
+                    <CalendarEventCard
+                      event={event}
+                      own={isOwn(reminder.listsOf(event))}
+                    />
+                    <RemindButton event={event} reminder={reminder} />
+                  </div>
                 ))
               )}
             </div>

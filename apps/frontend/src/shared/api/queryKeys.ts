@@ -18,6 +18,7 @@ export const webQueryKeys = {
   saved: (userId: string) => ["saved", userId] as const,
   calendarDates: (userId: string, ids: string[]) =>
     ["calendar-dates", userId, ids] as const,
+  premieres: (from: string, to: string) => ["premieres", from, to] as const,
   home: () => ["home"] as const,
   person: (id: number) => ["person", id] as const,
   personPick: (id: number, role: string) => ["person-pick", id, role] as const,

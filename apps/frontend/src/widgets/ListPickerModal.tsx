@@ -9,6 +9,12 @@ type Props = {
   selected: ListType[];
   onClose: () => void;
   onChange: (next: ListType[]) => void;
+  /** An overlay that keeps Tab inside it, not a popover beside its button. */
+  modal?: boolean;
+  /** Which title the lists are for, when the place does not show it. */
+  subject?: string;
+  /** What the person should know before choosing. */
+  note?: string;
 };
 
 const DEFAULT_LISTS: { type: ListType; label: string }[] = [
@@ -26,6 +32,9 @@ export function ListPickerModal({
   selected,
   onClose,
   onChange,
+  modal = false,
+  subject,
+  note,
 }: Props) {
   const [draft, setDraft] = useState<ListType[]>([]);
   const cardRef = useRef<HTMLDivElement | null>(null);
@@ -37,6 +46,23 @@ export function ListPickerModal({
     setDraft(selected);
   }, [isOpen, selected]);
 
+  // Focus goes into the lists and comes back to whatever opened them, unless
+  // the person has already moved elsewhere.
+  useEffect(() => {
+    if (!isOpen) {
+      return;
+    }
+    const opener = document.activeElement as HTMLElement | null;
+    const card = cardRef.current;
+    card?.querySelector("button")?.focus();
+    return () => {
+      const active = document.activeElement;
+      if (!active || active === document.body || card?.contains(active)) {
+        opener?.focus();
+      }
+    };
+  }, [isOpen]);
+
   useEffect(() => {
     if (!isOpen) {
       return;
@@ -44,6 +70,15 @@ export function ListPickerModal({
     const handleKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         onClose();
+      }
+      const options = cardRef.current?.querySelectorAll("button");
+      if (modal && event.key === "Tab" && options?.length) {
+        const index = Array.from(options).indexOf(
+          document.activeElement as HTMLButtonElement
+        );
+        const step = event.shiftKey ? -1 : 1;
+        event.preventDefault();
+        options[(index + step + options.length) % options.length].focus();
       }
     };
     const handleClick = (event: MouseEvent) => {
@@ -60,7 +95,7 @@ export function ListPickerModal({
       document.removeEventListener("keydown", handleKey);
       document.removeEventListener("mousedown", handleClick);
     };
-  }, [isOpen, onClose]);
+  }, [isOpen, modal, onClose]);
 
   const items = useMemo(() => DEFAULT_LISTS, []);
 
@@ -69,9 +104,18 @@ export function ListPickerModal({
   }
 
   return (
-    <div className="list-popover" role="dialog" aria-modal="false">
+    <div
+      className="list-popover"
+      role="dialog"
+      aria-modal={modal}
+      aria-label={
+        subject ? `${copy.actions.addToList}: ${subject}` : copy.actions.addToList
+      }
+    >
       <div className="list-popover__card" ref={cardRef}>
         <div className="list-popover__head">{copy.actions.addToList}</div>
+        {subject ? <div className="list-popover__subject">{subject}</div> : null}
+        {note ? <p className="list-popover__note">{note}</p> : null}
         <div className="list-popover__options">
           {items.map((item) => {
             const active = draft.includes(item.type);
@@ -79,6 +123,7 @@ export function ListPickerModal({
               <button
                 key={item.type}
                 type="button"
+                aria-pressed={active}
                 className={`list-popover__option${active ? " active" : ""}`}
                 onClick={() => {
                   const next = active
@@ -101,6 +146,11 @@ export function ListPickerModal({
             );
           })}
         </div>
+        {modal ? (
+          <button type="button" className="list-popover__done" onClick={onClose}>
+            Готово
+          </button>
+        ) : null}
       </div>
     </div>
   );
