@@ -164,27 +164,39 @@ export function TitleDetailsScreen({ initialContent }: Props) {
                 formatDate={formatDate}
                 yearFromDate={yearFromDate}
               />
-              <Reveal>
+              <Reveal className="details-order-rest">
                 <TitleDetailsInfoPanels
-                  details={details}
                   metaRows={metaRows}
-                  currentListTypes={currentListTypes}
                   statusListType={statusListType}
                   localRating={localRating}
                   localWatchCount={localWatchCount}
-                  onListChange={handleListChange}
                   onRatingChange={handleRatingChange}
                   onWatchCountChange={handleWatchCountChange}
-                  formatDate={formatDate}
                 />
               </Reveal>
-              <Reveal><EpisodeTracker details={details} /></Reveal>
-              <Reveal>{details?.mediaType === "movie" && <div className="tonight-bar"><Link href={`/world?country=${details.originCountry?.includes("JP")?"KR":"JP"}&mode=personal&seed=${details.id}&intent=${encodeURIComponent("Схожі теми з іншої кінотрадиції")}`}>Цей, але з іншої країни ↗</Link></div>}
-          <WatchProvidersPanel providers={details.watchProviders} /></Reveal>
-              <Reveal className="details-recommend-row"><RecommendToFriend details={details} /></Reveal>
-              <AddToSharedList details={details} />
+              <Reveal className="details-order-rest">
+                <EpisodeTracker details={details} />
+              </Reveal>
+              <Reveal className="details-order-watch">
+                <WatchProvidersPanel providers={details.watchProviders} />
+              </Reveal>
+              {details.mediaType === "movie" ? (
+                <Reveal className="details-order-rest">
+                  <div className="tonight-bar details-section">
+                    <Link href={`/world?country=${details.originCountry?.includes("JP") ? "KR" : "JP"}&mode=personal&seed=${details.id}&intent=${encodeURIComponent("Схожі теми з іншої кінотрадиції")}`}>
+                      Цей, але з іншої країни ↗
+                    </Link>
+                  </div>
+                </Reveal>
+              ) : null}
+              <Reveal className="details-recommend-row details-order-rest">
+                <RecommendToFriend details={details} />
+              </Reveal>
+              <div className="details-order-rest">
+                <AddToSharedList details={details} />
+              </div>
               {details.cast && details.cast.length > 0 ? (
-                <Reveal>
+                <Reveal className="details-order-cast">
                   <CastSlider cast={details.cast} />
                 </Reveal>
               ) : null}
@@ -194,7 +206,7 @@ export function TitleDetailsScreen({ initialContent }: Props) {
           {error ? <p className="hint details-error">{error}</p> : null}
 
           {recommendations.length > 0 ? (
-            <Reveal>
+            <Reveal className="details-order-rest">
               <section className="details-recs details-section">
                 <SearchResultsGrid
                   items={recommendations}

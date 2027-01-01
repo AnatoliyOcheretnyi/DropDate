@@ -18,6 +18,7 @@ import { useSuggestions } from "../../../shared/hooks/useSuggestions";
 import { useToasts } from "../../../shared/hooks/useToasts";
 import type { ListType } from "../../../shared/types/releases";
 import { fetchDetails } from "../api/detailsApi";
+import { buildTitleMetaRows } from "../utils/titleMeta";
 
 const formatDate = (value?: string) => {
   if (!value) {
@@ -332,56 +333,7 @@ export function useTitleDetails() {
     if (!details) {
       return [];
     }
-    return [
-      {
-        label: copy.details.labels.type,
-        value:
-          details.mediaType === "movie"
-            ? copy.mediaType.movie
-            : copy.mediaType.series,
-      },
-      {
-        label: copy.details.labels.status,
-        value: details.status || copy.misc.dash,
-      },
-      {
-        label: copy.details.labels.release,
-        value: details.releaseDate
-          ? formatDate(details.releaseDate)
-          : formatDate(details.firstAirDate),
-      },
-      {
-        label: copy.details.labels.runtime,
-        value: details.runtime
-          ? `${details.runtime} ${copy.details.facts.minutesSuffix}`
-          : copy.misc.dash,
-      },
-      {
-        label: copy.details.labels.seasonsEpisodes,
-        value:
-          details.seasonCount || details.episodeCount
-            ? `${details.seasonCount || 0} / ${details.episodeCount || 0}`
-            : copy.misc.dash,
-      },
-      {
-        label: copy.details.labels.rating,
-        value: details.voteAverage
-          ? details.voteAverage.toFixed(1)
-          : copy.misc.dash,
-      },
-      {
-        label: copy.details.labels.votes,
-        value: details.voteCount
-          ? details.voteCount.toString()
-          : copy.misc.dash,
-      },
-      {
-        label: copy.details.labels.popularity,
-        value: details.popularity
-          ? details.popularity.toFixed(1)
-          : copy.misc.dash,
-      },
-    ];
+    return buildTitleMetaRows(details);
   }, [details]);
 
   return {

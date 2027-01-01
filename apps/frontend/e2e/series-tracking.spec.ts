@@ -218,12 +218,14 @@ test("a very long title does not widen the series page on a phone", async ({ pag
   await open(page);
   await season(page, 2).click();
   await expect(page.locator(".tracking-status")).toBeVisible();
-  // The page's column is already 7px wider than 390 without this feature (release panel),
-  // so the measure is the column: nothing this feature draws may stick out of it.
+  // On phones, .details-main uses display: contents, so measure the visible column box
+  // (.details-primary-actions) and verify the document itself does not overflow.
   const widest = await page
     .locator(".details-actions, .tracking-status, .tracking-status *, .episode-tracker, .episode-tracker summary *")
     .evaluateAll((els) => Math.max(...els.map((el) => el.getBoundingClientRect().right)));
-  const column = await page.locator(".details-main").evaluate((el) => el.getBoundingClientRect().right);
-  expect(column).toBeLessThanOrEqual(398);
+  const column = await page.locator(".details-primary-actions").evaluate((el) => el.getBoundingClientRect().right);
+  const pageWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+  expect(pageWidth).toBeLessThanOrEqual(390);
+  expect(column).toBeLessThanOrEqual(390);
   expect(widest).toBeLessThanOrEqual(column + 0.5);
 });
