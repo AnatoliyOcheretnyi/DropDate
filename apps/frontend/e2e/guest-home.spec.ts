@@ -248,10 +248,10 @@ for (const [name, premieres, text] of [
     await expect(page.getByText(text)).toBeVisible();
     await expect(page.locator(".taste-picker__poster")).toHaveCount(12);
     await expect(page.getByRole("link", { name: "Весь календар" })).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath("premieres-state.png") });
     await page.getByRole("button", { name: "Створити акаунт" }).click();
     await expect(page.getByRole("dialog")).toBeVisible();
     expect(await overflow(page)).toBeLessThanOrEqual(0);
-    await page.screenshot({ path: testInfo.outputPath("premieres-state.png") });
     expect(errors).toEqual([]);
   });
 }
@@ -303,9 +303,12 @@ for (const width of [320, 390, 1280]) {
 test("a frame that does not load leaves its text and link", async ({ page }) => {
   await stub(page);
   await page.route(/77\.jpg/, (route) => route.fulfill({ status: 500 }));
+  const refused = page.waitForResponse(/77\.jpg/);
   await page.goto("/");
   const play = page.getByRole("link", { name: "Грати в «Кадр дня»" });
   await play.scrollIntoViewIfNeeded();
+  // Before the answer there is no frame either.
+  expect((await refused).status()).toBe(500);
   await expect(page.locator(".guest-home__frame")).toHaveCount(0);
   await expect(play).toBeVisible();
 });
