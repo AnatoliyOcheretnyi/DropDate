@@ -1,4 +1,5 @@
 "use client";
+import { useHomeRail } from "./HomeRails";
 import { MovieInfoButton } from "../../../shared/ui/MovieInfoButton";
 import Link from "next/link";
 import { useMemo, useState } from "react";
@@ -39,7 +40,7 @@ export function TonightPicker() {
         .sort((a, b) => (b.tmdbRating ?? 0) - (a.tmdbRating ?? 0)),
     [watchlist, genre, runtime],
   );
-  const picks = matches.slice(offset, offset + 3);
+  const picks = useHomeRail("tonight", open ? matches.slice(offset, offset + 3) : []);
   return (
     <section className="tonight">
       <div className="tonight-bar">

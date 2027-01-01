@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { TasteOnboarding } from "./TasteOnboarding";
+import { HomeTasteSurvey, TasteOnboarding } from "./TasteOnboarding";
 import { TASTE_PICKS_KEY, useTastePicks } from "../store/tastePicks";
 
 const mocks = vi.hoisted(() => ({ fetch: vi.fn(), signedIn: true, query: "" }));
@@ -13,9 +13,9 @@ vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(m
 vi.mock("../../../shared/lib/analytics", () => ({ track: vi.fn() }));
 
 const status = { stage: "genre", completed: false, genreComparisons: 0, countryComparisons: 0, targetComparisons: 8 };
-function mount() {
+function mount(emphasis: "inline" | "overlay" = "overlay") {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return { client, ...render(<QueryClientProvider client={client}><TasteOnboarding emphasis="overlay" /></QueryClientProvider>) };
+  return { client, ...render(<QueryClientProvider client={client}><TasteOnboarding emphasis={emphasis} /></QueryClientProvider>) };
 }
 
 describe("optional taste onboarding", () => {
@@ -25,6 +25,49 @@ describe("optional taste onboarding", () => {
     mocks.query = "";
     localStorage.clear();
     useTastePicks.setState({ items: [], transfer: undefined, isRead: false, storageUnavailable: false });
+  });
+
+  it("lets a signed-in viewer defer the inline survey", async () => {
+    let snoozed = false;
+    mocks.fetch.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (init?.method === "POST") {
+        snoozed = true;
+      }
+      const next = snoozed ? { ...status, snoozedUntil: "2999-01-01T00:00:00Z" } : status;
+      return new Response(JSON.stringify(url.endsWith("onboarding") ? next :
+        url.includes("/next") ? { kind: "genre", left: "action", right: "comedy", round: 1 } : { items: [] }));
+    });
+    const { container } = mount("inline");
+    const later = await screen.findByRole("button", { name: "Нагадати завтра" });
+    expect(container.querySelector(".taste-onboarding-shell--overlay")).toBeNull();
+    fireEvent.click(later);
+    await waitFor(() => expect(container).toBeEmptyDOMElement());
+  });
+
+  it.each([
+    ["", "feed"],
+    ["taste=1", "top"],
+  ])("with the query '%s' shows the home survey once, in the %s place", async (query, place) => {
+    mocks.query = query;
+    mocks.fetch.mockImplementation(async (url: string) => new Response(JSON.stringify(
+      url.endsWith("onboarding") ? status :
+      url.includes("/next") ? { kind: "genre", left: "action", right: "comedy", round: 1 } : { items: [] })));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <div data-testid="top"><HomeTasteSurvey place="top" /></div>
+        <div data-testid="feed"><HomeTasteSurvey place="feed" /></div>
+      </QueryClientProvider>,
+    );
+    const heading = await screen.findByRole("heading", { name: "Зробимо рекомендації твоїми" });
+    expect(screen.getByTestId(place)).toContainElement(heading);
+  });
+
+  it("hides missing status data after a successful request", async () => {
+    mocks.fetch.mockImplementation(async () => new Response("{}"));
+    const { client, container } = mount("inline");
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    expect(container).toBeEmptyDOMElement();
   });
 
   it.each([401, 500, 503])("does not show an error panel on the home page for HTTP %s", async (code) => {

@@ -8,6 +8,7 @@ import type { Suggestion } from "../../../shared/lib/release";
 import { copy } from "../../../shared/lib/strings";
 import { CoverImage } from "../../../shared/ui/CoverImage";
 import { AnimatedMovieRail } from "./AnimatedMovieRail";
+import { useHomeRail } from "./HomeRails";
 import { useRetainedData } from "../hooks/useRetainedData";
 import { Icon } from "../../../shared/ui/Icon";
 import { backendFetch } from "../../../shared/api/backendFetch";
@@ -50,7 +51,7 @@ export function TopTen({ items }: Props) {
     retry: 1,
   });
   const displayed = useRetainedData(query.data, "home-chart");
-  const ranked = (displayed?.items ?? []).slice(0, SIZE);
+  const ranked = useHomeRail("chart", displayed?.items ?? [], SIZE);
   const displayedPeriod = displayed?.period ?? period;
 
   return (

@@ -14,6 +14,7 @@ import { useSavedReleases } from "../../saved/hooks/useSavedReleases";
 import { useAuth } from "../../../shared/state/auth";
 import { useRecommendations } from "../hooks/useRecommendations";
 import { useHomeSections } from "../hooks/useHomeSections";
+import { HomeRails } from "../components/HomeRails";
 import { HomeHero } from "../components/HomeHero";
 import { DiscoverySection } from "../components/DiscoverySection";
 import { HomeCalendar } from "../components/HomeCalendar";
@@ -25,7 +26,7 @@ import { TasteChips } from "../components/TasteChips";
 import { Reveal } from "../../../shared/ui/Reveal";
 import { DailyPickCard, DailyPickEmpty } from "../components/DailyPickCard";
 import { useDailyPick } from "../hooks/useDailyPick";
-import { TasteOnboarding } from "../components/TasteOnboarding";
+import { HomeTasteSurvey } from "../components/TasteOnboarding";
 import { TonightPicker } from "../components/TonightPicker";
 import { ContinueWatching } from "../components/ContinueWatching";
 import { useToasts } from "../../../shared/hooks/useToasts";
@@ -135,135 +136,138 @@ export function HomeScreen({ sections }: Props) {
       <AppPageShell
         savedCount={saved.length}
       >
-        <Suspense fallback={null}>
-          <TasteOnboarding emphasis="overlay" />
-        </Suspense>
-        <HomeHero
-          savedLoaded={isSavedLoaded}
-          spotlight={spotlight}
-          getListTypes={getListTypes}
-          onChangeLists={handleChangeLists}
-        />
-        <Reveal>
-          <TopTen
-            items={sectionState.popularMovies}
+        <HomeRails>
+          <Suspense fallback={null}>
+            <HomeTasteSurvey place="top" />
+          </Suspense>
+          <HomeHero
+            savedLoaded={isSavedLoaded}
+            spotlight={spotlight}
+            getListTypes={getListTypes}
+            onChangeLists={handleChangeLists}
           />
-        </Reveal>
-        <TonightPicker />
-        <ContinueWatching />
-        <PersonalCollection kind="released" saved={saved} getListTypes={getListTypes} onChangeLists={handleChangeLists} />
-
-        {isSignedIn && isDailyPickEmpty ? (
+          <ContinueWatching />
           <Reveal>
-            <DailyPickEmpty />
+            <HomeCalendar isSignedIn={isSignedIn} />
           </Reveal>
-        ) : null}
-
-        {isDailyPickUnavailable ? (
-          <p className="home-collection__status" role="status">
-            Фільм дня поки недоступний. Твої вподобання збережені.
-            {" "}<button className="home-collection__retry" type="button" disabled={isRetryingDailyPick} onClick={() => void retryDailyPick()}>
-              {isRetryingDailyPick ? "Шукаємо…" : "Спробувати ще раз"}
-            </button>
-          </p>
-        ) : null}
-
-        {dailyPick ? (
+          <PersonalCollection kind="released" saved={saved} getListTypes={getListTypes} onChangeLists={handleChangeLists} />
+          <Suspense fallback={null}>
+            <HomeTasteSurvey place="feed" />
+          </Suspense>
           <Reveal>
-            <DailyPickCard
-              savedLoaded={isSavedLoaded}
-              pick={dailyPick}
-              saved={getListTypes({
-                id: dailyPick.tmdbId,
-                mediaType: dailyPick.mediaType,
-                title: dailyPick.title,
-                year: dailyPick.year,
-                posterUrl: dailyPick.posterUrl,
-              }).includes("watchlist")}
-              action={dailyPickState?.action ?? "none"}
-              revealed={dailyPickState?.revealed === true}
-              busy={isUpdatingDailyPick}
-              onReveal={() => {
-                void revealDailyPick().then((result) => {
-                  if (!result.ok) {
-                    pushToast(result.message, "warning");
-                  }
-                });
-              }}
-              onToggleSave={(suggestion) => {
-                const current = getListTypes(suggestion);
-                if (!current.includes("watchlist")) {
-                  handleChangeLists(suggestion, [...current, "watchlist"]);
-                }
-                void setDailyPickAction("saved").then((result) => {
-                  if (!result.ok) {
-                    pushToast(result.message, "warning");
-                  }
-                });
-              }}
-              onDislike={() => {
-                void setDailyPickAction("disliked").then((result) => {
-                  if (!result.ok) {
-                    pushToast(result.message, "warning");
-                  }
-                });
-              }}
+            <TopTen
+              items={sectionState.popularMovies}
             />
           </Reveal>
-        ) : null}
+          <TonightPicker />
 
-        <Reveal>
-          <DiscoverySection
-            recommendations={recommendationsWithReasons}
-            novelty={novelty}
-            onNovelty={setNovelty}
-            onFeedback={sendFeedback}
-            onExclude={exclude}
-            exhausted={exhausted}
-            onRestart={restart}
-            error={recommendationsError}
-            isLoading={isRecommendationsLoading}
-            onRefresh={refreshRecommendations}
-            isRefreshing={isRecommendationsRefreshing}
-            fallbackItems={sectionState.popularMovies}
-          />
-        </Reveal>
+          {isSignedIn && isDailyPickEmpty ? (
+            <Reveal>
+              <DailyPickEmpty />
+            </Reveal>
+          ) : null}
 
-        <PersonalCollection kind="gems" saved={saved} getListTypes={getListTypes} onChangeLists={handleChangeLists} />
-        <PersonalCollection kind="country" saved={saved} getListTypes={getListTypes} onChangeLists={handleChangeLists} />
-        <PersonalCollection kind="people" saved={saved} getListTypes={getListTypes} onChangeLists={handleChangeLists} />
+          {isDailyPickUnavailable ? (
+            <p className="home-collection__status" role="status">
+              Фільм дня поки недоступний. Твої вподобання збережені.
+              {" "}<button className="home-collection__retry" type="button" disabled={isRetryingDailyPick} onClick={() => void retryDailyPick()}>
+                {isRetryingDailyPick ? "Шукаємо…" : "Спробувати ще раз"}
+              </button>
+            </p>
+          ) : null}
 
-        <Reveal>
-          <HomeCalendar isSignedIn={isSignedIn} />
-        </Reveal>
+          {dailyPick ? (
+            <Reveal>
+              <DailyPickCard
+                savedLoaded={isSavedLoaded}
+                pick={dailyPick}
+                saved={getListTypes({
+                  id: dailyPick.tmdbId,
+                  mediaType: dailyPick.mediaType,
+                  title: dailyPick.title,
+                  year: dailyPick.year,
+                  posterUrl: dailyPick.posterUrl,
+                }).includes("watchlist")}
+                action={dailyPickState?.action ?? "none"}
+                revealed={dailyPickState?.revealed === true}
+                busy={isUpdatingDailyPick}
+                onReveal={() => {
+                  void revealDailyPick().then((result) => {
+                    if (!result.ok) {
+                      pushToast(result.message, "warning");
+                    }
+                  });
+                }}
+                onToggleSave={(suggestion) => {
+                  const current = getListTypes(suggestion);
+                  if (!current.includes("watchlist")) {
+                    handleChangeLists(suggestion, [...current, "watchlist"]);
+                  }
+                  void setDailyPickAction("saved").then((result) => {
+                    if (!result.ok) {
+                      pushToast(result.message, "warning");
+                    }
+                  });
+                }}
+                onDislike={() => {
+                  void setDailyPickAction("disliked").then((result) => {
+                    if (!result.ok) {
+                      pushToast(result.message, "warning");
+                    }
+                  });
+                }}
+              />
+            </Reveal>
+          ) : null}
 
-        <Reveal>
-          <UpcomingRail
-            savedLoaded={isSavedLoaded}
-            items={sectionState.upcoming}
-            isLoading={isTrendingRefreshing}
-            getListTypes={getListTypes}
-            onChangeLists={handleChangeLists}
-          />
-        </Reveal>
+          <Reveal>
+            <DiscoverySection
+              recommendations={recommendationsWithReasons}
+              novelty={novelty}
+              onNovelty={setNovelty}
+              onFeedback={sendFeedback}
+              onExclude={exclude}
+              exhausted={exhausted}
+              onRestart={restart}
+              error={recommendationsError}
+              isLoading={isRecommendationsLoading}
+              onRefresh={refreshRecommendations}
+              isRefreshing={isRecommendationsRefreshing}
+              fallbackItems={sectionState.popularMovies}
+            />
+          </Reveal>
 
-        <Reveal>
-          <NewReleases
-            movies={sectionState.popularMovies}
-            series={sectionState.popularSeries}
-            isLoading={isTrendingRefreshing}
-            getListTypes={getListTypes}
-            onChangeLists={handleChangeLists}
-          />
-        </Reveal>
+          <PersonalCollection kind="gems" saved={saved} getListTypes={getListTypes} onChangeLists={handleChangeLists} />
+          <PersonalCollection kind="country" saved={saved} getListTypes={getListTypes} onChangeLists={handleChangeLists} />
+          <PersonalCollection kind="people" saved={saved} getListTypes={getListTypes} onChangeLists={handleChangeLists} />
 
-        <Reveal>
-          <TasteChips
-            getListTypes={getListTypes}
-            onChangeLists={handleChangeLists}
-          />
-        </Reveal>
+          <Reveal>
+            <UpcomingRail
+              savedLoaded={isSavedLoaded}
+              items={sectionState.upcoming}
+              isLoading={isTrendingRefreshing}
+              getListTypes={getListTypes}
+              onChangeLists={handleChangeLists}
+            />
+          </Reveal>
 
+          <Reveal>
+            <NewReleases
+              movies={sectionState.popularMovies}
+              series={sectionState.popularSeries}
+              isLoading={isTrendingRefreshing}
+              getListTypes={getListTypes}
+              onChangeLists={handleChangeLists}
+            />
+          </Reveal>
+
+          <Reveal>
+            <TasteChips
+              getListTypes={getListTypes}
+              onChangeLists={handleChangeLists}
+            />
+          </Reveal>
+        </HomeRails>
         <ToastStack toasts={toasts} onDismiss={dismissToast} />
       </AppPageShell>
     </main>

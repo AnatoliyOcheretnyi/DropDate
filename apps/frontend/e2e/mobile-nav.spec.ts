@@ -171,12 +171,11 @@ test("the navigation leaves every answer of a game round in reach", async ({
   expect(box.y + box.height).toBeLessThanOrEqual(await navTop());
 });
 
-test("the first-visit taste step can be postponed from under the navigation", async ({
+test("the profile link focuses the inline taste step and lets you postpone it", async ({
   page,
   isMobile,
 }) => {
-  test.skip(!isMobile, "phone layout only");
-  await page.setViewportSize({ width: 375, height: 553 });
+  if (isMobile) await page.setViewportSize({ width: 320, height: 640 });
   await page.route("**/api/auth/refresh", (route) =>
     route.fulfill({
       json: {
@@ -203,16 +202,35 @@ test("the first-visit taste step can be postponed from under the navigation", as
       json: { kind: "genre", left: "action", right: "comedy", round: 1 },
     }),
   );
-  await page.goto("/?taste=1");
-  const overlay = page.locator(".taste-onboarding-shell--overlay");
-  const later = overlay.locator(".taste-onboarding__later");
-  await expect(later).toBeVisible();
+  await page.route(/\/api\/taste\?kind=/, (route) =>
+    route.fulfill({ json: { items: [] } }),
+  );
+  // Rails that arrive late must not push the survey away.
+  await page.route(/\/api\/(home|episodes|popular|new-releases)/, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await route.fulfill({ json: {} });
+  });
+  await page.goto("/profile?tab=taste");
+  const lastRail = page.waitForResponse("**/api/new-releases");
+  await page.getByRole("button", { name: "Обрати жанри" }).click();
+  await expect(page).toHaveURL(/\?taste=1$/);
+  const survey = page.locator(".taste-onboarding-shell");
+  const heading = survey.locator("h2");
+  await expect(heading).toBeFocused();
+  await lastRail;
+  await page.waitForTimeout(500);
+  await expect(heading).toBeInViewport();
+  await expect(survey).not.toHaveClass(/taste-onboarding-shell--overlay/);
+  const later = survey.locator(".taste-onboarding__later");
+  if (!isMobile) return;
   const nav = page.getByRole("navigation", { name: "Мобільна навігація" });
   await expect
     .poll(async () => {
-      await overlay.evaluate((layer) => layer.scrollTo(0, layer.scrollHeight));
+      await later.evaluate((button) => button.scrollIntoView({ block: "center" }));
       const button = (await later.boundingBox())!;
       return button.y + button.height - (await nav.boundingBox())!.y;
     })
     .toBeLessThanOrEqual(0);
+  await later.click();
+  await expect(survey).toHaveCount(0);
 });

@@ -30,5 +30,9 @@ export async function fetchDiscoverResults(
     throw new Error("Не вдалося завантажити добірку");
   }
 
-  return response.payload;
+  return {
+    ...response.payload,
+    results: response.payload.results ?? [],
+    hasMore: Boolean(response.payload.results?.length && response.payload.hasMore),
+  };
 }

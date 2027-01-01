@@ -116,7 +116,7 @@ main.page {
 main.page--home {
   width: 100%;
   max-width: none;
-  padding-bottom: 6rem;
+  padding-bottom: 0;
   gap: 0;
 }
 
@@ -223,7 +223,7 @@ body:has(.offline-notice) .site-header {
   }
 
   main.page--home {
-    padding-bottom: 5rem;
+    padding-bottom: 0;
   }
 }
 
