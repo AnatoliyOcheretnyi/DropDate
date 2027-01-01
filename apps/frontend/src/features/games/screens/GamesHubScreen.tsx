@@ -3,6 +3,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useBrowserValue } from "../../../shared/hooks/useBrowserValue";
 import { Reveal } from "../../../shared/ui/Reveal";
 import { webQueryKeys } from "../../../shared/api/queryKeys";
 import { fetchWithAuth, useAuth } from "../../../shared/state/auth";
@@ -95,12 +96,12 @@ const DAILY_ROTATION = [
   { label: "Вгадай рік", href: "/games/year?daily=1", statsKey: "year" },
 ];
 
-const dailyOfToday = () => {
+const dailyIndexOfToday = () => {
   const now = new Date();
   const utcDay = Math.floor(
     Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) / 86400000
   );
-  return DAILY_ROTATION[utcDay % DAILY_ROTATION.length];
+  return utcDay % DAILY_ROTATION.length;
 };
 
 const dailyDateLabel = () =>
@@ -168,8 +169,10 @@ export function GamesHubScreen() {
     (item.listTypes ?? []).includes("watchlist")
   ).length;
 
-  const daily = dailyOfToday();
-  const dailyStats = stats[daily.statsKey];
+  const dailyIndex = useBrowserValue(dailyIndexOfToday);
+  const dateLabel = useBrowserValue(dailyDateLabel);
+  const daily = dailyIndex === null ? null : DAILY_ROTATION[dailyIndex];
+  const dailyStats = daily ? stats[daily.statsKey] : undefined;
   const playedToday = isToday(dailyStats?.lastPlayedAt);
 
   const totals = useMemo(() => {
@@ -243,13 +246,13 @@ export function GamesHubScreen() {
 
       <Reveal>
         <DailyBanner
-          label={daily.label}
-          dateLabel={dailyDateLabel()}
+          label={daily?.label}
+          dateLabel={dateLabel ?? undefined}
           backdrop={backdrop}
           playedScore={
             playedToday && dailyStats ? `${dailyStats.bestScore}` : undefined
           }
-          onPlay={() => router.push(daily.href)}
+          onPlay={daily ? () => router.push(daily.href) : undefined}
         />
       </Reveal>
 

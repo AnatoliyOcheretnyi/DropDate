@@ -22,5 +22,6 @@ it("keeps the footer links in the four navigation columns and omits store badges
     expect(link.closest("nav")).toBeInTheDocument();
   }
   expect(footer.queryByRole("img")).not.toBeInTheDocument();
-  expect(footer.getByText(/Release radar for film and TV drops/)).toBeInTheDocument();
+  expect(footer.getByText(`© ${new Date().getFullYear()} DropDate`)).toBeInTheDocument();
+  expect(footer.queryByText(/Release radar/)).toBeNull();
 });

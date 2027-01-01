@@ -3,14 +3,15 @@
 import { CoverImage } from "../../../shared/ui/CoverImage";
 
 type Props = {
-  label: string;
-  dateLabel: string;
+  /** Absent until the browser knows which day it is. */
+  label?: string;
+  dateLabel?: string;
   backdrop?: string;
   /** Yesterday's per-question outcomes, if the player has any. */
   lastResult?: boolean[];
   /** Already played today: the CTA becomes the score instead. */
   playedScore?: string;
-  onPlay: () => void;
+  onPlay?: () => void;
 };
 
 /**
@@ -35,7 +36,7 @@ export function DailyBanner({
       <div className="daily-banner__body">
         <span className="daily-banner__badge">Щоденний виклик</span>
         <h2>
-          {label} · {dateLabel}
+          {label && dateLabel ? `${label} · ${dateLabel}` : "Гра дня"}
         </h2>
         <p>Однакові питання для всіх. Зіграй і поділись результатом.</p>
         {playedScore ? (
@@ -44,7 +45,12 @@ export function DailyBanner({
             <span>Сьогодні вже зіграно</span>
           </div>
         ) : (
-          <button type="button" className="daily-banner__cta" onClick={onPlay}>
+          <button
+            type="button"
+            className="daily-banner__cta"
+            onClick={onPlay}
+            disabled={!onPlay}
+          >
             Грати →
           </button>
         )}

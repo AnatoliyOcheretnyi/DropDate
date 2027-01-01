@@ -1758,12 +1758,6 @@
     justify-content: center;
   }
 
-  .site-footer-inner {
-    grid-template-columns: 1fr;
-    row-gap: 1rem;
-    justify-items: start;
-  }
-
   .footer-year {
     justify-self: start;
     text-align: left;
