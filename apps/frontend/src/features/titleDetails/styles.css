@@ -69,11 +69,12 @@
 }
 
 .details-back {
+  min-height: 44px;
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 999px;
   background: rgba(7, 13, 22, 0.55);
   color: var(--text-muted);
-  padding: 0.55rem 0.85rem;
+  padding: 0.55rem 0.95rem;
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
@@ -454,6 +455,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
+  min-height: 44px;
   padding: 0.55rem 0.85rem;
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.12);
@@ -596,6 +598,16 @@
   gap: 0.75rem;
 }
 
+.details-rating-row--solo {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: none;
+}
+
+.details-rating-row--single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .details-rating-row div {
   display: grid;
   gap: 0.25rem;
@@ -622,6 +634,10 @@
   justify-content: space-between;
   margin-top: 1rem;
   padding-top: 0;
+}
+
+.details-body--single {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .details-info-card {
@@ -752,13 +768,19 @@
 
 .rating-scale__track {
   display: flex;
-  gap: 0.22rem;
+  flex-wrap: wrap;
+  gap: 0.1rem;
 }
 
 .rating-pip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
   border: none;
   background: transparent;
-  padding: 0.12rem;
+  padding: 0;
   line-height: 0;
   cursor: pointer;
 }
@@ -822,8 +844,10 @@
 }
 
 .watch-stepper__btn {
-  width: 30px;
-  height: 30px;
+  min-width: 44px;
+  min-height: 44px;
+  width: 44px;
+  height: 44px;
   border: none;
   border-radius: 999px;
   background: transparent;
@@ -1016,7 +1040,7 @@
   }
 
   .details-body {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     justify-content: stretch;
     margin-top: 0.9rem;
   }
@@ -1029,53 +1053,174 @@
 @media (max-width: 600px) {
   .details-section,
   .details-inner {
-    width: 98vw;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
   }
 
   .details-page-layer {
-    padding-top: 4rem;
-    padding-bottom: 2rem;
+    display: grid;
+    grid-template-columns: clamp(92px, 29vw, 132px) minmax(0, 1fr);
+    column-gap: 0.75rem;
+    row-gap: 0.85rem;
+    align-items: start;
+    width: 100%;
+    padding: 4rem 0.65rem 2rem;
+    box-sizing: border-box;
   }
 
-  .details-inner {
-    padding-top: 0;
-    padding-bottom: 0;
+  .details-page-layer > * {
+    grid-column: 1 / -1;
+    min-width: 0;
+    max-width: 100%;
   }
 
-  .details-layout {
-    grid-template-columns: 1fr;
-    padding-top: 0.7rem;
-  }
-
-  .details-headline {
+  .details-hero--loaded,
+  .details-hero--loaded .details-inner,
+  .details-hero--loaded .details-layout,
+  .details-hero--loaded .details-headline,
+  .details-hero--loaded .details-main,
+  .details-hero--loaded .details-aside {
     display: contents;
   }
 
-  .details-poster {
-    width: clamp(112px, 34vw, 152px);
+  .details-hero--loaded .details-back {
+    grid-column: 1 / -1;
+    order: 0;
+    justify-self: start;
+  }
+
+  .details-hero--loaded .details-poster {
+    grid-column: 1 / 2;
     order: 1;
+    width: 100%;
   }
 
-  .details-aside {
-    order: 2;
+  .details-hero--loaded .details-heading {
+    grid-column: 2 / 3;
+    order: 1;
+    min-width: 0;
+    padding: 0.75rem 0.8rem;
+    border-radius: 1.1rem;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background:
+      linear-gradient(180deg, rgba(9, 16, 25, 0.82), rgba(8, 14, 23, 0.58)),
+      radial-gradient(circle at top left, rgba(115, 240, 193, 0.1), transparent 42%);
+    box-shadow: 0 20px 60px rgba(2, 8, 16, 0.24);
+    backdrop-filter: blur(18px);
   }
 
-  .details-main {
-    order: 3;
-  }
-
-  .details-main h1 {
+  .details-hero--loaded .details-heading h1 {
     max-width: none;
-    font-size: clamp(2rem, 10.5vw, 3rem);
+    margin: 0.45rem 0 0;
+    font-size: clamp(1.3rem, 6.2vw, 2.2rem);
+    line-height: 1.05;
+    overflow-wrap: anywhere;
   }
 
-  .details-main {
-    padding: 0.95rem 0.92rem 1rem;
+  .details-hero--loaded .details-primary-actions {
+    grid-column: 1 / -1;
+    order: 2;
+    min-width: 0;
+    padding: 0.85rem 0.9rem;
+    border-radius: 1.25rem;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: linear-gradient(180deg, rgba(9, 16, 25, 0.82), rgba(8, 14, 23, 0.58));
+    box-shadow: 0 20px 60px rgba(2, 8, 16, 0.24);
+    backdrop-filter: blur(18px);
   }
 
-  .details-release-panel {
-    grid-column: auto;
+  .details-hero--loaded .details-primary-actions .list-status-bar {
+    margin-top: 0;
+  }
+
+  .details-hero--loaded .details-release-panel {
+    grid-column: 1 / -1;
+    order: 3;
+    min-width: 0;
     display: flex;
+  }
+
+  .details-order-watch {
+    grid-column: 1 / -1;
+    order: 4;
+    min-width: 0;
+  }
+
+  .details-hero--loaded .details-story {
+    grid-column: 1 / -1;
+    order: 5;
+    min-width: 0;
+    padding: 0.95rem 0.92rem;
+    border-radius: 1.25rem;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: linear-gradient(180deg, rgba(9, 16, 25, 0.82), rgba(8, 14, 23, 0.58));
+    box-shadow: 0 20px 60px rgba(2, 8, 16, 0.24);
+    backdrop-filter: blur(18px);
+  }
+
+  .details-hero--loaded .details-story .details-tagline:first-child,
+  .details-hero--loaded .details-story .details-overview:first-child {
+    margin-top: 0;
+  }
+
+  .details-hero--loaded .details-director-card {
+    grid-column: 1 / -1;
+    order: 6;
+    min-width: 0;
+  }
+
+  .details-order-cast {
+    grid-column: 1 / -1;
+    order: 7;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+  }
+
+  .details-order-rest {
+    grid-column: 1 / -1;
+    order: 8;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .details-body,
+  .details-cast,
+  .details-recs {
+    margin-top: 0;
+  }
+
+  .details-info-card {
+    min-width: 0;
+    max-width: 100%;
+    min-height: 0;
+    padding: 1rem;
+  }
+
+  .details-user-controls,
+  .details-user-block,
+  .details-grid {
+    min-width: 0;
+  }
+
+  .details-user-block {
+    padding: 0.8rem;
+  }
+
+  .details-user-block--row {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+    gap: 0.6rem;
+  }
+
+  .details-user-label {
+    overflow-wrap: anywhere;
+  }
+
+  .watch-stepper {
+    max-width: 100%;
   }
 
   .details-rating-row {
@@ -1085,6 +1230,12 @@
     padding-left: 0;
     border-top: 1px solid rgba(255, 255, 255, 0.08);
     border-left: none;
+  }
+
+  .details-rating-row--solo {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: none;
   }
 
   .details-grid {
@@ -1516,7 +1667,7 @@
 @media(max-width:800px){.recommend-friend,.recommend-friend__form{grid-template-columns:1fr}}
 .episode-tracker { padding: 1.4rem; border:1px solid var(--border);border-radius:1.3rem;background:var(--surface-2) }
 .episode-tracker h2{margin:.2rem 0 1rem;font-family:var(--font-display)}.episode-tracker details{border-top:1px solid var(--border);padding:.75rem 0}.episode-tracker summary{display:flex;justify-content:space-between;cursor:pointer}.episode-tracker summary span{color:var(--accent-strong)}.episode-tracker__bulk{display:flex;gap:.5rem;margin:.8rem 0}.episode-tracker__bulk button{border:1px solid var(--border);border-radius:99px;background:transparent;color:var(--text-muted);padding:.4rem .7rem}.episode-tracker__grid{display:flex;flex-wrap:wrap;gap:.35rem}.episode-tracker__grid button{width:34px;height:34px;border:1px solid var(--border);border-radius:.5rem;background:var(--surface-1);color:var(--text-muted)}.episode-tracker__grid button.is-watched{background:var(--accent);color:#07120e;border-color:var(--accent)}
-.shared-list-action{display:flex;justify-content:flex-end;gap:.6rem;align-items:center}.shared-list-action select{padding:.65rem .9rem;border:1px solid var(--border);border-radius:99px;background:var(--surface-2);color:var(--text)}.shared-list-action span{color:var(--accent-strong);font-size:.75rem}
+.shared-list-action{display:flex;justify-content:flex-end;gap:.6rem;align-items:center}.shared-list-action select{min-height:44px;padding:.65rem .9rem;border:1px solid var(--border);border-radius:99px;background:var(--surface-2);color:var(--text)}.shared-list-action span{color:var(--accent-strong);font-size:.75rem}
 .watch-providers__row button{border:1px solid transparent;background:transparent;color:inherit;border-radius:.7rem;padding:.25rem}.watch-providers__row button.is-preferred{border-color:var(--accent);background:var(--accent-soft)}.watch-providers__hint{color:var(--text-dim);font-size:.75rem}
 
 /* Refined social, availability and episode experiences. */
@@ -1530,7 +1681,7 @@
 .watch-providers__label { display: flex; align-items: center; gap: .65rem; }
 .watch-providers__label > span { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; color: var(--accent); background: var(--accent-soft); }
 .watch-providers__services { display: flex; flex-wrap: wrap; gap: .7rem; }
-.watch-providers__services button { position: relative; display: grid; grid-template-columns: 48px minmax(60px,1fr); align-items: center; gap: .6rem; min-width: 130px; padding: .45rem .75rem .45rem .45rem; text-align: left; transition: transform .18s ease, border-color .18s ease, background .18s ease; }
+.watch-providers__services button { position: relative; display: grid; grid-template-columns: 48px minmax(60px,1fr); align-items: center; gap: .6rem; min-width: 130px; min-height: 44px; padding: .45rem .75rem .45rem .45rem; text-align: left; transition: transform .18s ease, border-color .18s ease, background .18s ease; }
 .watch-providers__services button:hover { transform: translateY(-2px); border-color: rgba(255,255,255,.18); background: rgba(255,255,255,.045); }
 .watch-providers__services button i { position: absolute; right: 5px; top: 2px; color: var(--text-dim); opacity: 0; font-style: normal; }
 .watch-providers__services button.is-preferred i { color: #ffd479; opacity: 1; }
@@ -1573,7 +1724,7 @@
 .episode-tracker__season-progress i { display: block; height: 100%; border-radius: inherit; background: var(--accent); transition: width .3s ease; }
 .episode-tracker__season-progress b { color: var(--accent); }
 .episode-tracker__bulk { padding: .8rem 1rem; margin: 0; border-top: 1px solid var(--border); }
-.episode-tracker__bulk button { cursor: pointer; transition: border-color .18s ease,color .18s ease; }
+.episode-tracker__bulk button { min-height: 44px; cursor: pointer; transition: border-color .18s ease,color .18s ease; }
 .episode-tracker__bulk button:hover { color: var(--text); border-color: var(--accent); }
 .episode-tracker__grid { display: grid; grid-template-columns: repeat(auto-fill,minmax(210px,1fr)); gap: .75rem; padding: 0 1rem 1rem; }
 .episode-tracker__grid article { overflow: hidden; border: 1px solid var(--border); border-radius: .9rem; background: var(--surface-1); transition: transform .2s ease,border-color .2s ease; animation: details-soft-in .24s ease both; }
