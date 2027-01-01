@@ -76,6 +76,9 @@ for (const width of [320, 1280]) {
     await expect(
       page.getByRole("button", { name: "Усі прем’єри" }),
     ).toHaveAttribute("aria-pressed", "true");
+    await expect(
+      page.getByRole("tab", { name: width === 320 ? "Тиждень" : "Місяць" }),
+    ).toHaveAttribute("aria-selected", "true");
     await expect(page.getByText(LONG).first()).toBeVisible();
     await expect(page.locator(".calendar-agenda")).toHaveCount(
       width === 320 ? 1 : 0,
@@ -87,6 +90,14 @@ for (const width of [320, 1280]) {
       ).toBeVisible();
     await fits(page);
     await shot("calendar-month");
+
+    if (width === 320) {
+      await page.getByRole("tab", { name: "Місяць" }).click();
+      await expect(
+        page.getByRole("tab", { name: "Місяць" }),
+      ).toHaveAttribute("aria-selected", "true");
+      await fits(page);
+    }
 
     await page.getByRole("tab", { name: "Тиждень" }).click();
     await fits(page);
@@ -170,3 +181,59 @@ for (const width of [320, 1280]) {
     });
   });
 }
+
+test("at 390px shows at least five full rows above the bottom nav and a full one-line hero description", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "chromium", "sets its own width");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.clock.setFixedTime(new Date("2027-01-12T12:00:00Z"));
+  const busyItems = Array.from({ length: 7 }, (_, dayOffset) => {
+    const day = String(11 + dayOffset).padStart(2, "0");
+    return Array.from({ length: 6 }, (_, idx) =>
+      item(dayOffset * 10 + idx + 1, `2027-01-${day}`, {
+        title: `Прем’єра ${day}-${idx + 1}`,
+      }),
+    );
+  }).flat();
+  await page.route("**/api/**", (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/auth/refresh")
+      return route.fulfill({ status: 401, json: {} });
+    if (path === "/api/premieres")
+      return route.fulfill({ status: 200, json: { items: busyItems } });
+    if (path === "/api/health") return route.fulfill({ json: {} });
+    return route.fulfill({ status: 404, json: {} });
+  });
+
+  await page.goto("/calendar");
+  await expect(page.locator(".calendar-agenda")).toHaveCount(1);
+  await expect(page.getByText("Тисни «Нагадати» — не пропустиш.")).toBeVisible();
+  await fits(page);
+  await tall(page, CALENDAR_CONTROLS);
+
+  const heroCheck = await page.evaluate(() => {
+    const lead = document.querySelector(".calendar-hero-lead--phone")!;
+    const p = lead.closest("p")!;
+    const range = document.createRange();
+    range.selectNodeContents(lead);
+    const rects = range.getClientRects();
+    return {
+      lines: rects.length,
+      fitsWidth:
+        lead.getBoundingClientRect().width <= p.getBoundingClientRect().width + 1,
+    };
+  });
+  expect(heroCheck.lines).toBe(1);
+  expect(heroCheck.fitsWidth).toBe(true);
+
+  const navTop = (await page.locator(".mobile-nav").boundingBox())!.y;
+  const rows = page.locator(".calendar-agenda .calendar-row");
+  let visibleCount = 0;
+  for (const row of await rows.all()) {
+    if (!(await row.isVisible())) continue;
+    const box = (await row.boundingBox())!;
+    if (box.y + box.height <= navTop) visibleCount += 1;
+  }
+  expect(visibleCount).toBeGreaterThanOrEqual(5);
+});
