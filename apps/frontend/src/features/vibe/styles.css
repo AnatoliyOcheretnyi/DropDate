@@ -111,36 +111,6 @@
   color: var(--text);
 }
 
-/* ── home block ──────────────────────────────────────────────────────── */
-
-.vibe-block__head {
-  margin-bottom: 1.1rem;
-}
-
-.vibe-block__card {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-  padding: 1.5rem;
-  border: 1px solid var(--dd-border);
-  border-radius: 24px;
-  overflow: hidden;
-  background:
-    radial-gradient(circle at 88% -40%, rgba(115, 240, 193, 0.16), transparent 44%),
-    linear-gradient(180deg, rgba(115, 240, 193, 0.05), rgba(115, 240, 193, 0) 70%),
-    var(--dd-surface-1);
-}
-
-.vibe-block__note {
-  max-width: 640px;
-  margin: 0;
-  color: var(--dd-faint);
-  font-size: 0.8rem;
-  font-weight: 700;
-  line-height: 1.5;
-}
-
 /* ── page hero ───────────────────────────────────────────────────────── */
 
 .vibe-hero {

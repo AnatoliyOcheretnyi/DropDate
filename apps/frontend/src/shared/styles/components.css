@@ -51,51 +51,6 @@
   color: var(--error);
 }
 
-.tabs {
-  display: inline-flex;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background: rgba(255, 255, 255, 0.04);
-  padding: 0.3rem;
-  gap: 0.35rem;
-  width: fit-content;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
-}
-
-.tabs button {
-  border: none;
-  background: transparent;
-  color: var(--text-dim);
-  font-weight: 700;
-  padding: 0.58rem 1rem;
-  border-radius: 999px;
-  cursor: pointer;
-  transition: background 0.2s ease, color 0.2s ease;
-}
-
-.tabs button.active {
-  background: rgba(115, 240, 193, 0.12);
-  color: var(--text);
-}
-
-.card {
-  border-radius: 1.75rem;
-  padding: 1.75rem;
-  background: linear-gradient(180deg, rgba(18, 28, 42, 0.82), rgba(10, 18, 28, 0.92));
-  border: 1px solid var(--border);
-  backdrop-filter: blur(18px);
-  box-shadow: var(--shadow-soft);
-}
-
-.card-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 1rem;
-  margin-bottom: 0.8rem;
-}
-
-.card-label,
 .suggestion-meta,
 .detail-label,
 .eyebrow {
@@ -106,24 +61,6 @@
   margin: 0;
 }
 
-.card-hero {
-  width: 100%;
-  border-radius: 1.4rem;
-  overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  margin-bottom: 1.25rem;
-  aspect-ratio: 16 / 9;
-  position: relative;
-}
-
-.card-hero img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.card-hero.placeholder,
 .poster-card-fallback {
   display: grid;
   place-items: center;
@@ -133,17 +70,6 @@
   color: rgba(244, 247, 251, 0.9);
   font-weight: 800;
   text-transform: uppercase;
-}
-
-.card-details h2 {
-  margin: 0 0 1rem;
-  font-family: var(--font-display), var(--font-body), sans-serif;
-  font-size: clamp(1.8rem, 2.6vw, 2.4rem);
-  line-height: 1.04;
-}
-
-.card.compact .card-hero {
-  margin-bottom: 0.8rem;
 }
 
 dl {
@@ -171,23 +97,6 @@ dl dd {
   font-size: 1rem;
   word-break: break-word;
   color: var(--text-muted);
-}
-
-dd.date {
-  display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
-}
-
-dd.date span:first-child {
-  font-weight: 700;
-  color: var(--text);
-}
-
-dd.date span:last-child {
-  text-transform: capitalize;
-  color: var(--text-muted);
-  font-size: 0.95rem;
 }
 
 .poster-grid {
@@ -486,10 +395,6 @@ dd.date span:last-child {
   color: var(--text-dim);
   font-size: 0.85rem;
   margin-top: 0.35rem;
-}
-
-.hint-slot {
-  min-height: 1.25rem;
 }
 
 @media (max-width: 680px) {
