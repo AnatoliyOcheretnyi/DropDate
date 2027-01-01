@@ -156,7 +156,8 @@ export function OfflineScreen() {
             leave={goBack}
             skip={skip}
             announce={setSpeech}
-            notice={back ? "Мережа повернулась." : ""}
+            // The page itself says that the network is back and holds the button.
+            notice=""
             stranded={false}
             progress={null}
           />

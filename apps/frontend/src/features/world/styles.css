@@ -724,7 +724,7 @@
 main.page.page--world {
   width: 100%;
   max-width: none;
-  height: 100dvh;
+  height: calc(100dvh - var(--offline-strip, 0px));
   min-height: 0;
   padding: 0;
   margin: 0;
@@ -1015,7 +1015,7 @@ body:has(.page--world) .site-footer {
   justify-content: flex-start;
   gap: 14px;
   position: sticky;
-  top: calc(6px + var(--offline-strip, 0px));
+  top: 6px;
   z-index: 2;
   border: 1px solid var(--border);
   border-radius: 16px;

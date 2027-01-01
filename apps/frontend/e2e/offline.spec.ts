@@ -280,11 +280,14 @@ test("the network returns while the server sleeps: nothing covers the page", asy
   page,
   context,
   link,
-}) => {
+}, testInfo) => {
   const server = await stub(context, link);
   await signInOnFirstVisit(page);
   await setNetwork(context, link, false);
   await page.goto("/privacy");
+  // The heading says it here, so the strip does not say it once more.
+  await expect(heading(page)).toHaveText("Немає мережі");
+  await expect(page.locator(".offline-notice")).toBeHidden();
   await page.getByRole("button", { name: "Зіграти" }).click();
   await page.getByRole("button", { name: "Стрибнути" }).click();
 
@@ -298,6 +301,10 @@ test("the network returns while the server sleeps: nothing covers the page", asy
   await expect(
     page.getByRole("button", { name: "Повернутися" }),
   ).toBeEnabled();
+
+  await page.screenshot({
+    path: testInfo.outputPath(`offline-back-${page.viewportSize()!.width}.png`),
+  });
 
   await page.getByRole("button", { name: "Повернутися" }).click();
   await expect(page.locator(".coldstart")).toBeVisible();
