@@ -3,6 +3,8 @@
   margin: 0 auto;
 }
 .page--home .taste-onboarding-shell {
+  /* The dim colour falls under 4.5:1 on the card's green corner. */
+  --text-dim: var(--text-muted);
   width: min(var(--home-max), calc(100vw - (var(--home-padding) * 2)));
   margin: 0 auto;
 }
