@@ -1661,10 +1661,6 @@
   }
 
   .toast-stack,
-  .offline-notice {
-    bottom: calc(var(--mobile-nav-space) + 8px);
-  }
-
   .header-actions {
     margin-left: auto;
   }

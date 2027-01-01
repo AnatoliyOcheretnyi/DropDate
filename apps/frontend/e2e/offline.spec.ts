@@ -213,11 +213,8 @@ test("without a network: the saved list, the game, and the way back", async ({
   const strip = (await page.locator(".offline-notice").boundingBox())!;
   const header = (await page.locator(".site-header").boundingBox())!;
   expect(header.y).toBeGreaterThanOrEqual(strip.y + strip.height - 1);
-  // A link inside the open page, which Next turns into a page load.
-  await page
-    .locator(".site-footer")
-    .getByRole("link", { name: "Приватність" })
-    .click();
+  // By address: a link already in view may open from the prefetched page.
+  await page.goto("/privacy");
   await expect(heading(page)).toHaveText("Немає мережі");
   await expect(page).toHaveURL(/\/privacy$/);
   await expect(page.getByText(LONG)).toBeVisible();
