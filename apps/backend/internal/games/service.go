@@ -36,6 +36,7 @@ var prompts = map[Mode]string{
 	ModeDirectorMovie: "Який фільм зняв цей режисер?",
 	ModeMovieActor:    "Хто з цих акторів грав у фільмі?",
 	ModeActorMovie:    "У якому фільмі грав цей актор?",
+	ModeFrame:         "Що це за фільм?",
 }
 
 const (
@@ -68,7 +69,7 @@ func NewService(catalog catalogSource, logger *log.Logger) *Service {
 // SupportedMode reports whether a mode string maps to a known game mode.
 func SupportedMode(value string) (Mode, bool) {
 	switch mode := Mode(strings.TrimSpace(strings.ToLower(value))); mode {
-	case ModeReleaseDate, ModeRating, ModePoster, ModeTimeline, ModeYear, ModeMovieDirector, ModeDirectorMovie, ModeMovieActor, ModeActorMovie:
+	case ModeReleaseDate, ModeRating, ModePoster, ModeTimeline, ModeYear, ModeMovieDirector, ModeDirectorMovie, ModeMovieActor, ModeActorMovie, ModeFrame:
 		return mode, true
 	default:
 		return "", false
@@ -107,6 +108,10 @@ func DailySeed(mode Mode, day time.Time) int64 {
 }
 
 func (s *Service) generate(ctx context.Context, mode Mode, count int, intn func(int) int) (Questions, error) {
+	if mode == ModeFrame {
+		// The film of the day comes from Frame: a generated set would differ between calls.
+		return Questions{}, fmt.Errorf("unsupported mode: %s", mode)
+	}
 	count = NormalizeCount(count)
 	start := s.now()
 
