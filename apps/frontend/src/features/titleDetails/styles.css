@@ -13,6 +13,9 @@
 
 .details-section,
 .details-inner {
+  /* The page has side gutters on a phone, so a viewport width alone overflows it. */
+  max-width: 100%;
+  min-width: 0;
   width: 95vw;
   margin: 0 auto;
 }

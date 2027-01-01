@@ -4,7 +4,6 @@ import {
   useCallback,
   useEffect,
   useMemo,
-  useRef,
   useState,
 } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
@@ -14,7 +13,6 @@ import type { ListType } from "../../../shared/types/releases";
 import { webQueryKeys } from "../../../shared/api/queryKeys";
 import { copy } from "../../../shared/lib/strings";
 import { useSavedReleases } from "../../saved/hooks/useSavedReleases";
-import { useSuggestions } from "../../../shared/hooks/useSuggestions";
 import type { SearchFilter } from "../types";
 import { fetchSearchResults } from "../api/searchApi";
 
@@ -23,24 +21,8 @@ export function useSearchPage() {
   const searchParams = useSearchParams();
   const [title, setTitle] = useState("");
   const [filter, setFilter] = useState<SearchFilter>("all");
-  const [selectedSuggestion, setSelectedSuggestion] =
-    useState<Suggestion | null>(null);
-  const [, setIsInputFocused] = useState(false);
-  const [isSearchOpen, setIsSearchOpen] = useState(false);
-  const blurTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-
-  const { saved, isSuggestionSaved, getListTypes, setSuggestionLists } =
+  const { saved, getListTypes, setSuggestionLists } =
     useSavedReleases();
-
-  const handleClearSelection = useCallback(() => {
-    setSelectedSuggestion(null);
-  }, []);
-
-  const { suggestions, isFetching: isFetchingSuggestions } = useSuggestions(
-    title,
-    selectedSuggestion,
-    handleClearSelection
-  );
 
   const currentQuery = (searchParams.get("query") || "").trim();
 
@@ -68,8 +50,7 @@ export function useSearchPage() {
   useEffect(() => {
     setTitle(currentQuery);
     setFilter("all");
-    handleClearSelection();
-  }, [currentQuery, handleClearSelection]);
+  }, [currentQuery]);
 
   const results = useMemo(
     () => searchQuery.data?.pages.flatMap((payload) => payload.results) ?? [],
@@ -101,9 +82,6 @@ export function useSearchPage() {
 
   const handleSelect = useCallback(
     async (suggestion: Suggestion) => {
-      setSelectedSuggestion(suggestion);
-      setIsInputFocused(false);
-      setIsSearchOpen(false);
       setTitle(suggestion.title);
       router.push(`/title/${suggestion.mediaType}/${suggestion.id}`);
     },
@@ -116,35 +94,7 @@ export function useSearchPage() {
     if (!trimmed) {
       return;
     }
-    setIsSearchOpen(false);
-    setIsInputFocused(false);
     router.push(`/search?query=${encodeURIComponent(trimmed)}`);
-  };
-
-  const handleSuggestionSelect = useCallback(
-    (suggestion: Suggestion) => {
-      setIsSearchOpen(false);
-      setIsInputFocused(false);
-      router.push(`/title/${suggestion.mediaType}/${suggestion.id}`);
-    },
-    [router]
-  );
-
-  const handleSearchToggle = () => {
-    setIsSearchOpen((prev) => !prev);
-  };
-
-  const handleSearchClose = useCallback(() => {
-    setIsSearchOpen(false);
-    setIsInputFocused(false);
-  }, []);
-
-  const handleNav = (view: string) => {
-    if (view === "saved") {
-      router.push("/saved");
-      return;
-    }
-    router.push("/");
   };
 
   const handleLoadMore = () => {
@@ -171,24 +121,16 @@ export function useSearchPage() {
 
   return {
     allResults: results,
-    blurTimeoutRef,
     currentQuery,
     error,
     filter,
     filteredResults,
     getListTypes,
     handleLoadMore,
-    handleNav,
     handleResultListChange,
-    handleSearchClose,
     handleSearchSubmit,
-    handleSearchToggle,
     handleSelect,
-    handleSuggestionSelect,
-    isFetchingSuggestions,
     isLoading,
-    isSearchOpen,
-    isSuggestionSaved,
     page,
     people,
     person,
@@ -196,7 +138,6 @@ export function useSearchPage() {
     savedCount: saved.length,
     setFilter,
     setTitle,
-    suggestions,
     title,
     totalPages,
     totalResults,

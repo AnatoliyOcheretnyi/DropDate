@@ -1186,7 +1186,7 @@
 .saved-sync-notice__actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
 .saved-sync-notice__titles:focus-visible,
 .saved-sync-notice:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-@media (max-width: 600px) { .saved-notices { bottom: calc(76px + env(safe-area-inset-bottom)); max-height: calc(100dvh - 140px); } }
+@media (max-width: 720px) { .saved-notices { bottom: calc(var(--mobile-nav-space) + 8px); max-height: calc(100dvh - var(--mobile-nav-space) - 64px); } }
 
 /* Keep the original footprint while only the compact bar stays visible. */
 .saved-panel-slot {

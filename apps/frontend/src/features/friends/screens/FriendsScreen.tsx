@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { AppPageShell } from "../../../widgets/AppPageShell";
 import { AuthModal } from "../../../widgets/AuthModal";
 import { useAuth } from "../../../shared/state/auth";
@@ -39,7 +38,6 @@ const COPY = {
 };
 
 export function FriendsScreen() {
-  const router = useRouter();
   const { user, isLoading: authLoading } = useAuth();
   const { savedCount } = useSavedReleases();
   const {
@@ -151,12 +149,7 @@ export function FriendsScreen() {
   return (
     <main className="page page--friends">
       <AppPageShell
-        active="home"
         savedCount={savedCount}
-        onChange={(view) => router.push(view === "saved" ? "/saved" : "/")}
-        isSearchOpen={false}
-        onSearchToggle={() => router.push("/search")}
-        onSearchClose={() => undefined}
       >
         <div className="friends-backdrop" aria-hidden="true" />
         <div className="friends-shell friends-hub">

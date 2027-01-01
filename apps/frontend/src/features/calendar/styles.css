@@ -73,14 +73,15 @@
 }
 
 .calendar-nav {
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   gap: 0.6rem;
 }
 
 .calendar-nav-btn {
-  width: 2.4rem;
-  height: 2.4rem;
+  width: 2.75rem;
+  height: 2.75rem;
   display: grid;
   place-items: center;
   border: 1px solid var(--border);

@@ -109,7 +109,7 @@ test("one failed health check followed by answers does not raise the overlay", a
     );
   });
   await page.goto("/shared/abc");
-  await expect(page.getByText("Список", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Список" })).toBeVisible();
   await page.waitForTimeout(4000);
   expect(pings).toBeGreaterThan(0);
   expect(

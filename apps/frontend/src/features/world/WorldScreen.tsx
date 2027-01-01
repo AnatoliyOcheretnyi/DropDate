@@ -560,12 +560,7 @@ export function WorldScreen() {
   return (
     <main className="page page--world">
       <Header
-        active="world"
         savedCount={saved.length}
-        onChange={(v) => router.push(v === "saved" ? "/saved" : "/")}
-        isSearchOpen={false}
-        onSearchToggle={() => router.push("/search")}
-        onSearchClose={() => undefined}
       />
       <div className="world-shell" data-view={showFilms ? "films" : "globe"}>
         <header className="world-toolbar">

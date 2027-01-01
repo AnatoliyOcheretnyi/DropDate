@@ -80,24 +80,12 @@ function ProfileScreenContent() {
   );
   const {
     authLoading,
-    blurTimeoutRef,
     handleLogout,
-    handleNav,
-    handleSearchClose,
-    handleSearchToggle,
-    handleSubmit,
-    handleSuggestionSelect,
     initials,
     isAuthOpen,
-    isSearchOpen,
-    isSuggestionSaved,
-    isFetchingSuggestions,
     saved,
     savedCount,
     setIsAuthOpen,
-    setTitle,
-    suggestions,
-    title,
     user,
   } = useProfile();
 
@@ -321,28 +309,7 @@ function ProfileScreenContent() {
   return (
     <main className="page page--profile">
       <AppPageShell
-        active="home"
         savedCount={savedCount}
-        onChange={handleNav}
-        isSearchOpen={isSearchOpen}
-        onSearchToggle={handleSearchToggle}
-        onSearchClose={handleSearchClose}
-        searchOverlay={{
-          title,
-          isLoading: false,
-          isOpen: isSearchOpen,
-          onClose: handleSearchClose,
-          onChange: setTitle,
-          onSubmit: handleSubmit,
-          onFocus: () => undefined,
-          onBlur: () => {
-            blurTimeoutRef.current = setTimeout(() => {}, 150);
-          },
-          suggestions,
-          isFetchingSuggestions,
-          onSuggestionSelect: handleSuggestionSelect,
-          isSuggestionSaved,
-        }}
       >
         <section className="profile-shell">
           <IdentityHeader

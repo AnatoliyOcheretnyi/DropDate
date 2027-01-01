@@ -103,7 +103,7 @@
   background: transparent;
   text-decoration: none;
   color: var(--text-dim);
-  min-height: 40px;
+  min-height: 44px;
   padding: 0.5rem 0.8rem;
   border-radius: 999px;
   font-size: 0.85rem;
@@ -167,6 +167,7 @@
 }
 
 .header-link {
+  min-height: 44px;
   padding: 0.72rem 1rem;
   border-radius: 999px;
   font-size: 0.85rem;
@@ -1035,12 +1036,16 @@
 .verify-page {
   min-height: calc(100vh - 120px);
   display: grid;
+  /* Without it a long label widens the card past a narrow phone. */
+  grid-template-columns: minmax(0, 1fr);
   place-items: center;
   padding: 3rem 1.5rem;
 }
 
 .verify-card {
-  width: min(520px, 92vw);
+  width: min(520px, 100%);
+  min-width: 0;
+  overflow-wrap: break-word;
   background: rgba(12, 22, 24, 0.9);
   border-radius: 24px;
   border: 1px solid rgba(255, 255, 255, 0.12);
@@ -1087,13 +1092,14 @@
 
 .verify-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.6rem;
   margin-top: 0.6rem;
 }
 
 .verify-actions .auth-submit,
 .verify-actions .auth-secondary {
-  flex: 1;
+  flex: 1 1 8rem;
   text-align: center;
   text-decoration: none;
 }
@@ -1472,6 +1478,11 @@
   color: rgba(245, 245, 245, 0.75);
 }
 
+:root {
+  /* Height of the phone navigation together with the gap under it. */
+  --mobile-nav-space: calc(70px + max(0.7rem, env(safe-area-inset-bottom)));
+}
+
 .mobile-nav {
   display: none;
 }
@@ -1611,7 +1622,17 @@
 
 @media (max-width: 720px) {
   body {
-    padding-bottom: 76px;
+    padding-bottom: calc(var(--mobile-nav-space) + 8px);
+  }
+
+  html {
+    scroll-padding-bottom: var(--mobile-nav-space);
+  }
+
+  /* A backdrop filter would trap the fixed profile sheet inside the header. */
+  .site-header {
+    backdrop-filter: none;
+    background: rgba(6, 11, 18, 0.97);
   }
 
   .site-header-inner {
@@ -1619,14 +1640,32 @@
   }
 
   .header-nav,
-  .header-icon--search,
-  .header-link,
-  .header-auth-skeleton {
+  .brand-subtitle {
     display: none;
   }
 
-  .brand-subtitle {
-    font-size: 0.72rem;
+  /* The bell is not at the screen edge, so a popover hung on it leaves the screen. */
+  .notifications-popover {
+    position: fixed;
+    left: 0.75rem;
+    right: 0.75rem;
+    top: 76px;
+    width: auto;
+  }
+
+  .search-overlay {
+    max-height: calc(100dvh - clamp(88px, 16vh, 150px) - var(--mobile-nav-space));
+    overflow-y: auto;
+  }
+
+  .profile-menu {
+    max-height: calc(100dvh - 72px);
+    overflow-y: auto;
+  }
+
+  .toast-stack,
+  .offline-notice {
+    bottom: calc(var(--mobile-nav-space) + 8px);
   }
 
   .header-actions {
@@ -1637,7 +1676,7 @@
     position: fixed;
     left: 50%;
     bottom: max(0.7rem, env(safe-area-inset-bottom));
-    z-index: 170;
+    z-index: 75;
     width: min(430px, calc(100vw - 1.25rem));
     min-height: 64px;
     padding: 0.4rem;
@@ -1653,24 +1692,25 @@
     gap: 0.25rem;
   }
 
-  .mobile-nav button {
+  .mobile-nav a {
     min-width: 0;
     min-height: 54px;
     padding: 0.35rem;
     border: none;
     border-radius: 1rem;
     background: transparent;
-    color: var(--text-dim);
+    color: rgba(201, 211, 227, 0.74);
     display: grid;
     place-items: center;
     align-content: center;
     gap: 0.2rem;
     font-size: 0.65rem;
     font-weight: 700;
-    cursor: pointer;
+    text-decoration: none;
+    white-space: nowrap;
   }
 
-  .mobile-nav button.active {
+  .mobile-nav a.active {
     background: rgba(115, 240, 193, 0.1);
     color: var(--accent-strong);
   }

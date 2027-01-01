@@ -229,3 +229,9 @@ a {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+div.route-state {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}

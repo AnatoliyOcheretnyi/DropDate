@@ -1,11 +1,10 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { webQueryKeys } from "../../../shared/api/queryKeys";
 import { useAuth } from "../../../shared/state/auth";
-import { useSuggestions } from "../../../shared/hooks/useSuggestions";
 import { useToasts } from "../../../shared/hooks/useToasts";
 import { useSavedReleases } from "../../saved/hooks/useSavedReleases";
 import type {
@@ -83,21 +82,9 @@ export function usePersonDetails() {
   const id = Number(params?.id || 0);
   const isValid = Boolean(id);
 
-  const [title, setTitle] = useState("");
-  const [, setIsInputFocused] = useState(false);
-  const [isSearchOpen, setIsSearchOpen] = useState(false);
-  const blurTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-
-  const { savedCount, getListTypes, isSuggestionSaved } = useSavedReleases();
+  const { savedCount, getListTypes } = useSavedReleases();
   const followed = useFollowedPeople();
   const isAuthed = Boolean(user && accessToken);
-
-  const handleClearSelection = useCallback(() => {}, []);
-  const { suggestions, isFetching: isFetchingSuggestions } = useSuggestions(
-    title,
-    null,
-    handleClearSelection
-  );
 
   const personQuery = useQuery({
     queryKey: webQueryKeys.person(id),
@@ -296,30 +283,6 @@ export function usePersonDetails() {
     [router]
   );
 
-  // Search overlay + nav plumbing, mirroring the title details page.
-  const handleSearchToggle = () => setIsSearchOpen((prev) => !prev);
-  const handleSearchClose = useCallback(() => {
-    setIsSearchOpen(false);
-    setIsInputFocused(false);
-  }, []);
-  const handleSearchSubmit = (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const trimmed = title.trim();
-    if (!trimmed) return;
-    handleSearchClose();
-    router.push(`/search?query=${encodeURIComponent(trimmed)}`);
-  };
-  const handleSuggestionSelect = useCallback(
-    (suggestion: Suggestion) => {
-      handleSearchClose();
-      router.push(`/title/${suggestion.mediaType}/${suggestion.id}`);
-    },
-    [handleSearchClose, router]
-  );
-  const handleNav = (view: string) => {
-    router.push(view === "saved" ? "/saved" : "/");
-  };
-
   return {
     id,
     isValid,
@@ -348,19 +311,6 @@ export function usePersonDetails() {
     openTitle,
     getListTypes,
     // search overlay / nav
-    blurTimeoutRef,
     savedCount,
-    title,
-    setTitle,
-    setIsInputFocused,
-    isSearchOpen,
-    suggestions,
-    isFetchingSuggestions,
-    isSuggestionSaved,
-    handleSearchToggle,
-    handleSearchClose,
-    handleSearchSubmit,
-    handleSuggestionSelect,
-    handleNav,
   };
 }

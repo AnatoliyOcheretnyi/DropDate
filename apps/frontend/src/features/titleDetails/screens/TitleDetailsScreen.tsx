@@ -27,7 +27,6 @@ type Props = {
 export function TitleDetailsScreen({ initialContent }: Props) {
   const router = useRouter();
   const {
-    blurTimeoutRef,
     currentListTypes,
     currentRelease,
     details,
@@ -36,28 +35,16 @@ export function TitleDetailsScreen({ initialContent }: Props) {
     formatDate,
     getListTypes,
     handleListChange,
-    handleNav,
     handleRatingChange,
     handleRecommendationListChange,
-    handleSearchClose,
-    handleSearchSubmit,
-    handleSearchToggle,
-    handleSuggestionSelect,
     handleWatchCountChange,
-    isFetchingSuggestions,
     isLoading,
-    isSearchOpen,
-    isSuggestionSaved,
     localRating,
     localWatchCount,
     metaRows,
     recommendations,
     savedCount,
-    setIsInputFocused,
-    setTitle,
     statusListType,
-    suggestions,
-    title,
     toasts,
     yearFromDate,
   } = useTitleDetails();
@@ -91,30 +78,7 @@ export function TitleDetailsScreen({ initialContent }: Props) {
         </div>
       ) : null}
       <AppPageShell
-        active="home"
         savedCount={savedCount}
-        onChange={handleNav}
-        isSearchOpen={isSearchOpen}
-        onSearchToggle={handleSearchToggle}
-        onSearchClose={handleSearchClose}
-        searchOverlay={{
-          title,
-          isLoading,
-          isOpen: isSearchOpen,
-          onClose: handleSearchClose,
-          onChange: setTitle,
-          onSubmit: handleSearchSubmit,
-          onFocus: () => setIsInputFocused(true),
-          onBlur: () => {
-            blurTimeoutRef.current = setTimeout(() => {
-              setIsInputFocused(false);
-            }, 150);
-          },
-          suggestions,
-          isFetchingSuggestions,
-          onSuggestionSelect: handleSuggestionSelect,
-          isSuggestionSaved,
-        }}
       >
         <div className="details-page-layer">
           {isLoading && !details ? (

@@ -25,12 +25,7 @@ export function GameShell({ children, withBack = true, playing = false }: Props)
   return (
     <main className="page page--games">
       <Header
-        active="games"
         savedCount={saved.length}
-        onChange={(view) => router.push(view === "saved" ? "/saved" : "/")}
-        isSearchOpen={false}
-        onSearchToggle={() => router.push("/")}
-        onSearchClose={() => undefined}
       />
       <section className={`games-shell${playing ? " games-shell--playing" : ""}`}>
         {withBack ? (

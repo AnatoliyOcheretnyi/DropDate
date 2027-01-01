@@ -1,7 +1,6 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useRouter } from "next/navigation";
 import { AppPageShell } from "../../../widgets/AppPageShell";
 import { useSavedReleases } from "../../saved/hooks/useSavedReleases";
 
@@ -13,18 +12,12 @@ type Props = {
 };
 
 export function LegalScreen({ eyebrow, title, intro, sections }: Props) {
-  const router = useRouter();
   const { savedCount } = useSavedReleases();
 
   return (
     <main className="page page--profile">
       <AppPageShell
-        active="home"
         savedCount={savedCount}
-        onChange={(view) => router.push(view === "saved" ? "/saved" : "/")}
-        isSearchOpen={false}
-        onSearchToggle={() => router.push("/")}
-        onSearchClose={() => undefined}
       >
         <article className="changelog-page legal-page">
           <div className="changelog-hero">

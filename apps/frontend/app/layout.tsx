@@ -17,6 +17,8 @@ const rubik = Rubik({
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  // Without it the iPhone bottom inset reads as zero.
+  viewportFit: "cover",
   themeColor: "#0b1f1a",
   colorScheme: "dark"
 };

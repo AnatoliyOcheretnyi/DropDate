@@ -105,12 +105,7 @@ export function MoodScreen() {
   return (
     <main className="page page--mood">
       <Header
-        active="mood"
         savedCount={saved.length}
-        onChange={(view) => router.push(view === "saved" ? "/saved" : "/")}
-        isSearchOpen={false}
-        onSearchToggle={() => router.push("/")}
-        onSearchClose={() => undefined}
       />
 
       <section

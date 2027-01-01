@@ -2,7 +2,6 @@
 
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { fetchWithAuth, useAuth } from "../../../shared/state/auth";
 import { CoverImage } from "../../../shared/ui/CoverImage";
 import { AppPageShell } from "../../../widgets/AppPageShell";
@@ -20,7 +19,6 @@ type ListItem = {
 class AccessDenied extends Error {}
 
 export function SharedListScreen({ listId }: { listId: string }) {
-  const router = useRouter();
   const { savedCount } = useSavedReleases();
   const { user, accessToken, isLoading: authLoading } = useAuth();
   const lists = useSharedLists();
@@ -85,12 +83,7 @@ export function SharedListScreen({ listId }: { listId: string }) {
   return (
     <main className="page page--friends">
       <AppPageShell
-        active="home"
         savedCount={savedCount}
-        onChange={(view) => router.push(view === "saved" ? "/saved" : "/")}
-        isSearchOpen={false}
-        onSearchToggle={() => router.push("/search")}
-        onSearchClose={() => undefined}
       >
         <div className="friends-backdrop" aria-hidden="true" />
         <section className="friends-shell shared-list">
