@@ -2,6 +2,28 @@
   width: min(var(--home-max), calc(100vw - (var(--home-padding) * 2)));
   margin: 0 auto;
 }
+.page--home .taste-onboarding-shell {
+  /* The dim colour falls under 4.5:1 on the card's green corner. */
+  --text-dim: var(--text-muted);
+  width: min(var(--home-max), calc(100vw - (var(--home-padding) * 2)));
+  margin: 0 auto;
+}
+.page--home .taste-onboarding__choice button,
+.page--home .taste-onboarding__later,
+.page--home .taste-onboarding__primary {
+  min-height: 44px;
+  min-width: 44px;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 480px) {
+  .page--home .taste-onboarding__choice {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .page--home .taste-onboarding__choice small {
+    text-align: center;
+  }
+}
 
 .trend-bleed {
   width: 100vw;
@@ -1865,6 +1887,8 @@
 }
 
 .new-releases__tab {
+  min-height: 44px;
+  min-width: 44px;
   padding: 9px 18px;
   border: 0;
   border-radius: 999px;

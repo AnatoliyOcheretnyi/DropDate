@@ -1,4 +1,5 @@
 "use client";
+import { useHomeRail } from "./HomeRails";
 
 import Link from "next/link";
 
@@ -113,14 +114,15 @@ export function NewReleases({ getListTypes, onChangeLists }: Props) {
   });
   const items = useMemo(() => {
     const data = recentQuery.data;
-    if (!data) return [];
-    if (tab === "movie") return data.movies;
-    if (tab === "tv") return data.series;
-    if (tab === "anime") return data.anime;
-    return interleave(data.movies, data.series);
+    const movies = data?.movies ?? [];
+    const series = data?.series ?? [];
+    if (tab === "movie") return movies;
+    if (tab === "tv") return series;
+    if (tab === "anime") return data?.anime ?? [];
+    return interleave(movies, series);
   }, [tab, recentQuery.data]);
 
-  const visible = items.slice(0, VISIBLE);
+  const visible = useHomeRail("new", items, VISIBLE);
   const showSkeleton = recentQuery.isLoading;
 
   return (

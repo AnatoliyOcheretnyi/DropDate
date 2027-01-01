@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useTasteTournament } from "../../profile/hooks/useTasteTournament";
 import { useTasteOnboardingStatus } from "../hooks/useTasteOnboardingStatus";
@@ -50,6 +50,11 @@ type Celebration = "genre" | "country" | "completed" | null;
 export function TasteOnboarding({ forceOpen = false, emphasis = "inline" }: Props) {
   const params = useSearchParams();
   const forcedByQuery = params.get("taste") === "1";
+  const [postponed, setPostponed] = useState(false);
+  const focusSurvey = useCallback((heading: HTMLHeadingElement | null) => {
+    if (!forcedByQuery || !heading) return;
+    heading.focus({ preventScroll: true });
+  }, [forcedByQuery]);
   const forced = forceOpen || forcedByQuery;
   const genre = useTasteTournament("genre");
   const country = useTasteTournament("country");
@@ -137,14 +142,14 @@ export function TasteOnboarding({ forceOpen = false, emphasis = "inline" }: Prop
     }
   }, [status?.stage]);
 
-  if (isLoading || toldByPicks) {
+  if (isLoading || toldByPicks || postponed) {
     return null;
   }
 
   // Optional discovery UI must never replace the home feed with an error panel.
   if (error || current.loadError) return null;
 
-  if (!status || (status.completed && !celebration) || isSnoozed) return null;
+  if (!status?.stage || (status.completed && !celebration) || isSnoozed) return null;
 
   if (celebration) {
     const copy =
@@ -196,7 +201,7 @@ export function TasteOnboarding({ forceOpen = false, emphasis = "inline" }: Prop
       <section className={`taste-onboarding${emphasis === "overlay" ? " taste-onboarding--overlay" : ""}`}>
       <div className="taste-onboarding__copy">
         <p className="eyebrow">{stageCopy.eyebrow}</p>
-        <h2>{stageCopy.title}</h2>
+        <h2 ref={focusSurvey} tabIndex={-1}>{stageCopy.title}</h2>
         <p>{stageCopy.body}</p>
         <div className="taste-onboarding__progress" aria-label={`Прогрес ${totalDone} із ${totalTarget}`}>
           <span style={{ width: `${(totalDone / totalTarget) * 100}%` }} />
@@ -207,7 +212,7 @@ export function TasteOnboarding({ forceOpen = false, emphasis = "inline" }: Prop
         </div>
       </div>
 
-      {(status.stage === "genre" || status.stage === "country") && current.pair ? (
+      {(status.stage === "genre" || status.stage === "country") && current.pair?.left && current.pair.right ? (
         <div className="taste-onboarding__choice">
           <span>Що обираєш?</span>
           <button disabled={current.isSaving} onClick={() => current.compare("left")}>
@@ -234,7 +239,7 @@ export function TasteOnboarding({ forceOpen = false, emphasis = "inline" }: Prop
         <button
           className="taste-onboarding__later"
           disabled={isSaving}
-          onClick={() => snooze(1)}
+          onClick={() => snooze(1, () => setPostponed(true))}
           aria-label="Нагадати завтра"
         >
           Нагадати завтра
@@ -246,4 +251,15 @@ export function TasteOnboarding({ forceOpen = false, emphasis = "inline" }: Prop
       </section>
     </section>
   );
+}
+
+/**
+ * The survey on the home page. Opened on purpose (`/?taste=1`) it is the first
+ * block: lower down, rails that load above it would push it off the screen.
+ */
+export function HomeTasteSurvey({ place }: { place: "top" | "feed" }) {
+  const isOpenedOnPurpose = useSearchParams().get("taste") === "1";
+  return isOpenedOnPurpose === (place === "top") ? (
+    <TasteOnboarding emphasis="inline" />
+  ) : null;
 }

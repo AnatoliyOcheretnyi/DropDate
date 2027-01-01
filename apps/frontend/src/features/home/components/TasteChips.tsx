@@ -1,4 +1,5 @@
 "use client";
+import { useHomeRail } from "./HomeRails";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
@@ -218,7 +219,7 @@ export function TasteChips({ getListTypes, onChangeLists }: Props) {
   // Titles already in a list are not a discovery — but one saved from this row
   // keeps its slot (and gains its badge) until the next page arrives.
   const isSavedReady = useSavedStore((state) => state.isReady);
-  const { items: results, hiddenCount } = useUnsavedItems(fetched, getListTypes, {
+  const { items: matches, hiddenCount } = useUnsavedItems(fetched, getListTypes, {
     resetKey: selectionKey,
     isReady: isSavedReady,
   });
@@ -227,6 +228,7 @@ export function TasteChips({ getListTypes, onChangeLists }: Props) {
     autoPagesRef.current = 0;
   }, [selectionKey]);
 
+  const results = useHomeRail("chips", matches);
   const { fetchNextPage, hasNextPage, isFetching } = discoverQuery;
   useEffect(() => {
     if (!hasSelection || !hasNextPage || isFetching) {

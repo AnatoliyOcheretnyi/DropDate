@@ -1,4 +1,5 @@
 "use client";
+import { useHomeRail } from "./HomeRails";
 import { MovieInfoButton } from "../../../shared/ui/MovieInfoButton";
 
 import Link from "next/link";
@@ -33,7 +34,7 @@ export function UpcomingRail({
   getListTypes,
   onChangeLists,
 }: Props) {
-  const visible = items.slice(0, VISIBLE);
+  const visible = useHomeRail("upcoming", items, VISIBLE);
   const isEmpty = !isLoading && visible.length === 0;
 
   return (

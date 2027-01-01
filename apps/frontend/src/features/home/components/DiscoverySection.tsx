@@ -1,4 +1,5 @@
 "use client";
+import { useHomeRail } from "./HomeRails";
 import { MovieInfoButton } from "../../../shared/ui/MovieInfoButton";
 
 import Link from "next/link";
@@ -145,8 +146,8 @@ export function DiscoverySection({
   // profile there is nothing to explain, so the row degrades to popular titles
   // under an honest label rather than inventing a reason.
   const hasPersonal = recommendations.length > 0;
-  const cards = hasPersonal
-    ? recommendations.slice(0, 4).map((item) => ({
+  const candidates = hasPersonal
+    ? recommendations.map((item) => ({
         item: {
           id: item.tmdbId,
           title: item.title,
@@ -157,9 +158,13 @@ export function DiscoverySection({
         reason: item.reason?.text?.trim() || "За твоїми вподобаннями",
       }))
     : (exhausted ? [] : fallbackItems)
-        .slice(0, 4)
         .map((item) => ({ item, reason: REASON_FALLBACK }));
 
+  const cards = useHomeRail(
+    "discovery",
+    candidates.map((card) => ({ ...card.item, ...card })),
+    4,
+  );
   const shownIDs = cards
     .map((c) => `${c.item.mediaType}:${c.item.id}`)
     .join(",");

@@ -1,4 +1,5 @@
 "use client";
+import { useHomeRail } from "./HomeRails";
 
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
@@ -102,7 +103,7 @@ export function PersonalCollection({
     retry: 1,
   });
   const data = useRetainedData(query.data, `${user?.id ?? "guest"}:${kind}`);
-  const visible = (data?.items ?? []).filter((item) => {
+  const eligible = (data?.items ?? []).filter((item) => {
     const lists = getListTypes(item);
     return kind === "released"
       ? !lists.some((list) =>
@@ -110,6 +111,7 @@ export function PersonalCollection({
         )
       : lists.length === 0;
   });
+  const visible = useHomeRail(kind, eligible);
   // Keep a mounted rail while its last card exits or replacements are loading.
   const previousItems = useRetainedData(
     visible.length ? visible : undefined,

@@ -1,4 +1,5 @@
 "use client";
+import { useHomeRail } from "./HomeRails";
 import { MovieInfoButton } from "../../../shared/ui/MovieInfoButton";
 
 import Link from "next/link";
@@ -53,7 +54,7 @@ function ContinueRail({ userId, ready }: { userId: string; ready: boolean }) {
     refetchOnMount: "always",
     refetchOnWindowFocus: "always",
   });
-  const items = query.data ?? [];
+  const items = useHomeRail("continue", query.data ?? []);
 
   // Query refetches on `visibilitychange` only, which never fires when two
   // windows are visible side by side. A tab switch fires both events, so a
