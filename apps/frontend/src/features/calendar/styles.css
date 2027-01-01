@@ -534,14 +534,28 @@
 
 /* A column is too narrow for the poster and the title side by side. */
 @media (min-width: 901px) {
-  .calendar-week-item .calendar-event-card {
+  .calendar-week-item .movie-card-surface.calendar-event-card {
     flex-direction: column;
+    padding-right: 0.5rem;
   }
 }
 
 .calendar-week-item .calendar-event-card-title {
   overflow-wrap: anywhere;
   -webkit-line-clamp: 3;
+}
+
+.calendar-month .movie-card-surface.calendar-event-pill {
+  padding-right: 30px;
+}
+
+/* A pill is lower than the usual 30px button, which would hang over the next. */
+.calendar-month .calendar-event-pill .card-info-btn {
+  top: 50%;
+  right: 3px;
+  width: 24px;
+  height: 24px;
+  margin-top: -12px;
 }
 
 .calendar-remind {
@@ -581,6 +595,23 @@
   text-align: left;
 }
 
+.list-popover__note {
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.4;
+  color: rgba(245, 245, 245, 0.78);
+}
+
+.list-popover__done {
+  min-height: 44px;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--accent-strong);
+  font-weight: 700;
+  cursor: pointer;
+}
+
 .list-popover__subject {
   overflow-wrap: anywhere;
   color: rgba(245, 245, 245, 0.78);
@@ -618,10 +649,35 @@
 }
 
 .calendar-agenda__earlier summary {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: fit-content;
   min-height: 44px;
-  align-content: center;
+  padding: 0 1.1rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
   cursor: pointer;
   color: var(--text-muted);
+}
+
+.calendar-agenda__earlier summary::-webkit-details-marker {
+  display: none;
+}
+
+.calendar-agenda__earlier summary::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  margin-top: -4px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.calendar-agenda__earlier[open] summary::after {
+  margin-top: 4px;
+  transform: rotate(225deg);
 }
 
 .calendar-agenda ul {

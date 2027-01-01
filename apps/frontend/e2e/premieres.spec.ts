@@ -80,6 +80,11 @@ for (const width of [320, 1280]) {
     await expect(page.locator(".calendar-agenda")).toHaveCount(
       width === 320 ? 1 : 0,
     );
+    // Only a real browser puts the weekday beside a date in the accusative.
+    if (width === 320)
+      await expect(
+        page.getByRole("heading", { name: "субота, 16 січня" }),
+      ).toBeVisible();
     await fits(page);
     await shot("calendar-month");
 
@@ -155,7 +160,7 @@ for (const width of [320, 1280]) {
     const week = page.locator(".calendar-home");
     await week.scrollIntoViewIfNeeded();
     await expect(
-      week.getByText("У твоєму списку цього тижня релізів немає"),
+      week.getByText("Список прем’єр поки недоступний"),
     ).toBeVisible();
     await tall(page, ".calendar-home__head a, .calendar-home__strip a");
     await fits(page);

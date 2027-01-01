@@ -172,7 +172,10 @@ export function HomeCalendar({ isSignedIn }: Props) {
         ? "Список прем’єр поки неповний"
         : "Прем’єр на цей тиждень не знайдено";
     } else if (premieres.state === "unavailable") {
-      emptyMessage = "У твоєму списку цього тижня релізів немає";
+      emptyMessage =
+        trackedCount > 0
+          ? "У твоєму списку цього тижня релізів немає"
+          : "Список прем’єр поки недоступний";
     } else if (premieres.state === "error") {
       emptyMessage = "Не вдалося завантажити прем’єри";
     }

@@ -14,8 +14,10 @@ type Props = {
   reminder: Reminder;
 };
 
+// Apart on purpose: together with a date the weekday comes out in the
+// accusative, «суботу, 16 січня».
+const WEEKDAY_FMT = new Intl.DateTimeFormat("uk-UA", { weekday: "long" });
 const DAY_FMT = new Intl.DateTimeFormat("uk-UA", {
-  weekday: "long",
   day: "numeric",
   month: "long",
 });
@@ -76,7 +78,7 @@ export function CalendarAgendaView({ days, focusedKey, reminder }: Props) {
     >
       <h2>
         {day.isToday ? "Сьогодні, " : ""}
-        {DAY_FMT.format(day.date)}
+        {`${WEEKDAY_FMT.format(day.date)}, ${DAY_FMT.format(day.date)}`}
       </h2>
       {day.events.length === 0 ? (
         <p className="calendar-agenda__none">

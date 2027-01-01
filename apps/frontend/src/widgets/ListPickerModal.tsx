@@ -13,6 +13,8 @@ type Props = {
   modal?: boolean;
   /** Which title the lists are for, when the place does not show it. */
   subject?: string;
+  /** What the person should know before choosing. */
+  note?: string;
 };
 
 const DEFAULT_LISTS: { type: ListType; label: string }[] = [
@@ -32,6 +34,7 @@ export function ListPickerModal({
   onChange,
   modal = false,
   subject,
+  note,
 }: Props) {
   const [draft, setDraft] = useState<ListType[]>([]);
   const cardRef = useRef<HTMLDivElement | null>(null);
@@ -112,6 +115,7 @@ export function ListPickerModal({
       <div className="list-popover__card" ref={cardRef}>
         <div className="list-popover__head">{copy.actions.addToList}</div>
         {subject ? <div className="list-popover__subject">{subject}</div> : null}
+        {note ? <p className="list-popover__note">{note}</p> : null}
         <div className="list-popover__options">
           {items.map((item) => {
             const active = draft.includes(item.type);
@@ -142,6 +146,11 @@ export function ListPickerModal({
             );
           })}
         </div>
+        {modal ? (
+          <button type="button" className="list-popover__done" onClick={onClose}>
+            Готово
+          </button>
+        ) : null}
       </div>
     </div>
   );

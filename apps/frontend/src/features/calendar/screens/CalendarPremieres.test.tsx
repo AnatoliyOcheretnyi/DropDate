@@ -9,7 +9,11 @@ import {
 } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { readGuestSaves, useGuestSaves } from "../../saved/store/guestSaves";
+import {
+  queueGuestSave,
+  readGuestSaves,
+  useGuestSaves,
+} from "../../saved/store/guestSaves";
 import { useSavedStore } from "../../saved/store/savedStore";
 import { HomeCalendar } from "../../home/components/HomeCalendar";
 import { CalendarScreen } from "./CalendarScreen";
@@ -110,7 +114,7 @@ it("opens on all premieres for a guest and writes the choice to the address", as
   expect((await screen.findAllByText("Прем’єра")).length).toBeGreaterThan(0);
   expect(pressed("Усі прем’єри")).toBe("true");
   expect(mocks.premieres).toHaveBeenCalledWith(
-    "/api/premieres?from=2027-01-01&to=2027-01-31&type=all",
+    "/api/premieres?from=2026-12-28&to=2027-01-31&type=all",
   );
   fireEvent.click(screen.getByRole("button", { name: "Мої" }));
   expect(mocks.replace).toHaveBeenCalledWith("/calendar?view=my", {
@@ -215,7 +219,7 @@ it("asks nothing for a period the server does not answer", async () => {
   }
 
   expect(
-    screen.getByText("Для цього періоду прем’єр немає"),
+    screen.getByText("Прем’єр за цей період не показуємо"),
   ).toBeInTheDocument();
   expect(
     mocks.premieres.mock.calls.some(([url]) => url.includes("2026-10")),
@@ -264,6 +268,54 @@ it("lists the days on a phone and saves a guest's reminder", async () => {
   );
 });
 
+it.each([
+  ["2026-02-01", "2027-01-15"],
+  ["2027-01-13", "2027-01-13"],
+])("a reminder on a title saved with %s leaves %s", async (before, after) => {
+  phone = true;
+  mocks.query = "view=all";
+  const title = { tmdbId: 8, mediaType: "tv" as const, title: "Серіал року" };
+  queueGuestSave({ ...title, status: "released", nextRelease: before }, [
+    "watched",
+  ]);
+  show();
+  const row = (await screen.findByText("Серіал року")).closest("li")!;
+  fireEvent.click(await within(row).findByRole("button", { name: /^Списки/ }));
+  const dialog = screen.getByRole("dialog");
+  expect(dialog).toHaveTextContent(/лише для списку «Підписка»/);
+  fireEvent.click(within(dialog).getByRole("button", { name: "Підписка" }));
+  expect(readGuestSaves()[0].nextRelease).toBe(after);
+  fireEvent.click(within(dialog).getByRole("button", { name: "Готово" }));
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+it("an account's title takes the premiere's date at once", async () => {
+  mocks.user = { id: "u1" };
+  mocks.query = "view=all";
+  mocks.saved.mockResolvedValue([
+    {
+      id: "tmdb:8:tv",
+      tmdbId: 8,
+      mediaType: "tv",
+      title: "Серіал року",
+      type: "series",
+      status: "released",
+      nextRelease: "2026-02-01",
+      source: "tmdb",
+      listTypes: ["watched"],
+    },
+  ]);
+  phone = true;
+  show();
+  const row = (await screen.findByText("Серіал року")).closest("li")!;
+  fireEvent.click(await within(row).findByRole("button", { name: /^Списки/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Підписка" }));
+  expect(useSavedStore.getState().saved[0]).toMatchObject({
+    nextRelease: "2027-01-15",
+    status: "upcoming",
+  });
+});
+
 it("fills an empty home week with premieres, two a day", async () => {
   mocks.premieres.mockImplementation(
     answer([film, season, { ...film, id: 9, title: "Третій" }]),
@@ -306,7 +358,7 @@ it("keeps the home week to the person's own titles when there are some", async (
 });
 
 it.each([
-  [404, "У твоєму списку цього тижня релізів немає", false],
+  [404, "Список прем’єр поки недоступний", false],
   [503, "Не вдалося завантажити прем’єри", true],
 ])("says one thing about an empty home week (%i)", async (status, text, retry) => {
   mocks.premieres.mockImplementation(async () =>

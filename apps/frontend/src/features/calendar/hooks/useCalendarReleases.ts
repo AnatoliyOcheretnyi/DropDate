@@ -104,7 +104,15 @@ export function useCalendarReleases(view: CalendarView = "my") {
       mode === "week"
         ? addDays(start, 6)
         : new Date(anchor.getFullYear(), anchor.getMonth() + 1, 0);
-    return premiereRange(start, end, today);
+    const period = premiereRange(start, end, today);
+    if (!period || mode === "week") return period;
+    // The month grid also shows the days of its neighbours.
+    const shown = premiereRange(
+      startOfWeek(start),
+      addDays(startOfWeek(end), 6),
+      today
+    );
+    return shown && { ...shown, clipped: period.clipped };
   }, [anchor, mode, today]);
   const premieres = usePremieres(range, view === "all");
   const premiereItems = premieres.items;

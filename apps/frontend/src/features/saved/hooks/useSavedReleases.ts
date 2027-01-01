@@ -521,8 +521,14 @@ export function useSavedReleases() {
           return prev.filter((item) => item.id !== id);
         }
         if (current) {
+          // The date sent with a new list is the one the server will keep.
+          const dated =
+            release?.nextRelease &&
+            normalized.some((entry) => !previous.includes(entry))
+              ? { nextRelease: release.nextRelease, status: release.status }
+              : {};
           return prev.map((item) =>
-            item.id === id ? { ...item, listTypes: normalized } : item,
+            item.id === id ? { ...item, ...dated, listTypes: normalized } : item,
           );
         }
         if (!release) {

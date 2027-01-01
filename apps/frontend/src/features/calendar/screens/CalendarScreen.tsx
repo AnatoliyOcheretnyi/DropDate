@@ -22,6 +22,7 @@ import { CalendarAgendaView } from "../components/CalendarAgendaView";
 import { CalendarMonthView } from "../components/CalendarMonthView";
 import { CalendarWeekView } from "../components/CalendarWeekView";
 import type { Reminder } from "../components/RemindButton";
+import { parseLocalDay, toDateKey } from "../utils/localDay";
 
 export function getReleaseCountLabel(count: number): string {
   const absCount = Math.abs(Math.trunc(count));
@@ -163,7 +164,7 @@ export function CalendarScreen() {
   // Where focus goes when the control that had it is gone.
   const resultsRef = useRef<HTMLDivElement>(null);
   const retry = async (run: () => Promise<boolean>) => {
-    if (await run()) resultsRef.current?.focus();
+    if (await run()) resultsRef.current?.focus({ preventScroll: true });
   };
   const retryList = () => retry(async () => (await retrySaved()).isSuccess);
   const retryPremieres = () => retry(premieres.retry);
@@ -173,11 +174,12 @@ export function CalendarScreen() {
   useEffect(() => {
     // The row whose button opened the lists may have left the view.
     if (!picking && wasPicking.current && document.activeElement === document.body) {
-      resultsRef.current?.focus();
+      resultsRef.current?.focus({ preventScroll: true });
     }
     wasPicking.current = picking !== null;
   }, [picking]);
 
+  const today = toDateKey(new Date());
   const toSuggestion = (event: CalendarEvent) => ({
     id: event.tmdbId ?? 0,
     mediaType: event.mediaType,
@@ -214,7 +216,10 @@ export function CalendarScreen() {
   const showsCount =
     view === "my"
       ? listState === "ready"
-      : view === "all" && premieres.state === "ready" && !premieres.partial;
+      : view === "all" &&
+        premieres.state === "ready" &&
+        !premieres.partial &&
+        periodEventCount > 0;
 
   let body: ReactNode;
   if (!view || (view === "my" && listState === "loading")) {
@@ -273,8 +278,8 @@ export function CalendarScreen() {
   } else if (premieres.state === "outside") {
     body = (
       <Notice
-        title="Для цього періоду прем’єр немає"
-        text="Показуємо їх лише за останні два місяці та на рік уперед."
+        title="Прем’єр за цей період не показуємо"
+        text="Вони є лише за останні два місяці та на рік уперед."
       />
     );
   } else {
@@ -471,17 +476,25 @@ export function CalendarScreen() {
         <ListPickerModal
           modal
           subject={picking?.title}
+          note="Сповіщення про вихід приходять лише для списку «Підписка»."
           isOpen={picking !== null}
           selected={picking ? reminder.listsOf(picking) : []}
           onClose={() => setPicking(null)}
           onChange={(next) => {
             if (!picking?.tmdbId) return;
             const suggestion = toSuggestion(picking);
+            const known = getSavedItem(suggestion);
+            const knownDay = parseLocalDay(known?.nextRelease);
+            // A title already saved keeps its date while that is still ahead;
+            // a past one, say of the last season, gives way to this premiere.
+            const keepsDate =
+              known &&
+              (picking.status !== "upcoming" ||
+                (knownDay !== null && toDateKey(knownDay) >= today));
             setSuggestionLists(
               suggestion,
               next,
-              // A title already saved keeps the dates it was saved with.
-              getSavedItem(suggestion)
+              keepsDate
                 ? null
                 : {
                     title: picking.title,
