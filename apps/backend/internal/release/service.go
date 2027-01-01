@@ -159,6 +159,7 @@ type Service struct {
 	home      homeUpcomingCache
 
 	localDates    UkrainianReleaseProvider
+	dates         localDateCache
 	pendingTitles PendingTitleProvider
 	premieres     premiereCache
 }
@@ -437,6 +438,16 @@ func (s *Service) SeasonEpisodes(ctx context.Context, tvID, seasonNumber int) ([
 
 // NextRelease витягує дані з TVMaze і мапить у нашу структуру.
 func (s *Service) NextRelease(ctx context.Context, title string, hint *LookupHint) (Info, error) {
+	info, err := s.GeneralRelease(ctx, title, hint)
+	if err == nil && hint != nil && hint.TMDBID > 0 {
+		info = s.infoInCinemas(ctx, hint.TMDBID, info)
+	}
+	return info, err
+}
+
+// GeneralRelease is NextRelease with the general date of a film. A caller with
+// several films redates them together with InCinemasAll.
+func (s *Service) GeneralRelease(ctx context.Context, title string, hint *LookupHint) (Info, error) {
 	start := time.Now()
 	key := s.cacheKey(title, hint)
 	if info, ok := s.lookupCache(key); ok {

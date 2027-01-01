@@ -368,6 +368,13 @@ func (s *Service) buildUpcomingHalf(
 		items = s.supplementFutureSuggestions(ctx, items, mediaType, limit, health, publish)
 	}
 	s.addReleaseDates(ctx, items, mediaType, health)
+	if mediaType == "movie" {
+		// Ukrainian cinemas may open a film before its general date.
+		now := today()
+		items = slices.DeleteFunc(items, func(item Suggestion) bool {
+			return item.ReleaseDate != "" && item.ReleaseDate < now
+		})
+	}
 	publish(items)
 }
 
@@ -527,6 +534,15 @@ func (s *Service) fetchDetails(
 			health.detailCalls.Add(1)
 			if err != nil && !errors.Is(err, ErrNotFound) {
 				health.detailFailures.Add(1)
+			}
+			// Before anyone reads the date, also the partial answers.
+			if err == nil && mediaType == "movie" && s.localDates != nil {
+				// A lookup that cannot start leaves the general date.
+				if date, slotErr := limited(ctx, s, func() (string, error) {
+					return s.cinemaDate(ctx, item.ID, details.ReleaseDate), nil
+				}); slotErr == nil {
+					details.ReleaseDate = date
+				}
 			}
 			mu.Lock()
 			defer mu.Unlock()
