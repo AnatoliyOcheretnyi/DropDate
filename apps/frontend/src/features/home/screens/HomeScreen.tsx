@@ -5,8 +5,6 @@ import {
   useCallback,
   useEffect,
   useMemo,
-  useRef,
-  useState,
 } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { Suggestion } from "../../../shared/lib/release";
@@ -14,7 +12,6 @@ import type { ListType } from "../../../shared/types/releases";
 import { AppPageShell } from "../../../widgets/AppPageShell";
 import { useSavedReleases } from "../../saved/hooks/useSavedReleases";
 import { useAuth } from "../../../shared/state/auth";
-import { useSuggestions } from "../../../shared/hooks/useSuggestions";
 import { useRecommendations } from "../hooks/useRecommendations";
 import { useHomeSections } from "../hooks/useHomeSections";
 import { HomeHero } from "../components/HomeHero";
@@ -43,20 +40,6 @@ type Props = {
   };
 };
 
-const mixSuggestions = (movies: Suggestion[], series: Suggestion[]) => {
-  const mixed: Suggestion[] = [];
-  const max = Math.max(movies.length, series.length);
-  for (let i = 0; i < max; i += 1) {
-    if (movies[i]) {
-      mixed.push(movies[i]);
-    }
-    if (series[i]) {
-      mixed.push(series[i]);
-    }
-  }
-  return mixed;
-};
-
 const uniqueSuggestions = (items: Suggestion[]) => {
   const seen = new Set<string>();
   return items.filter((item) => {
@@ -81,20 +64,8 @@ function SavedRedirect() {
 }
 
 export function HomeScreen({ sections }: Props) {
-  const [title, setTitle] = useState("");
-  const isLoading = false;
-  const [selectedSuggestion, setSelectedSuggestion] =
-    useState<Suggestion | null>(null);
-  const [, setIsInputFocused] = useState(false);
-  const [isSearchOpen, setIsSearchOpen] = useState(false);
-  const blurTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const { toasts, pushToast, dismissToast } = useToasts();
-  const router = useRouter();
-  const handleClearSelection = useCallback(() => {
-    setSelectedSuggestion(null);
-  }, []);
-
-  const { saved, isSuggestionSaved, getListTypes, setSuggestionLists, isSavedLoaded } =
+  const { saved, getListTypes, setSuggestionLists, isSavedLoaded } =
     useSavedReleases();
   const { user } = useAuth();
   const isSignedIn = Boolean(user);
@@ -136,52 +107,12 @@ export function HomeScreen({ sections }: Props) {
     reveal: revealDailyPick,
     setAction: setDailyPickAction,
   } = useDailyPick();
-  const { suggestions, isFetching: isFetchingSuggestions } = useSuggestions(
-    title,
-    selectedSuggestion,
-    handleClearSelection,
-  );
-
   const homeSectionsQuery = useHomeSections(sections);
   const sectionState = homeSectionsQuery.data ?? sections;
 
   // The cold-start overlay invalidates queries once the backend wakes, so the
   // rails just follow the query's own fetching state.
   const isTrendingRefreshing = homeSectionsQuery.isFetching;
-
-  const handleSuggestionSelect = useCallback(
-    (suggestion: Suggestion) => {
-      setSelectedSuggestion(suggestion);
-      setTitle(suggestion.title);
-      setIsInputFocused(false);
-      setIsSearchOpen(false);
-      router.push(`/title/${suggestion.mediaType}/${suggestion.id}`);
-    },
-    [router],
-  );
-
-  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const trimmed = title.trim();
-    if (!trimmed) {
-      return;
-    }
-    setSelectedSuggestion(null);
-    setIsInputFocused(false);
-    setIsSearchOpen(false);
-    router.push(`/search?query=${encodeURIComponent(trimmed)}`);
-  };
-
-  const shouldShowTrending = !selectedSuggestion;
-
-  const handleSearchToggle = () => {
-    setIsSearchOpen((prev) => !prev);
-  };
-
-  const handleSearchClose = useCallback(() => {
-    setIsSearchOpen(false);
-    setIsInputFocused(false);
-  }, []);
 
   const heroItems = useMemo(
     () =>
@@ -202,32 +133,7 @@ export function HomeScreen({ sections }: Props) {
         <SavedRedirect />
       </Suspense>
       <AppPageShell
-        active="home"
         savedCount={saved.length}
-        onChange={(view) => {
-          router.push(view === "saved" ? "/saved" : "/");
-        }}
-        isSearchOpen={isSearchOpen}
-        onSearchToggle={handleSearchToggle}
-        onSearchClose={handleSearchClose}
-        searchOverlay={{
-          title,
-          isLoading,
-          isOpen: isSearchOpen,
-          onClose: handleSearchClose,
-          onChange: setTitle,
-          onSubmit: handleSubmit,
-          onFocus: () => setIsInputFocused(true),
-          onBlur: () => {
-            blurTimeoutRef.current = setTimeout(() => {
-              setIsInputFocused(false);
-            }, 150);
-          },
-          suggestions,
-          isFetchingSuggestions,
-          onSuggestionSelect: handleSuggestionSelect,
-          isSuggestionSaved,
-        }}
       >
         <Suspense fallback={null}>
           <TasteOnboarding emphasis="overlay" />
@@ -341,18 +247,15 @@ export function HomeScreen({ sections }: Props) {
           />
         </Reveal>
 
-        {shouldShowTrending ? (
-          <Reveal>
-            <NewReleases
-              movies={sectionState.popularMovies}
-              series={sectionState.popularSeries}
-              isLoading={isTrendingRefreshing}
-              getListTypes={getListTypes}
-              onChangeLists={handleChangeLists}
-            />
-          </Reveal>
-        ) : null}
-
+        <Reveal>
+          <NewReleases
+            movies={sectionState.popularMovies}
+            series={sectionState.popularSeries}
+            isLoading={isTrendingRefreshing}
+            getListTypes={getListTypes}
+            onChangeLists={handleChangeLists}
+          />
+        </Reveal>
 
         <Reveal>
           <TasteChips

@@ -108,10 +108,7 @@ test("people cards open details and search suggestions are plain clickable resul
   await expect(page).toHaveURL(/\/person\/287$/);
   await page.goto("/saved");
   if (isMobile) {
-    await page
-      .getByRole("navigation", { name: "Мобільна навігація" })
-      .getByRole("button", { name: "Пошук" })
-      .click();
+    await page.getByRole("button", { name: "Пошук", exact: true }).click();
     await page.getByRole("dialog").getByRole("textbox").fill("Tank");
   } else {
     await page.locator(".header-search input").fill("Tank");

@@ -138,7 +138,7 @@ export function ProfileMenu({
     const app: MenuItem[] = [
       {
         key: "calendar",
-        label: "Календар релізів",
+        label: "Премʼєри",
         icon: "calendar",
         href: "/calendar",
       },

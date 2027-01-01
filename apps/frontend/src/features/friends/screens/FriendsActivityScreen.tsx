@@ -8,7 +8,6 @@ import {
 } from "../components/FriendActivityFeed";
 import { SharedListInvite } from "../components/SharedListInvite";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
 import { AppPageShell } from "../../../widgets/AppPageShell";
 import { fetchWithAuth, useAuth } from "../../../shared/state/auth";
 import { useSavedReleases } from "../../saved/hooks/useSavedReleases";
@@ -23,7 +22,6 @@ const visibilityLabels: Record<string, string> = {
 };
 
 export function FriendsActivityScreen({ initialTab = "activity" }: { initialTab?: "activity" | "lists" }) {
-  const router = useRouter();
   const { user, accessToken } = useAuth();
   const { savedCount } = useSavedReleases();
   const { friends } = useFriends();
@@ -72,12 +70,7 @@ export function FriendsActivityScreen({ initialTab = "activity" }: { initialTab?
   return (
     <main className="page page--friends">
       <AppPageShell
-        active="home"
         savedCount={savedCount}
-        onChange={(view) => router.push(view === "saved" ? "/saved" : "/")}
-        isSearchOpen={false}
-        onSearchToggle={() => router.push("/search")}
-        onSearchClose={() => undefined}
       >
         <div className="friends-backdrop" aria-hidden="true" />
         <section className="friends-shell social-hub social-hub--visual">

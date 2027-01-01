@@ -95,7 +95,7 @@ test("changelog exposes the current web release", async ({ page }) => {
 
 test("unknown routes have a useful recovery link", async ({ page }) => {
   await page.goto("/definitely-not-a-dropdate-page");
-  await expect(page.getByRole("link", { name: /головн/i })).toBeVisible();
+  await expect(page.getByRole("link", { name: "На головну" })).toBeVisible();
 });
 
 test("pages ship baseline security headers", async ({ request }) => {

@@ -52,18 +52,13 @@ export function CalendarScreen() {
   return (
     <main className="page page--calendar">
       <Header
-        active="calendar"
         savedCount={savedCount}
-        onChange={(view) => router.push(view === "saved" ? "/saved" : "/")}
-        isSearchOpen={false}
-        onSearchToggle={() => router.push("/")}
-        onSearchClose={() => undefined}
       />
 
       <section className="calendar">
         <div className="calendar-hero">
           <div className="calendar-hero-copy">
-            <p className="eyebrow">Календар релізів</p>
+            <p className="eyebrow">Премʼєри</p>
             <h1>Мої підписки за датами</h1>
             <p>
               Усе, за чим ти стежиш, розкладено по днях — щоб не пропустити

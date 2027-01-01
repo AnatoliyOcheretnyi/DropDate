@@ -44,25 +44,14 @@ function SavedScreenContent() {
   const [section, setSection] = useState<"titles" | "people">("titles");
   const { people: followedPeople } = useFollowedPeople();
   const {
-    blurTimeoutRef,
     handleRefreshAllClick,
-    handleSearchClose,
-    handleSearchToggle,
-    handleSubmit,
-    handleSuggestionSelect,
-    isFetchingSuggestions,
     isRefreshing,
-    isSearchOpen,
     isStorageReady,
-    isSuggestionSaved,
     refreshMessage,
     removeRelease,
     saved,
     savedCount,
     setSuggestionLists,
-    setTitle,
-    suggestions,
-    title,
     updateListStats,
   } = useSavedPage();
 
@@ -183,35 +172,7 @@ function SavedScreenContent() {
   return (
     <main className="page page--saved">
       <AppPageShell
-        active="saved"
         savedCount={savedCount}
-        onChange={(view) => {
-          if (view === "saved") {
-            return;
-          }
-          router.push("/");
-        }}
-        isSearchOpen={isSearchOpen}
-        onSearchToggle={handleSearchToggle}
-        onSearchClose={handleSearchClose}
-        searchOverlay={{
-          title,
-          isLoading: false,
-          isOpen: isSearchOpen,
-          onClose: handleSearchClose,
-          onChange: setTitle,
-          onSubmit: handleSubmit,
-          onFocus: () => undefined,
-          onBlur: () => {
-            blurTimeoutRef.current = setTimeout(() => {
-              // noop
-            }, 150);
-          },
-          suggestions,
-          isFetchingSuggestions,
-          onSuggestionSelect: handleSuggestionSelect,
-          isSuggestionSaved,
-        }}
       >
         <section className="saved">
           <div className="saved-hero">

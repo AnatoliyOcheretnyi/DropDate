@@ -3,9 +3,8 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { SearchScreen } from "./SearchScreen";
 
-const { params, search, popular, navigation, suggest } = vi.hoisted(() => ({
+const { params, search, popular, navigation } = vi.hoisted(() => ({
   navigation: { pathname: "/search" },
-  suggest: vi.fn(() => ({ suggestions: [] })),
   params: new URLSearchParams(),
   search: vi.fn(),
   popular: vi.fn(),
@@ -23,9 +22,6 @@ vi.mock("../../../widgets/AppPageShell", () => ({
 vi.mock("../../saved/hooks/useSavedReleases", () => ({
   useSavedReleases: () => ({ saved: [], getListTypes: () => [] }),
 }));
-vi.mock("../../../shared/hooks/useSuggestions", () => ({
-  useSuggestions: suggest,
-}));
 vi.mock("../../../shared/ui/PosterCard", () => ({
   PosterCard: ({ item }: { item: { title: string } }) => <div>{item.title}</div>,
 }));
@@ -42,11 +38,9 @@ function mount(url: string) {
 it("keeps /vibe?q= descriptions out of header title search", () => {
   navigation.pathname = "/vibe";
   search.mockClear();
-  suggest.mockClear();
   try {
     mount("q=повільна+драма");
     expect(search).not.toHaveBeenCalled();
-    expect(suggest).toHaveBeenCalledWith("", null, expect.any(Function));
     expect(screen.getByRole("textbox")).toHaveValue("");
   } finally {
     navigation.pathname = "/search";

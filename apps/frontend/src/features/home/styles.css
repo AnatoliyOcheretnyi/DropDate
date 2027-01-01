@@ -1121,6 +1121,17 @@
   }
 }
 
+/* This layer scrolls by itself, so the space under the page does not reach it. */
+@media (max-width: 720px) {
+  .taste-onboarding-shell--overlay {
+    /* The card clips its overflow, so an auto row would shrink below it and
+       leave the bottom padding hidden under the card. */
+    grid-template-rows: max-content;
+    padding-bottom: calc(var(--mobile-nav-space) + 1rem);
+    scroll-padding-bottom: var(--mobile-nav-space);
+  }
+}
+
 @media (max-width: 460px) {
   .feature-tile {
     min-height: 152px;
@@ -2434,6 +2445,7 @@
 }
 
 .calendar-home__head {
+  flex-wrap: wrap;
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
@@ -3491,4 +3503,9 @@ a.pick-day__btn,
 a.continue-watching__next,
 a.continue-watching__done {
   text-decoration: none;
+}
+
+/* A section title and its "all" link do not fit side by side at 320px. */
+:has(> .calendar-home__all) {
+  flex-wrap: wrap;
 }

@@ -58,7 +58,7 @@ const watched = (page: Page) => page.locator('.list-status[data-list="watched"]'
 // Client navigation in both layouts: the phone's tab bar covers the header link.
 async function home(page: Page) {
   const tabs = page.getByRole("navigation", { name: "Мобільна навігація" });
-  if (await tabs.isVisible()) await tabs.getByRole("button", { name: "Головна" }).click();
+  if (await tabs.isVisible()) await tabs.getByRole("link", { name: "Головна" }).click();
   else await page.locator("a.header-brand").click();
 }
 

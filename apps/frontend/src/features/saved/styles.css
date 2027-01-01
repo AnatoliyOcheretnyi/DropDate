@@ -1202,7 +1202,7 @@
 .saved-sync-notice:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 /* Toasts carry «Скасувати»: they move up rather than sit under a notice. */
 body:has(.saved-sync-notice) .toast-stack { top: 94px; bottom: auto; }
-@media (max-width: 600px) { .saved-notices { bottom: calc(76px + env(safe-area-inset-bottom)); max-height: calc(100dvh - 140px); } }
+@media (max-width: 720px) { .saved-notices { bottom: calc(var(--mobile-nav-space) + 8px); max-height: calc(100dvh - var(--mobile-nav-space) - 64px); } }
 
 /* Keep the original footprint while only the compact bar stays visible. */
 .saved-panel-slot {

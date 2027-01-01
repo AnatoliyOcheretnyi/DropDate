@@ -6,7 +6,6 @@ import { AppPageShell } from "../../../widgets/AppPageShell";
 import { SearchResultsGrid } from "../../../widgets/SearchResultsGrid";
 import { copy } from "../../../shared/lib/strings";
 import { useSavedReleases } from "../../saved/hooks/useSavedReleases";
-import { useSearchPage } from "../../search/hooks/useSearchPage";
 import { VibeHowItWorks } from "../components/VibeHowItWorks";
 import { VibeQueryBar } from "../components/VibeQueryBar";
 import { VibeUnderstanding } from "../components/VibeUnderstanding";
@@ -42,7 +41,6 @@ function VibeScreenContent() {
     setPhrase,
     status,
   } = useVibeSearch();
-  const searchPage = useSearchPage();
 
   // A shared link (/vibe?q=…) must run its own search on arrival.
   useEffect(() => {
@@ -59,26 +57,7 @@ function VibeScreenContent() {
   return (
     <main className="page page--vibe">
       <AppPageShell
-        active="home"
         savedCount={saved.length}
-        onChange={(view) => router.push(view === "saved" ? "/saved" : "/")}
-        isSearchOpen={searchPage.isSearchOpen}
-        onSearchToggle={searchPage.handleSearchToggle}
-        onSearchClose={searchPage.handleSearchClose}
-        searchOverlay={{
-          title: searchPage.title,
-          isLoading: false,
-          isOpen: searchPage.isSearchOpen,
-          onClose: searchPage.handleSearchClose,
-          onChange: searchPage.setTitle,
-          onSubmit: searchPage.handleSearchSubmit,
-          onFocus: () => undefined,
-          onBlur: () => undefined,
-          suggestions: searchPage.suggestions,
-          isFetchingSuggestions: searchPage.isFetchingSuggestions,
-          onSuggestionSelect: searchPage.handleSuggestionSelect,
-          isSuggestionSaved: searchPage.isSuggestionSaved,
-        }}
       >
         <section className="vibe">
           <div className="vibe-hero">

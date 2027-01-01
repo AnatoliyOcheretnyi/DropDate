@@ -1,11 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { ReleaseInfo, Suggestion } from "../../../shared/lib/release";
 import { copy } from "../../../shared/lib/strings";
 import { useSavedReleases } from "../../saved/hooks/useSavedReleases";
-import { useSuggestions } from "../../../shared/hooks/useSuggestions";
 import { useAuth } from "../../../shared/state/auth";
 import type { SavedRelease } from "../../../shared/types/releases";
 import type { ProfileStat, TabDefinition, TabKey } from "../types";
@@ -60,15 +59,9 @@ export function useProfile() {
   const {
     saved,
     savedCount,
-    isSuggestionSaved,
     removeRelease,
     setSuggestionLists,
   } = useSavedReleases();
-  const [title, setTitle] = useState("");
-  const [selectedSuggestion, setSelectedSuggestion] =
-    useState<Suggestion | null>(null);
-  const [isSearchOpen, setIsSearchOpen] = useState(false);
-  const blurTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const [activeTab, setActiveTab] = useState<TabKey>("follow");
   const [isAuthOpen, setIsAuthOpen] = useState(false);
   const listCopy = copy.lists ?? fallbackListCopy;
@@ -122,45 +115,6 @@ export function useProfile() {
     }
     return ["follow"];
   }, []);
-
-  const handleClearSelection = useCallback(() => {
-    setSelectedSuggestion(null);
-  }, []);
-
-  const { suggestions, isFetching: isFetchingSuggestions } = useSuggestions(
-    title,
-    selectedSuggestion,
-    handleClearSelection
-  );
-
-  const handleSearchToggle = () => {
-    setIsSearchOpen((prev) => !prev);
-  };
-
-  const handleSearchClose = useCallback(() => {
-    setIsSearchOpen(false);
-  }, []);
-
-  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const trimmed = title.trim();
-    if (!trimmed) {
-      return;
-    }
-    setSelectedSuggestion(null);
-    setIsSearchOpen(false);
-    router.push(`/search?query=${encodeURIComponent(trimmed)}`);
-  };
-
-  const handleSuggestionSelect = useCallback(
-    (suggestion: Suggestion) => {
-      setSelectedSuggestion(suggestion);
-      setTitle(suggestion.title);
-      setIsSearchOpen(false);
-      router.push(`/title/${suggestion.mediaType}/${suggestion.id}`);
-    },
-    [router]
-  );
 
   const tabItems = useMemo(
     () =>
@@ -315,32 +269,15 @@ export function useProfile() {
     if (await logout()) router.push("/");
   };
 
-  const handleNav = (view: string) => {
-    if (view === "saved") {
-      router.push("/saved");
-      return;
-    }
-    router.push("/");
-  };
-
   const initials = user?.email ? user.email.slice(0, 2).toUpperCase() : "DD";
 
   return {
     activeTab,
     authLoading,
-    blurTimeoutRef,
     handleLogout,
-    handleNav,
     handleRemoveFromTab,
-    handleSearchClose,
-    handleSearchToggle,
-    handleSubmit,
-    handleSuggestionSelect,
     initials,
     isAuthOpen,
-    isSearchOpen,
-    isSuggestionSaved,
-    isFetchingSuggestions,
     listCopy,
     middleStat,
     saved,
@@ -348,12 +285,9 @@ export function useProfile() {
     seriesCount,
     setActiveTab,
     setIsAuthOpen,
-    setTitle,
     statsCopy,
-    suggestions,
     tabItems,
     tabs,
-    title,
     user,
   };
 }

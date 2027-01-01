@@ -4,17 +4,15 @@ import {
   useCallback,
   useEffect,
   useMemo,
-  useRef,
   useState,
 } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useParams, useRouter } from "next/navigation";
+import { useParams } from "next/navigation";
 import type { Details, ReleaseInfo, Suggestion } from "../../../shared/lib/release";
 import { webQueryKeys } from "../../../shared/api/queryKeys";
 import { copy } from "../../../shared/lib/strings";
 import { useUnsavedItems } from "../../../shared/lib/unsavedItems";
 import { useSavedReleases } from "../../saved/hooks/useSavedReleases";
-import { useSuggestions } from "../../../shared/hooks/useSuggestions";
 import { useToasts } from "../../../shared/hooks/useToasts";
 import type { ListType } from "../../../shared/types/releases";
 import { fetchDetails } from "../api/detailsApi";
@@ -44,15 +42,9 @@ const yearFromDate = (value?: string) => {
 
 export function useTitleDetails() {
   const params = useParams<{ mediaType: string; id: string }>();
-  const router = useRouter();
   const mediaType = params?.mediaType || "";
   const id = Number(params?.id || 0);
   const isValidRequest = Boolean(id) && (mediaType === "movie" || mediaType === "tv");
-
-  const [title, setTitle] = useState("");
-  const [, setIsInputFocused] = useState(false);
-  const [isSearchOpen, setIsSearchOpen] = useState(false);
-  const blurTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   const {
     savedCount,
@@ -61,21 +53,10 @@ export function useTitleDetails() {
     getSavedItem,
     setSuggestionLists,
     updateListStats,
-    isSuggestionSaved,
   } = useSavedReleases();
   const { toasts, pushToast, dismissToast } = useToasts();
   const [localRating, setLocalRating] = useState<number | undefined>(undefined);
   const [localWatchCount, setLocalWatchCount] = useState<number>(0);
-
-  const handleClearSelection = useCallback(() => {
-    // Search overlay should only clear local selection; details errors come from the query.
-  }, []);
-
-  const { suggestions, isFetching: isFetchingSuggestions } = useSuggestions(
-    title,
-    null,
-    handleClearSelection
-  );
 
   const detailsQuery = useQuery({
     queryKey: webQueryKeys.details(mediaType, id),
@@ -154,43 +135,6 @@ export function useTitleDetails() {
     },
     []
   );
-
-  const handleSearchToggle = () => {
-    setIsSearchOpen((prev) => !prev);
-  };
-
-  const handleSearchClose = useCallback(() => {
-    setIsSearchOpen(false);
-    setIsInputFocused(false);
-  }, []);
-
-  const handleSearchSubmit = (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const trimmed = title.trim();
-    if (!trimmed) {
-      return;
-    }
-    setIsSearchOpen(false);
-    setIsInputFocused(false);
-    router.push(`/search?query=${encodeURIComponent(trimmed)}`);
-  };
-
-  const handleSuggestionSelect = useCallback(
-    (suggestion: Suggestion) => {
-      setIsSearchOpen(false);
-      setIsInputFocused(false);
-      router.push(`/title/${suggestion.mediaType}/${suggestion.id}`);
-    },
-    [router]
-  );
-
-  const handleNav = (view: string) => {
-    if (view === "saved") {
-      router.push("/saved");
-      return;
-    }
-    router.push("/");
-  };
 
   const currentSuggestion = useMemo(() => {
     if (!details) {
@@ -338,7 +282,6 @@ export function useTitleDetails() {
   }, [details]);
 
   return {
-    blurTimeoutRef,
     currentListTypes,
     currentRelease,
     details,
@@ -347,30 +290,18 @@ export function useTitleDetails() {
     formatDate,
     getListTypes,
     handleListChange,
-    handleNav,
     handleRatingChange,
     handleRecommendationListChange,
-    handleSearchClose,
-    handleSearchSubmit,
-    handleSearchToggle,
-    handleSuggestionSelect,
     handleWatchCountChange,
-    isFetchingSuggestions,
     isLoading,
-    isSearchOpen,
-    isSuggestionSaved,
     localRating,
     localWatchCount,
     metaRows,
     recommendations,
     release,
     savedCount,
-    setIsInputFocused,
     setLocalRating,
-    setTitle,
     statusListType,
-    suggestions,
-    title,
     toasts,
     yearFromDate,
   };

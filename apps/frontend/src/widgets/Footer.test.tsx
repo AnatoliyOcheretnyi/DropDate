@@ -7,7 +7,9 @@ it("keeps the footer links in the four navigation columns and omits store badges
   const footer = within(screen.getByRole("contentinfo"));
 
   expect(footer.getAllByRole("navigation")).toHaveLength(4);
-  expect(footer.getAllByRole("link")).toHaveLength(14);
+  expect(footer.getAllByRole("link")).toHaveLength(15);
+  expect(footer.getByRole("link", { name: "Світ кіно" })).toHaveAttribute("href", "/world");
+  expect(footer.getByRole("link", { name: "Премʼєри" })).toHaveAttribute("href", "/calendar");
   expect(footer.getByRole("link", { name: "Підбір за настроєм" })).toHaveAttribute("href", "/mood");
   expect(footer.queryByRole("link", { name: "Кінопідбірник" })).toBeNull();
   for (const [name, href] of [

@@ -17,24 +17,16 @@ export function SearchScreen() {
   );
   const {
     allResults,
-    blurTimeoutRef,
     currentQuery,
     error,
     filter,
     filteredResults,
     getListTypes,
     handleLoadMore,
-    handleNav,
     handleResultListChange,
-    handleSearchClose,
     handleSearchSubmit,
-    handleSearchToggle,
     handleSelect,
-    handleSuggestionSelect,
-    isFetchingSuggestions,
     isLoading,
-    isSearchOpen,
-    isSuggestionSaved,
     page,
     people,
     person,
@@ -42,7 +34,6 @@ export function SearchScreen() {
     savedCount,
     setFilter,
     setTitle,
-    suggestions,
     title,
     totalPages,
   } = useSearchPage();
@@ -82,28 +73,7 @@ export function SearchScreen() {
     <Suspense fallback={<main className="page" />}>
       <main className="page page--search">
         <AppPageShell
-          active="home"
           savedCount={savedCount}
-          onChange={handleNav}
-          isSearchOpen={isSearchOpen}
-          onSearchToggle={handleSearchToggle}
-          onSearchClose={handleSearchClose}
-          searchOverlay={{
-            title,
-            isLoading,
-            isOpen: isSearchOpen,
-            onClose: handleSearchClose,
-            onChange: setTitle,
-            onSubmit: handleSearchSubmit,
-            onFocus: () => undefined,
-            onBlur: () => {
-              blurTimeoutRef.current = setTimeout(() => {}, 150);
-            },
-            suggestions,
-            isFetchingSuggestions,
-            onSuggestionSelect: handleSuggestionSelect,
-            isSuggestionSaved,
-          }}
         >
 
         <section className="search-hero">

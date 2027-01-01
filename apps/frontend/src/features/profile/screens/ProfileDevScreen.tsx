@@ -13,19 +13,7 @@ export function ProfileDevScreen() {
   const [status, setStatus] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const {
-    blurTimeoutRef,
-    handleNav,
-    handleSearchClose,
-    handleSearchToggle,
-    handleSubmit,
-    handleSuggestionSelect,
-    isSearchOpen,
-    isSuggestionSaved,
-    isFetchingSuggestions,
     savedCount,
-    setTitle,
-    suggestions,
-    title,
     user,
   } = useProfile();
 
@@ -73,28 +61,7 @@ export function ProfileDevScreen() {
   return (
     <main className="page page--profile">
       <AppPageShell
-        active="home"
         savedCount={savedCount}
-        onChange={handleNav}
-        isSearchOpen={isSearchOpen}
-        onSearchToggle={handleSearchToggle}
-        onSearchClose={handleSearchClose}
-        searchOverlay={{
-          title,
-          isLoading: false,
-          isOpen: isSearchOpen,
-          onClose: handleSearchClose,
-          onChange: setTitle,
-          onSubmit: handleSubmit,
-          onFocus: () => undefined,
-          onBlur: () => {
-            blurTimeoutRef.current = setTimeout(() => {}, 150);
-          },
-          suggestions,
-          isFetchingSuggestions,
-          onSuggestionSelect: handleSuggestionSelect,
-          isSuggestionSaved,
-        }}
       >
         <section className="profile-shell">
           <div className="profile-dev-page">

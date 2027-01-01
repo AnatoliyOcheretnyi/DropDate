@@ -25,20 +25,7 @@ export function PersonScreen() {
     onToggleLikeFor,
     onToggleSubscribeFor,
     openTitle,
-    blurTimeoutRef,
     savedCount,
-    title,
-    setTitle,
-    setIsInputFocused,
-    isSearchOpen,
-    suggestions,
-    isFetchingSuggestions,
-    isSuggestionSaved,
-    handleSearchToggle,
-    handleSearchClose,
-    handleSearchSubmit,
-    handleSuggestionSelect,
-    handleNav,
     toasts,
     pushToast,
     dismissToast,
@@ -47,30 +34,7 @@ export function PersonScreen() {
   return (
     <main className="page page--details page--person">
       <AppPageShell
-        active="home"
         savedCount={savedCount}
-        onChange={handleNav}
-        isSearchOpen={isSearchOpen}
-        onSearchToggle={handleSearchToggle}
-        onSearchClose={handleSearchClose}
-        searchOverlay={{
-          title,
-          isLoading,
-          isOpen: isSearchOpen,
-          onClose: handleSearchClose,
-          onChange: setTitle,
-          onSubmit: handleSearchSubmit,
-          onFocus: () => setIsInputFocused(true),
-          onBlur: () => {
-            blurTimeoutRef.current = setTimeout(() => {
-              setIsInputFocused(false);
-            }, 150);
-          },
-          suggestions,
-          isFetchingSuggestions,
-          onSuggestionSelect: handleSuggestionSelect,
-          isSuggestionSaved,
-        }}
       >
         <div className="details-page-layer person-page-layer">
           {isLoading && !person ? (

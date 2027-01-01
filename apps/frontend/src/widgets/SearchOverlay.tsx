@@ -1,82 +1,108 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Suggestion } from "../shared/lib/release";
 import { copy } from "../shared/lib/strings";
 import { useSuggestions } from "../shared/hooks/useSuggestions";
 import { PeopleSuggestions } from "../shared/ui/PeopleSuggestions";
 import { Suggestions } from "../shared/ui/Suggestions";
+import { useSavedReleases } from "../features/saved/hooks/useSavedReleases";
 
-export type SearchOverlayProps = {
-  title: string;
-  isLoading: boolean;
-  isOpen: boolean;
-  onClose: () => void;
-  onChange: (value: string) => void;
-  onSubmit: (event: React.FormEvent<HTMLFormElement>) => void;
-  onFocus: () => void;
-  onBlur: () => void;
-  suggestions: Suggestion[];
-  isFetchingSuggestions: boolean;
-  onSuggestionSelect: (suggestion: Suggestion) => void;
-  isSuggestionSaved: (suggestion: Suggestion) => boolean;
-};
+// On the results page the field starts with what is being looked at.
+const initialQuery = () =>
+  window.location.pathname === "/search"
+    ? new URLSearchParams(window.location.search).get("query") ?? ""
+    : "";
 
-export function SearchOverlay({
-  title,
-  isLoading,
-  isOpen,
-  onClose,
-  onChange,
-  onSubmit,
-  onFocus,
-  onBlur,
-  suggestions,
-  isFetchingSuggestions,
-  onSuggestionSelect,
-  isSuggestionSaved,
-}: SearchOverlayProps) {
+export function SearchOverlay({ onClose }: { onClose: () => void }) {
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const formRef = useRef<HTMLFormElement | null>(null);
   const router = useRouter();
-  // People come from the same /api/suggest response the caller already
-  // requested, so this shares the cached query rather than firing a second one.
-  const { people } = useSuggestions(title, null, () => undefined);
+  const [title, setTitle] = useState(initialQuery);
+  const { isSuggestionSaved } = useSavedReleases();
+  const {
+    suggestions,
+    people,
+    isFetching: isFetchingSuggestions,
+  } = useSuggestions(title, null, () => undefined);
+
+  const go = (href: string) => {
+    onClose();
+    router.push(href);
+  };
+
+  const onSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const trimmed = title.trim();
+    if (trimmed) {
+      go(`/search?query=${encodeURIComponent(trimmed)}`);
+    }
+  };
 
   useEffect(() => {
-    if (!isOpen) {
-      return;
-    }
-    if (inputRef.current) {
-      inputRef.current.focus();
-      inputRef.current.select();
-    }
-  }, [isOpen]);
+    // Focus goes back to whatever opened the search.
+    const opener = document.activeElement as HTMLElement | null;
+    inputRef.current?.focus();
+    inputRef.current?.select();
+    document.body.classList.add("no-scroll");
+    return () => {
+      document.body.classList.remove("no-scroll");
+      opener?.focus();
+    };
+  }, []);
 
   useEffect(() => {
-    if (isOpen) {
-      document.body.classList.add("no-scroll");
-      return () => {
-        document.body.classList.remove("no-scroll");
-      };
-    }
-    document.body.classList.remove("no-scroll");
-    return undefined;
-  }, [isOpen]);
-
-  if (!isOpen) {
-    return null;
-  }
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        onClose();
+        return;
+      }
+      if (event.key !== "Tab") {
+        return;
+      }
+      // Tab stays inside: the page under the overlay cannot be seen.
+      const stops = formRef.current?.querySelectorAll<HTMLElement>(
+        "a[href], button:not([disabled]), input"
+      );
+      if (!stops?.length) {
+        return;
+      }
+      const first = stops[0];
+      const last = stops[stops.length - 1];
+      const active = document.activeElement;
+      if (!formRef.current?.contains(active)) {
+        event.preventDefault();
+        first.focus();
+      } else if (event.shiftKey && active === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && active === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose]);
 
   return (
     <>
       <button
         type="button"
         className="search-backdrop"
+        tabIndex={-1}
         aria-label={copy.header.searchCloseLabel}
         onClick={onClose}
       />
-      <form className="search-overlay" onSubmit={onSubmit} role="dialog" aria-modal="true">
+      <form
+        ref={formRef}
+        className="search-overlay"
+        onSubmit={onSubmit}
+        role="dialog"
+        aria-modal="true"
+        aria-label={copy.header.searchOpenLabel}
+      >
         <div className="search-overlay-row">
           <div className="search-overlay-field">
             <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -89,10 +115,9 @@ export function SearchOverlay({
               ref={inputRef}
               type="text"
               placeholder={copy.header.searchPlaceholder}
+              aria-label={copy.header.searchPlaceholder}
               value={title}
-              onChange={(event) => onChange(event.target.value)}
-              onFocus={onFocus}
-              onBlur={onBlur}
+              onChange={(event) => setTitle(event.target.value)}
             />
           </div>
           <button
@@ -111,9 +136,9 @@ export function SearchOverlay({
           <button
             type="submit"
             className="search-overlay-submit"
-            disabled={isLoading || title.trim().length === 0}
+            disabled={title.trim().length === 0}
           >
-            {isLoading ? copy.header.searchBusy : copy.header.searchSubmit}
+            {copy.header.searchSubmit}
           </button>
         </div>
         {isFetchingSuggestions && <p className="hint">{copy.header.suggestionsLoading}</p>}
@@ -121,15 +146,14 @@ export function SearchOverlay({
           <div className="search-results-stack">
             <PeopleSuggestions
               people={people}
-              onSelect={(person) => {
-                onClose();
-                router.push(`/person/${person.id}`);
-              }}
+              onSelect={(person) => go(`/person/${person.id}`)}
             />
             <Suggestions
               suggestions={suggestions}
               isSaved={isSuggestionSaved}
-              onSelect={onSuggestionSelect}
+              onSelect={(item: Suggestion) =>
+                go(`/title/${item.mediaType}/${item.id}`)
+              }
             />
           </div>
         ) : null}

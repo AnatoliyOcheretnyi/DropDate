@@ -19,26 +19,72 @@ import { CoverImage } from "../shared/ui/CoverImage";
 import { AuthModal } from "./AuthModal";
 import { HeaderSearch } from "./HeaderSearch";
 import { ProfileMenu } from "./ProfileMenu";
-
-export type ViewKey = "home" | "saved" | "games" | "mood" | "calendar" | "world";
+import { SearchOverlay } from "./SearchOverlay";
 
 type Props = {
-  active: ViewKey;
   savedCount: number;
-  onChange: (view: ViewKey) => void;
-  isSearchOpen: boolean;
-  onSearchToggle: () => void;
-  onSearchClose: () => void;
 };
 
-export function Header({
-  active,
-  savedCount,
-  onChange,
-  isSearchOpen,
-  onSearchToggle,
-  onSearchClose,
-}: Props) {
+// Only a real section is marked: "page" on the section itself, "true" below it.
+function sectionCurrent(pathname: string | null, href: string) {
+  if (pathname === href) {
+    return "page" as const;
+  }
+  return href !== "/" && pathname?.startsWith(`${href}/`) ? ("true" as const) : undefined;
+}
+
+const desktopLinks = [
+  { href: "/calendar", label: "Премʼєри" },
+  { href: "/mood", label: "Підібрати фільм" },
+  { href: "/world", label: "Світ кіно" },
+  { href: "/games", label: "Ігри" },
+  { href: "/saved", label: "Мій список" },
+];
+
+const mobileLinks = [
+  {
+    href: "/",
+    label: "Головна",
+    icon: <path d="M3 11.2 12 4l9 7.2V21h-6v-6H9v6H3v-9.8Z" fill="currentColor" />,
+  },
+  {
+    href: "/calendar",
+    label: "Премʼєри",
+    icon: (
+      <path
+        d="M7 2h2v2h6V2h2v2h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2V2Zm12 8H5v10h14V10Z"
+        fill="currentColor"
+      />
+    ),
+  },
+  {
+    href: "/mood",
+    label: "Підбір",
+    icon: (
+      <path
+        d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 2a8 8 0 1 1 0 16 8 8 0 0 1 0-16ZM8.5 9.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3Zm7 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3ZM7.6 14.4a5.5 5.5 0 0 0 8.8 0l1.6 1.2a7.5 7.5 0 0 1-12 0l1.6-1.2Z"
+        fill="currentColor"
+      />
+    ),
+  },
+  {
+    href: "/games",
+    label: "Ігри",
+    icon: (
+      <path
+        d="M7 6h10a6 6 0 0 1 6 6v2.5a3.5 3.5 0 0 1-6.3 2.1L15.5 15h-7l-1.2 1.6A3.5 3.5 0 0 1 1 14.5V12a6 6 0 0 1 6-6Zm0 3v1.5H5.500v2H7V14h2v-1.500h1.500v-2H9V9H7Zm9 0a1.2 1.2 0 1 0 0 2.4A1.2 1.2 0 0 0 16 9Zm2.500 3a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4Z"
+        fill="currentColor"
+      />
+    ),
+  },
+  {
+    href: "/saved",
+    label: "Список",
+    icon: <path d="M6 3h12a2 2 0 0 1 2 2v16l-8-4-8 4V5a2 2 0 0 1 2-2Z" fill="currentColor" />,
+  },
+];
+
+export function Header({ savedCount }: Props) {
   const { user, isLoading: authLoading, logout } = useAuth();
   const showAuthLoading = authLoading && !user;
   const [isProfileOpen, setIsProfileOpen] = useState(false);
@@ -50,6 +96,8 @@ export function Header({
     markAllRead,
   } = useNotifications();
   const [isAuthOpen, setIsAuthOpen] = useState(false);
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const closeSearch = useCallback(() => setIsSearchOpen(false), []);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const notificationsRef = useRef<HTMLDivElement | null>(null);
   const profileRef = useRef<HTMLDivElement | null>(null);
@@ -57,6 +105,10 @@ export function Header({
   const router = useRouter();
   const pathname = usePathname();
   const queryClient = useQueryClient();
+
+  useEffect(() => {
+    setIsSearchOpen(false);
+  }, [pathname]);
 
   useEffect(() => {
     if (!isNotificationsOpen) {
@@ -152,6 +204,7 @@ export function Header({
   );
 
   return (
+    <>
     <header className="site-header">
       <div className="site-header-inner">
         <div className="header-brand-cluster">
@@ -166,27 +219,19 @@ export function Header({
           </Link>
           {/* The brand links home; keep the five navigation slots for destinations. */}
           <nav className="header-nav" aria-label="Основна навігація">
-            <Link
-              href="/saved"
-              className={`header-nav-link${active === "saved" ? " active" : ""}`}
-              aria-current={active === "saved" ? "page" : undefined}
-            >
-              Мій список
-            </Link>
-            <Link
-              href="/calendar"
-              className={`header-nav-link${active === "calendar" ? " active" : ""}`}
-            >
-              Календар
-            </Link>
-            <Link href="/mood" className={`header-nav-link${active === "mood" ? " active" : ""}`}>Підібрати фільм</Link>
-            <Link href="/world" className={`header-nav-link${active === "world" ? " active" : ""}`}>Світ кіно</Link>
-            <Link
-              href="/games"
-              className={`header-nav-link${active === "games" ? " active" : ""}`}
-            >
-              Ігри
-            </Link>
+            {desktopLinks.map((link) => {
+              const current = sectionCurrent(pathname, link.href);
+              return (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  className={`header-nav-link${current ? " active" : ""}`}
+                  aria-current={current}
+                >
+                  {link.label}
+                </Link>
+              );
+            })}
           </nav>
         </div>
         <div className="header-actions">
@@ -196,26 +241,17 @@ export function Header({
           <button
             type="button"
             className="header-icon header-icon--search"
-            aria-label={
-              isSearchOpen ? copy.header.searchCloseLabel : copy.header.searchOpenLabel
-            }
-            onClick={isSearchOpen ? onSearchClose : onSearchToggle}
+            aria-label={copy.header.searchOpenLabel}
+            aria-haspopup="dialog"
+            aria-expanded={isSearchOpen}
+            onClick={() => setIsSearchOpen(true)}
           >
-            {isSearchOpen ? (
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path
-                  d="M6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12 19 6.4 17.6 5 12 10.6 6.4 5Z"
-                  fill="currentColor"
-                />
-              </svg>
-            ) : (
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path
-                  d="M11 4a7 7 0 1 1 0 14 7 7 0 0 1 0-14Zm0-2a9 9 0 1 0 5.66 15.99l4.68 4.68 1.41-1.41-4.68-4.68A9 9 0 0 0 11 2Z"
-                  fill="currentColor"
-                />
-              </svg>
-            )}
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M11 4a7 7 0 1 1 0 14 7 7 0 0 1 0-14Zm0-2a9 9 0 1 0 5.66 15.99l4.68 4.68 1.41-1.41-4.68-4.68A9 9 0 0 0 11 2Z"
+                fill="currentColor"
+              />
+            </svg>
           </button>
           {!showAuthLoading && user && (
             <div className="notifications-shell" ref={notificationsRef}>
@@ -336,87 +372,32 @@ export function Header({
           )}
         </div>
       </div>
+      <AuthModal isOpen={isAuthOpen} onClose={() => setIsAuthOpen(false)} />
+    </header>
+      {/* Outside the header: a filtered or sticky parent would capture the
+          fixed position and pull the bar to the top of the screen. */}
       <nav className="mobile-nav" aria-label="Мобільна навігація">
-        <button
-          type="button"
-          className={active === "home" ? "active" : ""}
-          onClick={() => onChange("home")}
-        >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M3 11.2 12 4l9 7.2V21h-6v-6H9v6H3v-9.8Z" fill="currentColor" />
-          </svg>
-          <span>Головна</span>
-        </button>
-        <button
-          type="button"
-          className={isSearchOpen ? "active" : ""}
-          onClick={isSearchOpen ? onSearchClose : onSearchToggle}
-        >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path
-              d="M11 4a7 7 0 1 1 0 14 7 7 0 0 1 0-14Zm0-2a9 9 0 1 0 5.66 15.99l4.68 4.68 1.41-1.41-4.68-4.68A9 9 0 0 0 11 2Z"
-              fill="currentColor"
-            />
-          </svg>
-          <span>Пошук</span>
-        </button>
-        <button
-          type="button"
-          className={active === "mood" ? "active" : ""}
-          onClick={() => router.push("/mood")}
-        >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path
-              d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 2a8 8 0 1 1 0 16 8 8 0 0 1 0-16ZM8.5 9.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3Zm7 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3ZM7.6 14.4a5.5 5.5 0 0 0 8.8 0l1.6 1.2a7.5 7.5 0 0 1-12 0l1.6-1.2Z"
-              fill="currentColor"
-            />
-          </svg>
-          <span>Підбір</span>
-        </button>
-        <button
-          type="button"
-          className={active === "world" ? "active" : ""}
-          onClick={() => router.push("/world")}
-        >
-          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7">
-            <circle cx="12" cy="12" r="9" />
-            <ellipse cx="12" cy="12" rx="4" ry="9" />
-            <path d="M3 12h18M5 6.5h14M5 17.5h14" />
-          </svg>
-          <span>Світ кіно</span>
-        </button>
-        {user ? (
-          <>
-            <button
-              type="button"
-              className={active === "saved" ? "active" : ""}
-              onClick={() => onChange("saved")}
+        {mobileLinks.map((link) => {
+          const current = sectionCurrent(pathname, link.href);
+          return (
+            <Link
+              key={link.href}
+              href={link.href}
+              className={current ? "active" : undefined}
+              aria-current={current}
             >
               <span className="mobile-nav-icon">
                 <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M6 3h12a2 2 0 0 1 2 2v16l-8-4-8 4V5a2 2 0 0 1 2-2Z" fill="currentColor" />
+                  {link.icon}
                 </svg>
-                {savedCount > 0 ? <b>{savedCount}</b> : null}
+                {link.href === "/saved" && savedCount > 0 ? <b>{savedCount}</b> : null}
               </span>
-              <span>Список</span>
-            </button>
-            <button type="button" onClick={() => router.push("/profile")}>
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10Zm0 2c-5 0-9 2.5-9 5.5V22h18v-2.5C21 16.5 17 14 12 14Z" fill="currentColor" />
-              </svg>
-              <span>Профіль</span>
-            </button>
-          </>
-        ) : (
-          <button type="button" onClick={() => setIsAuthOpen(true)}>
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10Zm0 2c-5 0-9 2.5-9 5.5V22h18v-2.5C21 16.5 17 14 12 14Z" fill="currentColor" />
-            </svg>
-            <span>Увійти</span>
-          </button>
-        )}
+              <span>{link.label}</span>
+            </Link>
+          );
+        })}
       </nav>
-      <AuthModal isOpen={isAuthOpen} onClose={() => setIsAuthOpen(false)} />
-    </header>
+      {isSearchOpen ? <SearchOverlay onClose={closeSearch} /> : null}
+    </>
   );
 }

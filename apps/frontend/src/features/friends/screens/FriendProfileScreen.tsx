@@ -206,12 +206,7 @@ function FriendProfileScreenContent() {
   return (
     <main className="page page--friend-profile">
       <AppPageShell
-        active="home"
         savedCount={savedCount}
-        onChange={(view) => router.push(view === "saved" ? "/saved" : "/")}
-        isSearchOpen={false}
-        onSearchToggle={() => undefined}
-        onSearchClose={() => undefined}
       >
         <div className="friends-backdrop" aria-hidden="true" />
         <section className="friends-shell">

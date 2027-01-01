@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { AppPageShell } from "../../../widgets/AppPageShell";
 import { useSavedReleases } from "../../saved/hooks/useSavedReleases";
 import { changelogEntries } from "../data/releases";
@@ -8,18 +7,12 @@ import { changelogEntries } from "../data/releases";
 const OPEN_BY_DEFAULT_COUNT = 3;
 
 export function ChangelogScreen() {
-  const router = useRouter();
   const { savedCount } = useSavedReleases();
 
   return (
     <main className="page page--profile">
       <AppPageShell
-        active="home"
         savedCount={savedCount}
-        onChange={(view) => router.push(view === "saved" ? "/saved" : "/")}
-        isSearchOpen={false}
-        onSearchToggle={() => router.push("/")}
-        onSearchClose={() => undefined}
       >
         <section className="changelog-page">
           <div className="changelog-hero">

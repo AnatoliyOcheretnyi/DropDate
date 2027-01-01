@@ -470,3 +470,10 @@
   width: 44px;
   height: 44px;
 }
+
+/* A card's minimum height, through its 2:3 ratio, would make it wider than a
+   narrow column and push the page (and the fixed phone navigation) sideways. */
+.page--search .poster-grid .poster-card {
+  width: 100%;
+  min-height: 0;
+}

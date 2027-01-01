@@ -38,7 +38,7 @@ export function BridgeScreen() {
 
   return (
     <main className="page page--bridge">
-      <Header active="home" savedCount={saved.length} onChange={(view) => router.push(view === "saved" ? "/saved" : "/")} isSearchOpen={false} onSearchToggle={() => router.push("/")} onSearchClose={() => undefined} />
+      <Header savedCount={saved.length} />
       <section className="bridge-shell">
         <div className="bridge-hero">
           <p className="eyebrow">Культурний міст</p>
