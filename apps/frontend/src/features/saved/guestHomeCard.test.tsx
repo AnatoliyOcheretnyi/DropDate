@@ -22,7 +22,6 @@ beforeEach(() => {
   localStorage.clear();
   useGuestSaves.setState({
     items: [],
-    owner: undefined,
     isRead: false,
     limitReached: false,
     storageUnavailable: false,

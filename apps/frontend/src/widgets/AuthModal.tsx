@@ -71,7 +71,7 @@ const serverErrors = (err: unknown): FieldErrors => {
 
 export function AuthModal({ isOpen, onClose, initialMode, reason, notice }: Props) {
   const { login, register } = useAuth();
-  const { items, owner } = useGuestSaves();
+  const { items } = useGuestSaves();
   const id = useId();
   const [isMounted, setIsMounted] = useState(false);
   const [mode, setMode] = useState<Mode>(initialMode ?? "register");
@@ -198,7 +198,7 @@ export function AuthModal({ isOpen, onClose, initialMode, reason, notice }: Prop
     };
   }, [isOpen, onClose]);
 
-  const queued = visibleGuestSaves(items, owner);
+  const queued = visibleGuestSaves(items);
   const why =
     reason ??
     (!queued.length

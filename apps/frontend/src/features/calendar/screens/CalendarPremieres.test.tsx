@@ -89,7 +89,7 @@ beforeEach(() => {
       : Promise.resolve(Response.json({ status: "ok" })),
   );
   localStorage.clear();
-  useGuestSaves.setState({ items: [], owner: undefined, isRead: false });
+  useGuestSaves.setState({ items: [], isRead: false });
   useSavedStore.setState({ saved: [], isReady: false });
 });
 

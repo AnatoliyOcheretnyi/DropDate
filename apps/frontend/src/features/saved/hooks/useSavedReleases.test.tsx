@@ -607,7 +607,6 @@ describe("counting reminders", () => {
     vi.mocked(track).mockClear();
     useGuestSaves.setState({
       items: [],
-      owner: undefined,
       limitReached: false,
       savedHere: false,
     });

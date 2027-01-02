@@ -35,8 +35,7 @@ const title = (
   mediaType: "movie" | "tv" = "movie",
 ) => ({ tmdbId, mediaType, title: `Фільм ${tmdbId}`, status, nextRelease });
 const visible = () => {
-  const { items, owner } = useGuestSaves.getState();
-  return visibleGuestSaves(items, owner).map((item) => [
+  return visibleGuestSaves(useGuestSaves.getState().items).map((item) => [
     item.tmdbId,
     item.listTypes,
   ]);
@@ -88,7 +87,6 @@ beforeEach(async () => {
   sessionStorage.clear();
   useGuestSaves.setState({
     items: [],
-    owner: undefined,
     limitReached: false,
     storageUnavailable: false,
     isRead: false,

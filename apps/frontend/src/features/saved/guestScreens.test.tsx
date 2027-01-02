@@ -87,7 +87,7 @@ beforeEach(async () => {
   // The public premieres are not what these tests are about.
   vi.stubGlobal("fetch", async () => new Response("{}", { status: 404 }));
   localStorage.clear();
-  useGuestSaves.setState({ items: [], owner: undefined, isRead: false });
+  useGuestSaves.setState({ items: [], isRead: false });
   vi.mocked(requestApi).mockImplementation((async (config: {
     data: { items: { clientId: string }[] };
   }) => ({

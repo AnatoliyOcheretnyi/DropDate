@@ -116,8 +116,7 @@ function fromGuestSave(item: GuestSaveItem): SavedRelease {
 }
 
 async function refreshGuestDates() {
-  const { items, owner } = useGuestSaves.getState();
-  const all = visibleGuestSaves(items, owner);
+  const all = visibleGuestSaves(useGuestSaves.getState().items);
   const results: BulkRefreshResult[] = [];
   let answered = 0;
   for (let start = 0; start < all.length; start += GUEST_DATES_BATCH) {
@@ -171,14 +170,13 @@ export function useSavedReleases() {
   // Only once the session is restored is it known that there is no account.
   const isGuest = !user && !isAuthLoading;
   const guestItems = useGuestSaves((state) => state.items);
-  const guestOwner = useGuestSaves((state) => state.owner);
   const isQueueRead = useGuestSaves((state) => state.isRead);
   useEffect(() => {
     if (isGuest) syncGuestSaves();
   }, [isGuest]);
   const guestSaved = useMemo(
-    () => visibleGuestSaves(guestItems, guestOwner).map(fromGuestSave),
-    [guestItems, guestOwner],
+    () => visibleGuestSaves(guestItems).map(fromGuestSave),
+    [guestItems],
   );
   const saved = isGuest ? guestSaved : accountSaved;
   // Without an account nothing is ready until the session is restored.

@@ -67,7 +67,7 @@ export function ServiceWorkerRegistration() {
     window.addEventListener(OFFLINE_LIST_EVENT, send);
     window.addEventListener("storage", onStorage);
     const unsubscribe = useGuestSaves.subscribe((next, previous) => {
-      if (next.items !== previous.items || next.owner !== previous.owner) send();
+      if (next.items !== previous.items) send();
     });
     return () => {
       window.clearTimeout(timer);

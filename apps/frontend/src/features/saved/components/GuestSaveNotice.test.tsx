@@ -411,16 +411,19 @@ describe("guest save notice", () => {
     expect(screen.getByRole("dialog")).toBeVisible();
   });
 
-  it("does not name another account's titles before they are taken", async () => {
+  // Was «asks and counts, without names»: a queue an account owns is no longer
+  // offered to anyone else at all, it waits for its owner.
+  it("does not show or offer what waits for another account", async () => {
     queue(1, "follow");
     claimGuestSaves("someone");
     render(<GuestSaveNotice />);
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
     await signIn();
-    expect(screen.getByRole("status")).toHaveTextContent(
-      "Додати 1 фільм чи серіал у цей акаунт?",
-    );
-    expect(screen.queryByText("Фільм 1")).not.toBeInTheDocument();
+    await act(async () => undefined);
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(posts).toEqual([]);
+    expect(queued()).toEqual([[1, ["follow"]]]);
   });
 
   it("replays after registration with e-mail confirmation and a new page load", async () => {
@@ -470,7 +473,8 @@ describe("guest save notice", () => {
     await act(async () => first.open());
     await act(async () => undefined);
     expect(posts).toHaveLength(1);
-    expect(queued()).toEqual([]);
+    // Was «empty»: what arrived is gone, the unsent one waits for its owner.
+    expect(queued()).toEqual([[2, ["follow"]]]);
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 
@@ -572,15 +576,119 @@ describe("guest save notice", () => {
     expect(journal()).toEqual([]);
   });
 
-  it("empties the queue on sign-out, but not when the session just expires", async () => {
+  // Replaces «empties the queue on sign-out»: that wipe destroyed what had not
+  // reached any account, including another person's.
+  it("erases nothing on sign-out or when the session expires", async () => {
     render(<GuestSaveNotice />);
     await signIn();
     queue(1, "follow");
-    const auth = authHook();
-    vi.mocked(webApi.post).mockResolvedValueOnce({ status: 401, data: {} });
-    await act(() => auth.current.refresh());
+    await expireSession();
     expect(queued()).toHaveLength(1);
     await signOut();
+    expect(queued()).toEqual([[1, ["follow"]]]);
+  });
+
+  it("keeps an unanswered queue for the guest after sign-out", async () => {
+    vi.useFakeTimers({ now: Date.now() - 2 * DAY, toFake: ["Date"] });
+    queue(1, "follow");
+    vi.useRealTimers();
+    render(<GuestSaveNotice />);
+    await signIn();
+    await screen.findByRole("button", { name: "Додати" });
+    await signOut();
+    expect(posts).toEqual([]);
+    expect(queued()).toEqual([[1, ["follow"]]]);
+    expect(screen.getByRole("status")).toHaveTextContent("Фільмів і серіалів: 1");
+  });
+
+  it("hides a failed replay from the guest and finishes it for the owner, once", async () => {
+    queue(1, "follow");
+    queue(2, "watchlist");
+    onPost = ({ tmdbId }) => (tmdbId === 2 ? json({}, 503) : undefined);
+    render(<GuestSaveNotice />);
+    await signIn();
+    await retryButton();
+    await signOut();
+    // What did arrive is gone from the queue; the rest is the account's.
+    expect(queued()).toEqual([[2, ["watchlist"]]]);
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+
+    onPost = () => undefined;
+    posts = [];
+    await signIn();
+    await summary(1);
+    expect(posted()).toEqual([[2, "watchlist"]]);
+    expect(queued()).toEqual([]);
+    await signOut();
+    await signIn();
+    await act(async () => undefined);
+    expect(posts).toHaveLength(1);
+  });
+
+  it("does not resend what arrived while the answer was lost", async () => {
+    queue(1, "follow");
+    onPost = ({ tmdbId }) => {
+      server.set(tmdbId, ["follow"]);
+      return json({}, 503);
+    };
+    render(<GuestSaveNotice />);
+    await signIn();
+    await retryButton();
+    await signOut();
+    posts = [];
+    await signIn();
+    await waitFor(() => expect(queued()).toEqual([]));
+    expect(posts).toEqual([]);
+  });
+
+  it("keeps the first account's queue while a second comes and goes", async () => {
+    queue(1, "follow");
+    onPost = () => json({}, 503);
+    render(<GuestSaveNotice />);
+    await signIn();
+    await retryButton();
+    await signOut();
+
+    onPost = () => undefined;
+    posts = [];
+    queue(2, "watchlist");
+    await signIn("other", "other-token");
+    await summary(1);
+    expect(posted()).toEqual([[2, "watchlist"]]);
+    await signOut();
+    expect(queued()).toEqual([[1, ["follow"]]]);
+
+    posts = [];
+    server.clear();
+    await signIn();
+    await summary(1);
+    expect(posted()).toEqual([[1, "follow"]]);
+    expect(queued()).toEqual([]);
+  });
+
+  it("«Прибрати» of a second account leaves the first one's queue", async () => {
+    queue(1, "follow");
+    claimGuestSaves("viewer");
+    vi.useFakeTimers({ now: Date.now() - 2 * DAY, toFake: ["Date"] });
+    queue(2, "follow");
+    vi.useRealTimers();
+    render(<GuestSaveNotice />);
+    await signIn("other", "other-token");
+    expect(await screen.findByText("Фільм 2")).toBeVisible();
+    expect(screen.queryByText("Фільм 1")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Прибрати" }));
+    expect(queued()).toEqual([[1, ["follow"]]]);
+  });
+
+  it("sends a title once when the owner's queue and a guest's save meet", async () => {
+    queue(1, "watchlist");
+    claimGuestSaves("viewer");
+    queue(1, "watchlist");
+    render(<GuestSaveNotice />);
+    await signIn();
+    await summary(1);
+    expect(posted()).toEqual([[1, "watchlist"]]);
     expect(queued()).toEqual([]);
   });
 
@@ -761,30 +869,22 @@ describe("guest save notice", () => {
     ]);
   });
 
-  it("asks a second account instead of handing it the first one's queue", async () => {
+  // Was «asks a second account»: there is nothing to ask, the queue is not its.
+  it("neither asks a second account nor hands it the first one's queue", async () => {
     queue(1, "follow");
     onPost = () => json({}, 503);
     render(<GuestSaveNotice />);
     await signIn();
     await retryButton();
     await expireSession();
-    const requests = fetchMock.mock.calls.length;
 
     onPost = () => undefined;
+    posts = [];
     await signIn("other", "other-token");
-    expect(screen.getByRole("status")).toHaveTextContent(
-      "Додати 1 фільм чи серіал у цей акаунт?",
-    );
-    expect(screen.getByRole("button", { name: "Прибрати" })).toBeVisible();
     await act(async () => undefined);
-    expect(fetchMock.mock.calls).toHaveLength(requests);
-
-    fireEvent.click(screen.getByRole("button", { name: "Додати" }));
-    await summary(1);
-    const [, init] = fetchMock.mock.calls.at(-1)!;
-    expect(new Headers(init!.headers).get("authorization")).toBe(
-      "Bearer other-token",
-    );
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    expect(posts).toEqual([]);
+    expect(queued()).toEqual([[1, ["follow"]]]);
   });
 
   it("leaves another account's queue alone whatever this one saves or removes", async () => {
@@ -811,7 +911,8 @@ describe("guest save notice", () => {
     ]);
   });
 
-  it("stops and asks once another tab has given the queue to someone else", async () => {
+  // Was «stops and asks»: another account can no longer take over a replay.
+  it("goes on when another tab signs in to another account", async () => {
     queue(1, "follow");
     queue(2, "follow");
     const first = gate();
@@ -820,17 +921,10 @@ describe("guest save notice", () => {
     await signIn();
     await waitFor(() => expect(posts).toHaveLength(1));
     act(() => claimGuestSaves("other"));
+    onPost = () => undefined;
     await act(async () => first.open());
-    await waitFor(() =>
-      expect(screen.getByRole("status")).toHaveTextContent(
-        "Додати 2 фільми чи серіали у цей акаунт?",
-      ),
-    );
-    expect(posts).toHaveLength(1);
-    expect(queued()).toEqual([
-      [1, ["follow"]],
-      [2, ["follow"]],
-    ]);
+    await summary(2);
+    expect(queued()).toEqual([]);
   });
 
   it("shows a replay failure beside the journal's error for another list", async () => {
@@ -937,7 +1031,9 @@ describe("picks of «Обери три улюблені»", () => {
     expect(transfer()).toMatchObject({ state: "sent", userId: "viewer" });
 
     await signOut();
-    expect(localStorage.getItem(TASTE_PICKS_KEY)).toBeNull();
+    // The mark of the sent picks stays; there are no picks to send again.
+    expect(picked()).toEqual([]);
+    expect(transfer()).toMatchObject({ state: "sent", userId: "viewer" });
     await signIn("second", "other");
     expect(posts).toHaveLength(2);
   });
@@ -956,21 +1052,33 @@ describe("picks of «Обери три улюблені»", () => {
     expect(localStorage.getItem(TASTE_PICKS_KEY)).toBeNull();
   });
 
-  it("are not given to another account unasked", async () => {
+  // Was «asks about both»: the other account's title is no longer offered, and
+  // the fresh pick is nobody's, so it goes in like any fresh guest choice.
+  it("go into a second account without the first one's queue", async () => {
     queue(9, "follow");
     claimGuestSaves("viewer");
     pick(1);
     render(<GuestSaveNotice />);
     await signIn("second");
+    await summary(1);
+    expect(posted()).toEqual([[1, "liked"]]);
+    expect(queued()).toEqual([[9, ["follow"]]]);
+  });
+
+  it("unanswered stay the guest's after sign-out", async () => {
+    vi.useFakeTimers({ now: Date.now() - 2 * DAY, toFake: ["Date"] });
+    pick(1);
+    vi.useRealTimers();
+    render(<GuestSaveNotice />);
+    await signIn();
+    await screen.findByRole("button", { name: "Додати" });
+    await signOut();
+    expect(queued()).toEqual([[1, ["liked"]]]);
+    expect(transfer()).toMatchObject({ state: "queued", stale: true });
+    // Still asked about, not sent, the next time.
+    await signIn("second", "other");
     await screen.findByRole("button", { name: "Додати" });
     expect(posts).toEqual([]);
-    expect(queued()).toEqual([
-      [9, ["follow"]],
-      [1, ["liked"]],
-    ]);
-    fireEvent.click(screen.getByRole("button", { name: "Додати" }));
-    await summary(2);
-    expect(transfer()).toMatchObject({ state: "sent", userId: "second" });
   });
 
   it("leave a verdict already queued or in the account", async () => {
@@ -1066,5 +1174,7 @@ describe("picks of «Обери три улюблені»", () => {
     await retryButton();
     expect(picked()).toEqual([1]);
     expect(useGuestSaves.getState().limitReached).toBe(false);
+    await signOut();
+    expect(picked()).toEqual([1]);
   });
 });

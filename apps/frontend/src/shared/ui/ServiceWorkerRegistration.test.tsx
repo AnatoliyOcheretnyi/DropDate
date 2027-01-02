@@ -36,7 +36,7 @@ const settle = () => act(() => vi.advanceTimersByTimeAsync(400));
 
 beforeEach(() => {
   localStorage.clear();
-  useGuestSaves.setState({ items: [], owner: undefined });
+  useGuestSaves.setState({ items: [] });
   vi.useFakeTimers();
   Object.defineProperty(navigator, "serviceWorker", {
     configurable: true,
