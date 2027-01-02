@@ -999,6 +999,21 @@ it("does not offer a new account on the page that confirms one", async () => {
   ).toBeInTheDocument();
 });
 
+it("keeps off the controls of a game, and comes back after it", async () => {
+  pathname = "/games/frame";
+  queue(1, "watchlist");
+  await boot();
+  render(<GuestSaveNotice />);
+  expect(screen.queryByRole("button", { name: "Створити акаунт" })).toBeNull();
+  cleanup();
+
+  pathname = "/search";
+  render(<GuestSaveNotice />);
+  expect(
+    screen.getByRole("button", { name: "Створити акаунт" }),
+  ).toBeInTheDocument();
+});
+
 describe("picks of «Обери три улюблені»", () => {
   const pick = (tmdbId: number) =>
     toggleTastePick({

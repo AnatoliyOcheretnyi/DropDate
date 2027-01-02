@@ -158,7 +158,10 @@ export function GuestSaveNotice() {
     useGuestSaves();
   useGuestReleaseDates();
   // The confirmation page asks to sign in itself, and the account exists.
-  const confirming = usePathname()?.startsWith("/auth/verify") ?? false;
+  const pathname = usePathname();
+  const confirming = pathname?.startsWith("/auth/verify") ?? false;
+  // On a phone the notice would lie on the game's own controls.
+  const playing = pathname?.startsWith("/games/") ?? false;
   const writes = useSavedWrites((state) => state.writes);
   const [authMode, setAuthMode] = useState<"login" | "register" | null>(null);
   // The guest's notice stays hidden until there is another save to tell about.
@@ -366,7 +369,7 @@ export function GuestSaveNotice() {
   const prompt =
     guest &&
     !confirming &&
-    (limitReached || (visibleCount > 0 && latestSave > hiddenUpTo));
+    (limitReached || (!playing && visibleCount > 0 && latestSave > hiddenUpTo));
   const promptText = !visibleCount
     ? "Останній фільм чи серіал не зберегли"
     : storageUnavailable
