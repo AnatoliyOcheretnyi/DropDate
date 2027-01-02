@@ -44,7 +44,7 @@ const RESULT_TITLE = "Дозбережено";
 /** The time of the latest save the person has already been told about. */
 const HIDDEN_KEY = "dropdate:guest-notice-hidden";
 const SAVED_TEXT =
-  "Збережено в цьому браузері. Створи акаунт, щоб не загубити й отримувати нагадування";
+  "Збережено в цьому браузері. Створи акаунт, щоб не загубити й отримувати нагадування під дзвіночком на сайті";
 const LOST_TEXT = "Список зникне після перезавантаження сторінки";
 let loginPrompted = false;
 
@@ -433,7 +433,7 @@ export function GuestSaveNotice() {
               {prompt && storageUnavailable && visibleCount > 0 && (
                 <p>
                   Браузер не дозволяє нічого запамʼятати. Створи акаунт, щоб не
-                  загубити й отримувати нагадування.
+                  загубити й отримувати нагадування під дзвіночком на сайті.
                 </p>
               )}
               {prompt && limitReached && (

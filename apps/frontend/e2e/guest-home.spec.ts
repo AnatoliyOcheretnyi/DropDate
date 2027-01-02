@@ -208,7 +208,7 @@ for (const [width, height] of [
     await remind.click();
     const pressed = rows(page).first().locator(".calendar-remind");
     await expect(pressed).toHaveAttribute("aria-pressed", "true");
-    await expect(pressed).toContainText("Нагадаємо");
+    await expect(pressed).toContainText("Збережено");
     await expect(page.locator(".reminder-feedback")).toContainText(
       "Збережено в цьому браузері",
     );

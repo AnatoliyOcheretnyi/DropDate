@@ -4,6 +4,7 @@ import { QueryClientContext } from "@tanstack/react-query";
 import { useContext, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { webQueryKeys } from "../../../shared/api/queryKeys";
+import { useAuth } from "../../../shared/state/auth";
 import type { Suggestion } from "../../../shared/lib/release";
 import { getSuggestionId, type ListType, type SavedRelease } from "../../../shared/types/releases";
 import { AuthModal } from "../../../widgets/AuthModal";
@@ -13,6 +14,12 @@ import { normalizeListTypes } from "../utils/savedState";
 import "./reminder.css";
 
 type Notice = { message: string; failed: boolean; openLists: () => void };
+
+// The server only adds a notification on the site, on the day of the release or
+// after it. It sends no letter, and nothing at all without an account.
+const ON = "Нагадаємо: коли вийде, з’явиться під дзвіночком на сайті.";
+const OFF = "Нагадування вимкнено.";
+const GUEST_ACCOUNT = "З акаунтом нагадування з’явиться під дзвіночком на сайті.";
 
 export function useReminder(userId?: string) {
   const client = useContext(QueryClientContext);
@@ -74,7 +81,7 @@ export function useReminder(userId?: string) {
       return;
     }
     setNotice({
-      message: removing ? "Нагадування вимкнено." : "Нагадаємо про реліз.",
+      message: userId ? (removing ? OFF : ON) : removing ? "Прибрано з «Підписки»." : "",
       failed: false,
       openLists,
     });
@@ -111,7 +118,7 @@ export function useReminder(userId?: string) {
           toggle(item, saved ? normalizeListTypes(saved.listTypes) : [], save, openLists);
         } else {
           setNotice((current) => current?.openLists === openLists
-            ? { ...current, message: removing ? "Нагадування вимкнено." : "Нагадаємо про реліз." }
+            ? { ...current, message: removing ? OFF : ON }
             : current);
         }
         return;
@@ -138,6 +145,15 @@ export function useReminder(userId?: string) {
     });
   }
 
+  // Read at render: the browser may have refused the write of this very press.
+  const guestText = (removed: boolean) => {
+    const here = useGuestSaves.getState().storageUnavailable
+      ? "Зміни лише в цій вкладці."
+      : "Збережено в цьому браузері.";
+    if (!removed) return `${here} ${GUEST_ACCOUNT}`;
+    return useGuestSaves.getState().storageUnavailable ? here : "";
+  };
+
   const noticeView = notice && typeof document !== "undefined" && createPortal(
     <aside
       className="reminder-feedback"
@@ -147,11 +163,7 @@ export function useReminder(userId?: string) {
       onBlur={(event) => setPaused(event.currentTarget.matches(":hover"))}
     >
       <p role={notice.failed ? "alert" : "status"}>
-        {notice.message} {!userId && !notice.failed && (
-          useGuestSaves.getState().storageUnavailable
-            ? "Зміни лише в цій вкладці. Лист прийде лише з акаунтом."
-            : "Збережено в цьому браузері. Лист прийде лише з акаунтом."
-        )}
+        {notice.message} {!userId && !notice.failed && guestText(Boolean(notice.message))}
       </p>
       <button type="button" onClick={() => {
         setNotice(null);
@@ -196,8 +208,10 @@ type ButtonProps = {
 };
 
 export function ReminderAction({ lists, title, ready, className, onClick }: ButtonProps) {
+  const { user } = useAuth();
   const active = lists.includes("follow");
-  const label = active ? "Нагадаємо" : "Нагадати";
+  // Without an account nobody will be reminded: the date is only kept.
+  const label = !active ? "Нагадати" : user ? "Нагадаємо" : "Збережено";
   return (
     <button
       type="button"

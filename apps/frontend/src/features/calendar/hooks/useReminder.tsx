@@ -90,7 +90,11 @@ export function useReminder(
       <ListPickerModal
         modal
         subject={picking?.title}
-        note="Сповіщення про вихід приходять лише для списку «Підписка»."
+        note={
+          user
+            ? "Нагадування під дзвіночком буде лише для списку «Підписка»."
+            : "З акаунтом нагадування під дзвіночком буде лише для списку «Підписка»."
+        }
         isOpen={picking !== null}
         selected={picking ? reminder.listsOf(picking) : []}
         onClose={() => setPicking(null)}

@@ -38,6 +38,10 @@ CI then runs:
 
 If checks or deployment fail, VERSION and tags remain unchanged.
 
+## Rolling back the web after the service worker shipped
+
+After the first release with the service worker, an ordinary rollback (a revert or an old deployment) leaves the worker alive in visitors' browsers. Roll back with a build that has the worker switched off: set both `ENABLED` in `apps/frontend/public/sw.js` and `SERVICE_WORKER_ENABLED` in `apps/frontend/src/shared/lib/offlineList.ts` to `false`. Steps: [docs/service-worker.md](docs/service-worker.md), «Як вимкнути».
+
 ## Local checks
 
 ```bash

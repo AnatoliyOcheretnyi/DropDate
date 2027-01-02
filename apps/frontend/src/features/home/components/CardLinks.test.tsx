@@ -73,7 +73,7 @@ describe("home card links", () => {
     expect(change).toHaveBeenCalledWith(item, ["watchlist", "follow"]);
     expect(push).not.toHaveBeenCalled();
     view.rerender(hero(true));
-    const active = screen.getByRole("button", { name: "Нагадаємо" });
+    const active = screen.getByRole("button", { name: "Збережено" });
     expect(active).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(active);
     expect(change).toHaveBeenLastCalledWith(item, ["watchlist"]);

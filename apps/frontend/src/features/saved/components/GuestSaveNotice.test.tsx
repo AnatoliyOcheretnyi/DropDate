@@ -285,7 +285,7 @@ describe("guest save notice", () => {
     await act(async () => answer(signedOut));
     booting.unmount();
     expect(screen.getByRole("status")).toHaveTextContent(
-      "Збережено в цьому браузері. Створи акаунт, щоб не загубити й отримувати нагадування",
+      "Збережено в цьому браузері. Створи акаунт, щоб не загубити й отримувати нагадування під дзвіночком на сайті",
     );
     fireEvent.click(screen.getByRole("button", { name: "Увійти" }));
     expect(screen.getByRole("dialog")).toBeVisible();
@@ -451,7 +451,7 @@ describe("guest save notice", () => {
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
     act(() => void queue(1, "follow"));
     expect(screen.getByRole("status")).toHaveTextContent(
-      "Збережено в цьому браузері. Створи акаунт, щоб не загубити й отримувати нагадування",
+      "Збережено в цьому браузері. Створи акаунт, щоб не загубити й отримувати нагадування під дзвіночком на сайті",
     );
     await signIn();
     await summary(1);

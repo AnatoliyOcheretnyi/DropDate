@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 const TEXT =
-  "Збережено в цьому браузері. Створи акаунт, щоб не загубити й отримувати нагадування";
+  "Збережено в цьому браузері. Створи акаунт, щоб не загубити й отримувати нагадування під дзвіночком на сайті";
 
 test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(new Date("2027-01-12T12:00:00Z"));
