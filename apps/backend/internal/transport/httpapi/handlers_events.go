@@ -16,10 +16,13 @@ var eventNames = []string{
 	"recommendation_opened", "recommendation_feedback", "world_country_selected",
 	"taste_onboarding_started", "taste_onboarding_completed", "daily_pick_revealed",
 	"daily_pick_saved", "daily_pick_disliked", "save_login_prompted", "save_replayed",
+	"taste_picks_started", "taste_picks_shown", "premiere_reminder_set",
+	"daily_frame_started", "daily_frame_finished", "mood_started",
+	"signup_opened", "signup_submitted", "signup_completed", "offline_opened",
 }
 
 var eventValues = map[string][]string{
-	"surface":   {"home", "world"},
+	"surface":   {"home", "world", "guest_home", "calendar", "games", "mood", "title", "saved"},
 	"mediaType": {"movie", "tv"},
 	"listType":  {"follow", "watchlist", "favorite", "liked", "watched", "disliked"},
 	"route": {
@@ -27,6 +30,7 @@ var eventValues = map[string][]string{
 		"/changelog", "/profile", "/friends", "/friends/activity", "/friends/[id]",
 		"/friends/lists/[listId]", "/games", "/games/[game]", "/title/[mediaType]/[id]",
 		"/person/[id]", "/shared/[token]", "/auth/verify", "/auth/reset", "/other",
+		"/offline", "/privacy", "/terms", "/support",
 	},
 }
 

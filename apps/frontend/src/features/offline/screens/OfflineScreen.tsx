@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import ColdStartGame from "../../../widgets/coldstart-game/ColdStartGame";
 import { backendFetch } from "../../../shared/api/backendFetch";
+import { track } from "../../../shared/lib/analytics";
 import {
   OFFLINE_LIST_EVENT,
   offlinePosterUrl,
@@ -117,6 +118,14 @@ export function OfflineScreen() {
   const [playing, setPlaying] = useState(false);
   const [speech, setSpeech] = useState("");
   const playButton = useRef<HTMLButtonElement>(null);
+  const counted = useRef(false);
+
+  useEffect(() => {
+    if (counted.current) return;
+    counted.current = true;
+    // Without a network it is kept and sent later, see analytics.ts.
+    track("offline_opened");
+  }, []);
 
   // The wake overlay would cover the list and the game.
   useEffect(() => {

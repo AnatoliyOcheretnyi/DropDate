@@ -4,6 +4,8 @@ import { StrictMode, type ReactNode } from "react";
 import { useMoodSession } from "./useMoodSession";
 import { fetchMoodNext } from "../api/mood";
 
+const track = vi.hoisted(() => vi.fn());
+vi.mock("../../../shared/lib/analytics", () => ({ track }));
 vi.mock("../api/mood", () => ({
   fetchMoodNext: vi.fn(),
   fetchMoodPicks: vi.fn(),
@@ -21,6 +23,7 @@ const wrapper = ({ children }: { children: ReactNode }) => (
 describe("mood shortcut and return from details", () => {
   beforeEach(() => {
     sessionStorage.clear();
+    track.mockReset();
     vi.mocked(fetchMoodNext)
       .mockReset()
       .mockResolvedValue({
@@ -41,6 +44,7 @@ describe("mood shortcut and return from details", () => {
       "token",
     );
     expect(result.current.answers.mood).toBe("cozy");
+    expect(track.mock.calls).toEqual([["mood_started", { surface: "mood" }]]);
   });
   it("restores matching results instead of starting over on return", async () => {
     sessionStorage.setItem(
@@ -57,6 +61,7 @@ describe("mood shortcut and return from details", () => {
     });
     await act(() => result.current.start("quick", true));
     expect(fetchMoodNext).not.toHaveBeenCalled();
+    expect(track).not.toHaveBeenCalled();
     await waitFor(() => expect(result.current.status).toBe("results"));
     expect(result.current.picks[0].title).toBe("Saved pick");
     expect(

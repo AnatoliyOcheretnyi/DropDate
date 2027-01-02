@@ -15,8 +15,10 @@ import { POSTER_GENRES } from "../utils/tastePicker";
 const mocks = vi.hoisted(() => ({
   request: vi.fn(),
   push: vi.fn(),
+  track: vi.fn(),
   auth: { user: null as null | { id: string }, isLoading: false },
 }));
+vi.mock("../../../shared/lib/analytics", () => ({ track: mocks.track }));
 vi.mock("../../../shared/api/http", () => ({
   requestApi: mocks.request,
   webApi: {},
@@ -76,6 +78,7 @@ beforeEach(() => {
     });
   similar = (id) =>
     ok({ items: [1, 2, 3, 4, 5, 6, 7, 8].map((n) => title(id * 10 + n)) });
+  mocks.track.mockReset();
   mocks.request.mockReset();
   mocks.request.mockImplementation(async ({ url, params }: Config) =>
     url === "/api/discover"
@@ -384,6 +387,76 @@ describe("«Обери три улюблені»", () => {
       screen.getByRole("heading", { name: "Обери три улюблені" }),
     ).toHaveFocus();
     expect(screen.queryByText(/Нових порад/)).toBeNull();
+  });
+
+  const events = (name: string) =>
+    mocks.track.mock.calls.filter(([event]) => event === name);
+  const taste = () =>
+    mocks.track.mock.calls.filter(([event]) => String(event).startsWith("taste_"));
+
+  it("counts the first pick once and each shown advice once, without titles", async () => {
+    mount();
+    await ready();
+    const [first, second] = posters();
+    fireEvent.click(first);
+    fireEvent.click(first);
+    fireEvent.click(first);
+    fireEvent.click(second);
+    expect(taste()).toEqual([["taste_picks_started", { surface: "guest_home" }]]);
+
+    fireEvent.click(show());
+    await waitFor(() => expect(cards()).toHaveLength(12));
+    fireEvent.click(show());
+    const card = cards()[0];
+    fireEvent.click(within(card).getByRole("button", { name: "+ У список" }));
+    fireEvent.click(
+      within(card).getByRole("button", { name: "Хочу подивитись" }),
+    );
+    await waitFor(() => expect(card).toHaveTextContent("Списки · 1"));
+    expect(events("taste_picks_shown")).toEqual([
+      ["taste_picks_shown", { surface: "guest_home", count: 12 }],
+    ]);
+
+    // A changed choice asked again is a new request.
+    fireEvent.click(second);
+    fireEvent.click(show());
+    await waitFor(() => expect(events("taste_picks_shown")).toHaveLength(2));
+    expect(events("taste_picks_started")).toHaveLength(1);
+  });
+
+  it("counts advice after a failed try, not on an error or a completed partial one", async () => {
+    mount();
+    await ready();
+    fireEvent.click(posters()[0]);
+    fireEvent.click(posters()[1]);
+    similar = () => failed;
+    fireEvent.click(show());
+    await screen.findByText("Не вдалося завантажити поради.");
+    expect(events("taste_picks_shown")).toHaveLength(0);
+
+    const [kept] = useTastePicks.getState().items;
+    similar = (id) =>
+      id === kept.tmdbId ? ok({ items: [title(1)] }) : failed;
+    fireEvent.click(screen.getByRole("button", { name: "Спробувати ще" }));
+    await screen.findByText("Порада 1");
+    similar = (id) => ok({ items: [title(id), title(id + 1000)] });
+    fireEvent.click(screen.getByRole("button", { name: "Спробувати ще" }));
+    await waitFor(() =>
+      expect(screen.queryByText(/Не для всього/)).toBeNull(),
+    );
+    expect(events("taste_picks_shown")).toEqual([
+      ["taste_picks_shown", { surface: "guest_home", count: 1 }],
+    ]);
+  });
+
+  it("counts no advice when there is none", async () => {
+    similar = () => ok({ items: null });
+    mount();
+    await ready();
+    fireEvent.click(posters()[0]);
+    fireEvent.click(show());
+    await screen.findByText(/Нових порад під такий вибір поки немає/);
+    expect(events("taste_picks_shown")).toHaveLength(0);
   });
 
   it("offers another try when no posters came", async () => {

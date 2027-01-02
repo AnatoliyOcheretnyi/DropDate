@@ -8,6 +8,7 @@ import {
   type MoodQuestion,
 } from "../api/mood";
 import { backendFetch } from "../../../shared/api/backendFetch";
+import { track } from "../../../shared/lib/analytics";
 
 // Persist the session so navigating to a title's details and back restores the
 // flow (soft back) instead of resetting it.
@@ -167,6 +168,7 @@ export function useMoodSession(accessToken?: string | null, initialMood = "") {
   const start = useCallback(
     async (chosenDepth: string, resume = false) => {
       if (resume && restoredRef.current) return;
+      track("mood_started", { surface: "mood" });
       restoredRef.current = false;
       setDepth(chosenDepth);
       depthRef.current = chosenDepth;

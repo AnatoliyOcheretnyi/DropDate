@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { track } from "../../../shared/lib/analytics";
 import { fetchFrameOfTheDay } from "../api/games";
 import {
   applyGuess,
@@ -143,7 +144,16 @@ export function useFrameGame() {
       }
       const after = applyGuess(before, choice);
       commit(after);
-      if (after !== before) writeFrameState(after);
+      if (after !== before) {
+        writeFrameState(after);
+        // A first attempt that wins is both the start and the end of the day.
+        if (!before.round!.guesses.length) {
+          track("daily_frame_started", { surface: "games" });
+        }
+        if (after.round!.status !== "playing") {
+          track("daily_frame_finished", { surface: "games" });
+        }
+      }
       return { state: after, counted: after !== before, ended: false };
     },
     [commit, ended],
