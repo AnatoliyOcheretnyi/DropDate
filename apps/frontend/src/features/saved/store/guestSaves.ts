@@ -5,7 +5,10 @@ import type { ListType } from "../../../shared/types/releases";
 
 export const GUEST_SAVES_KEY = "dropdate:guest-saves:v1";
 export const GUEST_SAVES_LIMIT = 50;
-const MAX_AGE_MS = 90 * 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const MAX_AGE_MS = 90 * DAY_MS;
+/** A title with a date outlives that date by this much. */
+const AFTER_DATE_MS = 30 * DAY_MS;
 /** How long an answer without a date stands before the title is looked up again. */
 const DATES_FRESH_MS = 24 * 60 * 60 * 1000;
 
@@ -19,13 +22,11 @@ export type GuestSaveItem = {
   backdropUrl?: string;
   /** Everything to replay into an account. */
   listTypes: ListType[];
-  /** Lists chosen by a guest after the queue got an owner. */
-  guestLists?: ListType[];
   /**
-   * The owner's verdict while a guest's choice stands in for it: taking that
-   * choice back must not lose what the owner's replay was to send.
+   * The account a replay began for. Only that account may see or take the entry;
+   * without it the entry is the guest's. One title may have one of each.
    */
-  heldVerdict?: ListType;
+  owner?: string;
   /** When the date lookup last gave a definite answer. */
   datesCheckedAt?: number;
   at: number;
@@ -51,8 +52,6 @@ const isVerdict = (list: ListType) => VERDICT_LISTS.includes(list);
 
 export const useGuestSaves = create<{
   items: GuestSaveItem[];
-  /** The account a replay of this queue began for. */
-  owner?: string;
   limitReached: boolean;
   storageUnavailable: boolean;
   /** Whether the queue has been read in this page. */
@@ -69,6 +68,9 @@ export const useGuestSaves = create<{
 
 export const isSameTitle = (a: Partial<TitleKey>, b: Partial<TitleKey>) =>
   a.tmdbId === b.tmdbId && a.mediaType === b.mediaType;
+
+const isSameEntry = (a: GuestSaveItem, b: GuestSaveItem) =>
+  isSameTitle(a, b) && a.owner === b.owner;
 
 /** Adds lists in click order, so that the latest verdict replaces the others. */
 function mergeLists(current: ListType[], added: ListType[]) {
@@ -104,15 +106,6 @@ function toItem(value: unknown): GuestSaveItem | null {
     item.listTypes.filter((entry) => LIST_TYPES.includes(entry)),
   );
   if (!listTypes.length) return null;
-  const guestLists = Array.isArray(item.guestLists)
-    ? listTypes.filter((entry) => item.guestLists!.includes(entry))
-    : [];
-  // Held while it is not in the lists, or the guest has chosen the same one.
-  const held = VERDICT_LISTS.find(
-    (entry) =>
-      entry === item.heldVerdict &&
-      (!listTypes.includes(entry) || guestLists.includes(entry)),
-  );
   const checked = item.datesCheckedAt;
   return {
     tmdbId: item.tmdbId,
@@ -125,8 +118,7 @@ function toItem(value: unknown): GuestSaveItem | null {
       backdropUrl: item.backdropUrl,
     }),
     listTypes,
-    ...(guestLists.length && { guestLists }),
-    ...(held && { heldVerdict: held }),
+    ...(typeof item.owner === "string" && item.owner && { owner: item.owner }),
     ...(typeof checked === "number" &&
       Number.isFinite(checked) &&
       checked <= Date.now() && { datesCheckedAt: checked }),
@@ -134,75 +126,97 @@ function toItem(value: unknown): GuestSaveItem | null {
   };
 }
 
-type Queue = { items: GuestSaveItem[]; owner?: string };
+/**
+ * The version before this one had one owner for the whole queue, and marked on
+ * each title what a guest chose after that (`guestLists`) and the owner's
+ * verdict that the guest's one stood in for (`heldVerdict`).
+ */
+function splitOwned(value: unknown, owner: string): unknown[] {
+  if (!value || typeof value !== "object") return [];
+  const { guestLists, heldVerdict, ...item } = value as GuestSaveItem & {
+    guestLists?: unknown;
+    heldVerdict?: unknown;
+  };
+  if (!Array.isArray(item.listTypes)) return [];
+  const guests = item.listTypes.filter(
+    (list) => Array.isArray(guestLists) && guestLists.includes(list),
+  );
+  const own = item.listTypes.filter((list) => !guests.includes(list));
+  const held = VERDICT_LISTS.find((list) => list === heldVerdict);
+  if (held) own.push(held);
+  return [
+    { ...item, listTypes: own, owner },
+    { ...item, listTypes: guests },
+  ];
+}
 
-function parse(raw: string | null): Queue {
+function parse(raw: string | null): GuestSaveItem[] {
   try {
     const stored = JSON.parse(raw ?? "null") as {
       v?: unknown;
       items?: unknown;
       owner?: unknown;
     } | null;
-    if (stored?.v !== 1 || !Array.isArray(stored.items)) return { items: [] };
+    if (stored?.v !== 1 || !Array.isArray(stored.items)) return [];
+    const { owner } = stored;
+    const values =
+      typeof owner === "string" && owner
+        ? stored.items.flatMap((value) => splitOwned(value, owner))
+        : stored.items;
     const items: GuestSaveItem[] = [];
-    for (const value of stored.items) {
+    for (const value of values) {
       const item = toItem(value);
-      if (item && !items.some((known) => isSameTitle(known, item)))
+      if (item && !items.some((known) => isSameEntry(known, item)))
         items.push(item);
     }
-    const { owner } = stored;
-    return {
-      items,
-      ...(typeof owner === "string" && owner && { owner }),
-    };
+    return items;
   } catch {
-    return { items: [] };
+    return [];
   }
+}
+
+function isKept(item: GuestSaveItem): boolean {
+  if (item.at >= Date.now() - MAX_AGE_MS) return true;
+  const date = parseGuestDate(item.nextRelease);
+  return Boolean(date && date.getTime() + AFTER_DATE_MS >= Date.now());
 }
 
 /**
  * The queue as it is now: from storage, so that another tab is not overwritten,
  * or from memory once storage has refused us.
  */
-function readQueue(): Queue {
+function readQueue(): GuestSaveItem[] {
   const state = useGuestSaves.getState();
-  let queue: Queue = { items: state.items, owner: state.owner };
+  let items = state.items;
   if (!state.storageUnavailable && typeof window !== "undefined") {
     try {
-      queue = parse(localStorage.getItem(GUEST_SAVES_KEY));
+      items = parse(localStorage.getItem(GUEST_SAVES_KEY));
     } catch {
       useGuestSaves.setState({ storageUnavailable: true });
     }
   }
-  const oldest = Date.now() - MAX_AGE_MS;
-  const items = queue.items
-    .filter((item) => item.at >= oldest)
-    .slice(0, GUEST_SAVES_LIMIT);
-  // An empty queue is nobody's. A save added to a queue that is not empty stays
-  // with its owner: at worst the next account is asked, never given it unasked.
-  return { items, owner: items.length ? queue.owner : undefined };
+  return items.filter(isKept);
 }
 
-export const readGuestSaves = () => readQueue().items;
-export const readGuestOwner = () => readQueue().owner;
+export const readGuestSaves = readQueue;
 
-function publish({ items, owner }: Queue) {
+const countGuests = (items: GuestSaveItem[]) =>
+  items.filter((item) => !item.owner).length;
+
+function publish(items: GuestSaveItem[]) {
   useGuestSaves.setState((state) => ({
     items,
-    owner,
     isRead: true,
-    limitReached: state.limitReached && items.length >= GUEST_SAVES_LIMIT,
+    limitReached:
+      state.limitReached && countGuests(items) >= GUEST_SAVES_LIMIT,
   }));
 }
 
-function write(items: GuestSaveItem[], owner?: string) {
-  publish({ items, owner: items.length ? owner : undefined });
+function write(items: GuestSaveItem[]) {
+  publish(items);
   try {
     if (items.length)
-      localStorage.setItem(
-        GUEST_SAVES_KEY,
-        JSON.stringify({ v: 1, items, owner }),
-      );
+      localStorage.setItem(GUEST_SAVES_KEY, JSON.stringify({ v: 1, items }));
     else localStorage.removeItem(GUEST_SAVES_KEY);
     useGuestSaves.setState({ storageUnavailable: false });
   } catch {
@@ -211,66 +225,72 @@ function write(items: GuestSaveItem[], owner?: string) {
 }
 
 export function syncGuestSaves() {
-  const queue = readQueue();
-  publish(queue);
-  return queue.items;
+  const items = readQueue();
+  publish(items);
+  return items;
+}
+
+/** The same title twice, the later choice on top. */
+function mergeEntries(a: GuestSaveItem, b: GuestSaveItem): GuestSaveItem {
+  const [older, newer] = a.at <= b.at ? [a, b] : [b, a];
+  const checked = newer.datesCheckedAt ?? older.datesCheckedAt;
+  return {
+    ...mergeTitle(older, newer),
+    listTypes: mergeLists(older.listTypes, newer.listTypes),
+    ...(a.owner && { owner: a.owner }),
+    ...(checked !== undefined && { datesCheckedAt: checked }),
+    at: newer.at,
+  };
+}
+
+/**
+ * What an account may take: its own entries and the guest's, one per title.
+ * Without an account, what a guest may see.
+ */
+export function visibleGuestSaves(
+  items: GuestSaveItem[],
+  userId?: string,
+): GuestSaveItem[] {
+  const shown: GuestSaveItem[] = [];
+  for (const item of items) {
+    if (item.owner && item.owner !== userId) continue;
+    const index = shown.findIndex((known) => isSameTitle(known, item));
+    if (index < 0) shown.push(item);
+    else shown[index] = mergeEntries(shown[index], item);
+  }
+  return shown;
 }
 
 /** A replay has begun for this account, automatically or by its own choice. */
 export function claimGuestSaves(userId: string) {
-  const { items } = readQueue();
-  // Everything queued so far is that account's now, whoever added it.
-  if (items.length)
-    write(
-      items.map(({ guestLists: _, heldVerdict: __, ...item }) => item),
-      userId,
+  let items = readQueue();
+  for (const guest of items.filter((item) => !item.owner)) {
+    const own = items.find(
+      (item) => item.owner === userId && isSameTitle(item, guest),
     );
-}
-
-/**
- * What a guest may see: the whole queue while it is nobody's, and only what was
- * added afterwards once it is on its way to an account.
- */
-export function visibleGuestSaves(
-  items: GuestSaveItem[],
-  owner?: string,
-): GuestSaveItem[] {
-  if (!owner) return items;
-  return items.flatMap((item) =>
-    item.guestLists?.length ? [{ ...item, listTypes: item.guestLists }] : [],
-  );
+    items = own
+      ? items
+          .filter((item) => item !== guest)
+          .map((item) => (item === own ? mergeEntries(own, guest) : item))
+      : items.map((item) =>
+          item === guest ? { ...guest, owner: userId } : item,
+        );
+  }
+  if (items.length) write(items);
 }
 
 /** The lists of one title as a guest sees them now. */
 export function guestListsOf(title: TitleKey): ListType[] {
-  const { items, owner } = readQueue();
   return (
-    visibleGuestSaves(items, owner).find((item) => isSameTitle(item, title))
+    visibleGuestSaves(readQueue()).find((item) => isSameTitle(item, title))
       ?.listTypes ?? []
   );
 }
 
 type GuestTitle = Omit<
   GuestSaveItem,
-  "listTypes" | "guestLists" | "heldVerdict" | "datesCheckedAt" | "at"
+  "listTypes" | "owner" | "datesCheckedAt" | "at"
 >;
-
-/** The owner's verdict of a claimed title, whether or not it was replaced. */
-const ownerVerdict = (item: GuestSaveItem) =>
-  item.heldVerdict ??
-  item.listTypes.find(
-    (list) => isVerdict(list) && !item.guestLists?.includes(list),
-  );
-
-/** Kept only while the lists alone would not tell that it is the owner's. */
-const holding = (
-  held: ListType | undefined,
-  listTypes: ListType[],
-  guestLists: ListType[],
-) =>
-  held && (!listTypes.includes(held) || guestLists.includes(held))
-    ? { heldVerdict: held }
-    : {};
 
 /** The server's rule for a date that means something. */
 export function parseGuestDate(value?: string): Date | null {
@@ -306,40 +326,31 @@ function mergeTitle(stored: GuestSaveItem, next: GuestTitle): GuestTitle {
   };
 }
 
-function refuse(queue: Queue): "full" {
-  publish(queue);
+function refuse(items: GuestSaveItem[]): "full" {
+  publish(items);
   useGuestSaves.setState({ limitReached: true });
   return "full";
 }
 
+const findGuest = (items: GuestSaveItem[], title: TitleKey) =>
+  items.find((item) => !item.owner && isSameTitle(item, title));
+
 /**
- * Adds lists to a title. `at` is for a choice made earlier than now, so that it
- * is not taken for a fresh one.
+ * Adds lists to a guest's title. `at` is for a choice made earlier than now, so
+ * that it is not taken for a fresh one. The limit is on what a guest sees.
  */
 export function queueGuestSave(
   title: GuestTitle,
   listTypes: ListType[],
   at?: number,
 ): "queued" | "full" {
-  const { items, owner } = readQueue();
-  const existing = items.find((item) => isSameTitle(item, title));
-  if (!existing && items.length >= GUEST_SAVES_LIMIT)
-    return refuse({ items, owner });
-  const all = mergeLists(existing?.listTypes ?? [], listTypes);
-  const guestLists = owner
-    ? mergeLists(existing?.guestLists ?? [], listTypes).filter((entry) =>
-        all.includes(entry),
-      )
-    : [];
+  const items = readQueue();
+  const existing = findGuest(items, title);
+  if (!existing && countGuests(items) >= GUEST_SAVES_LIMIT)
+    return refuse(items);
   const next: GuestSaveItem = {
     ...(existing ? mergeTitle(existing, title) : title),
-    listTypes: all,
-    ...(guestLists.length && { guestLists }),
-    ...holding(
-      owner && existing ? ownerVerdict(existing) : undefined,
-      all,
-      guestLists,
-    ),
+    listTypes: mergeLists(existing?.listTypes ?? [], listTypes),
     ...(existing?.datesCheckedAt !== undefined && {
       datesCheckedAt: existing.datesCheckedAt,
     }),
@@ -349,104 +360,79 @@ export function queueGuestSave(
     existing
       ? items.map((item) => (item === existing ? next : item))
       : [...items, next],
-    owner,
   );
   return "queued";
 }
 
 /**
  * Sets exactly the lists a guest sees for one title; none takes it out of view.
- * What another account's replay still holds stays where it is.
+ * What waits for an account stays where it is.
  */
 export function setGuestLists(
   key: TitleKey,
   lists: ListType[],
   release?: GuestTitle,
 ): "queued" | "full" {
-  const { items, owner } = readQueue();
-  const existing = items.find((item) => isSameTitle(item, key));
+  const items = readQueue();
+  const existing = findGuest(items, key);
   if (!existing) {
     return release && lists.length
       ? queueGuestSave(release, lists)
       : "queued";
   }
-  const visible =
-    visibleGuestSaves([existing], owner)[0]?.listTypes ?? ([] as ListType[]);
-  const added = lists.filter((entry) => !visible.includes(entry));
-  const removed = visible.filter((entry) => !lists.includes(entry));
-  let all = mergeLists(
+  const added = lists.filter((entry) => !existing.listTypes.includes(entry));
+  const removed = existing.listTypes.filter((entry) => !lists.includes(entry));
+  const all = mergeLists(
     existing.listTypes.filter((entry) => !removed.includes(entry)),
     added,
   );
-  let held = owner ? ownerVerdict(existing) : undefined;
-  if (held && removed.includes(held) && !added.some(isVerdict)) {
-    // The guest took back that very list.
-    held = undefined;
-  } else if (held && removed.some(isVerdict) && !all.some(isVerdict)) {
-    // The guest's own verdict is gone: the owner's one returns, still hidden.
-    all = [...all, held];
-  }
-  const guestLists = owner ? all.filter((entry) => lists.includes(entry)) : [];
-  const { guestLists: _, heldVerdict: __, ...rest } = existing;
   // A removal alone changes nothing else about the title.
   const title =
     release && (added.length || !removed.length)
       ? mergeTitle(existing, release)
       : {};
   const next: GuestSaveItem = {
-    ...rest,
+    ...existing,
     ...title,
     listTypes: all,
-    ...(guestLists.length && { guestLists }),
-    ...holding(held, all, guestLists),
     at: added.length ? Date.now() : existing.at,
   };
   write(
     all.length
       ? items.map((item) => (item === existing ? next : item))
       : items.filter((item) => item !== existing),
-    owner,
   );
   return "queued";
 }
 
-/** Drops the matching lists of one title, and the title once none are left. */
+/**
+ * Drops the matching lists of one title from the entries of these owners
+ * (`undefined` is the guest), and an entry once none are left.
+ */
 export function removeGuestLists(
   title: TitleKey,
+  owners: (string | undefined)[],
   matches: (listType: ListType) => boolean = () => true,
 ) {
-  const { items, owner } = readQueue();
-  const existing = items.find((item) => isSameTitle(item, title));
-  if (!existing) return;
-  const { guestLists: kept = [], heldVerdict, ...rest } = existing;
-  const dropsHeld = heldVerdict !== undefined && matches(heldVerdict);
-  if (!dropsHeld && !existing.listTypes.some(matches)) return;
-  const held = dropsHeld ? undefined : heldVerdict;
-  let listTypes = existing.listTypes.filter((entry) => !matches(entry));
-  if (held && !listTypes.some(isVerdict)) listTypes = [...listTypes, held];
-  const guestLists = kept.filter((entry) => !matches(entry));
-  write(
-    listTypes.length
-      ? items.map((item) =>
-          item === existing
-            ? {
-                ...rest,
-                listTypes,
-                ...(guestLists.length && { guestLists }),
-                ...holding(held, listTypes, guestLists),
-              }
-            : item,
-        )
-      : items.filter((item) => item !== existing),
-    owner,
-  );
+  let changed = false;
+  const items = readQueue().flatMap((item) => {
+    if (
+      !isSameTitle(item, title) ||
+      !owners.includes(item.owner) ||
+      !item.listTypes.some(matches)
+    )
+      return [item];
+    changed = true;
+    const listTypes = item.listTypes.filter((entry) => !matches(entry));
+    return listTypes.length ? [{ ...item, listTypes }] : [];
+  });
+  if (changed) write(items);
 }
 
 /** Titles on show that have no date and no recent answer about one. */
 export function undatedGuestSaves(): GuestSaveItem[] {
-  const { items, owner } = readQueue();
   const stale = Date.now() - DATES_FRESH_MS;
-  return visibleGuestSaves(items, owner).filter(
+  return visibleGuestSaves(readQueue()).filter(
     (item) =>
       !parseGuestDate(item.nextRelease) &&
       !(item.datesCheckedAt !== undefined && item.datesCheckedAt > stale),
@@ -489,20 +475,20 @@ function withAnswer(
 
 /** Writes looked-up dates into titles that are still queued. */
 export function applyGuestDates(answers: GuestDateAnswer[]) {
-  const { items, owner } = readQueue();
   let changed = false;
-  const next = items.map((item) => {
+  const next = readQueue().map((item) => {
     const answer = answers.find((entry) => isSameTitle(entry, item));
     if (!answer) return item;
     const updated = withAnswer(item, answer);
     if (updated !== item) changed = true;
     return updated;
   });
-  if (changed) write(next, owner);
+  if (changed) write(next);
 }
 
-export function clearGuestSaves() {
-  write([]);
+/** «Прибрати»: what the person was shown. Another account's entries stay. */
+export function clearGuestSaves(userId?: string) {
+  write(readQueue().filter((item) => item.owner && item.owner !== userId));
   useGuestSaves.setState({ limitReached: false });
 }
 

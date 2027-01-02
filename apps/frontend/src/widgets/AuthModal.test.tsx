@@ -36,7 +36,7 @@ beforeEach(() => {
   login.mockReset();
   register.mockReset();
   localStorage.clear();
-  useGuestSaves.setState({ items: [], owner: undefined });
+  useGuestSaves.setState({ items: [] });
 });
 afterEach(cleanup);
 
@@ -289,6 +289,10 @@ it("says where the letter went and sends it again", async () => {
 
   expect(screen.getByText("me@example.com")).toBeInTheDocument();
   expect(screen.getByRole("heading", { name: copy.auth.verifyTitle })).toHaveFocus();
+  // The letter may be opened in another browser, which has nothing saved.
+  expect(
+    screen.getByText(/додасться, коли ввійдеш у тому браузері, де зберігав/),
+  ).toBeInTheDocument();
   expect(screen.queryByText("verify your email to continue")).toBeNull();
 
   await act(async () => click(copy.auth.verifyResend));

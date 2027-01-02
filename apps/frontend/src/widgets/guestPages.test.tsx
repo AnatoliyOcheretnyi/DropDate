@@ -82,7 +82,7 @@ beforeEach(() => {
   auth.value = guest;
   calls = [];
   localStorage.clear();
-  useGuestSaves.setState({ items: [], owner: undefined, isRead: false, limitReached: false });
+  useGuestSaves.setState({ items: [], isRead: false, limitReached: false });
   vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
     calls.push(String(url));
     return new Response(JSON.stringify({ items: [] }));

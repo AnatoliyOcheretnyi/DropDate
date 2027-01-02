@@ -42,6 +42,17 @@ afterEach(cleanup);
 
 const open = () => act(async () => void render(<VerifyEmailPage />));
 
+it("promises what was saved only in the browser that saved it", () => {
+  for (const text of [
+    authCopy.verifiedText,
+    authCopy.verifiedNotice,
+    authCopy.unverifiedNext,
+  ]) {
+    expect(text).toMatch(/додасться, коли ввійдеш у тому браузері, де зберігав/);
+    expect(text).not.toContain("свій список");
+  }
+});
+
 it("asks to sign in after confirming, then shows the saved list", async () => {
   requestApi.mockResolvedValue({ ok: true, status: 200, payload: { status: "verified" } });
   const view = await act(async () => render(<VerifyEmailPage />));

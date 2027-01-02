@@ -5,7 +5,6 @@
  */
 import {
   parseGuestDate,
-  readGuestOwner,
   readGuestSaves,
   visibleGuestSaves,
 } from "../../features/saved/store/guestSaves";
@@ -173,7 +172,7 @@ export function readOfflineList(): OfflineItem[] {
   const items = parse(readRaw())?.items;
   if (items) return items;
   return arrange(
-    visibleGuestSaves(readGuestSaves(), readGuestOwner()).map((item) => ({
+    visibleGuestSaves(readGuestSaves()).map((item) => ({
       title: item.title,
       nextRelease: item.nextRelease,
       posterUrl: item.posterUrl,

@@ -65,7 +65,6 @@ beforeEach(() => {
   });
   useGuestSaves.setState({
     items: [],
-    owner: undefined,
     storageUnavailable: false,
     isRead: false,
   });

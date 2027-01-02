@@ -4,11 +4,11 @@ import {
   clearGuestSaves,
   GUEST_SAVES_KEY,
   queueGuestSave,
-  readGuestOwner,
   readGuestSaves,
   removeGuestLists,
   setGuestLists,
   useGuestSaves,
+  visibleGuestSaves,
 } from "./guestSaves";
 
 const film = (tmdbId: number) => ({
@@ -18,6 +18,14 @@ const film = (tmdbId: number) => ({
   status: "released",
   nextRelease: "",
 });
+const DAY = 24 * 60 * 60 * 1000;
+const stored = () =>
+  readGuestSaves().map((item) => [item.tmdbId, item.owner, item.listTypes]);
+const guests = () =>
+  visibleGuestSaves(readGuestSaves()).map((item) => [
+    item.tmdbId,
+    item.listTypes,
+  ]);
 const reload = () =>
   useGuestSaves.setState({
     items: [],
@@ -55,19 +63,21 @@ describe("guest save queue", () => {
     ]);
   });
 
-  it("remembers who the queue belongs to until it empties", () => {
+  it("gives an entry to the account that claims it, and leaves later saves to the guest", () => {
     queueGuestSave(film(1), ["follow"]);
     claimGuestSaves("viewer");
     reload();
     queueGuestSave(film(2), ["follow"]);
-    removeGuestLists(film(1));
-    expect(readGuestOwner()).toBe("viewer");
-    expect(JSON.parse(localStorage.getItem(GUEST_SAVES_KEY)!).owner).toBe(
-      "viewer",
-    );
-    removeGuestLists(film(2));
-    queueGuestSave(film(3), ["follow"]);
-    expect(readGuestOwner()).toBeUndefined();
+    expect(stored()).toEqual([
+      [1, "viewer", ["follow"]],
+      [2, undefined, ["follow"]],
+    ]);
+    expect(guests()).toEqual([[2, ["follow"]]]);
+    claimGuestSaves("other");
+    expect(stored()).toEqual([
+      [1, "viewer", ["follow"]],
+      [2, "other", ["follow"]],
+    ]);
   });
 
   it.each([undefined, 7, "", null, {}])(
@@ -79,7 +89,6 @@ describe("guest save queue", () => {
         JSON.stringify({ v: 1, items: [item], owner }),
       );
       expect(readGuestSaves()).toEqual([item]);
-      expect(readGuestOwner()).toBeUndefined();
     },
   );
 
@@ -89,54 +98,97 @@ describe("guest save queue", () => {
     expect(readGuestSaves()[0].listTypes).toEqual(["disliked"]);
   });
 
-  describe("the owner's hidden verdict", () => {
+  describe("a title an account waits for, chosen again by a guest", () => {
     const claimed = () => {
       queueGuestSave(film(1), ["favorite"]);
       claimGuestSaves("viewer");
     };
-    const lists = () => {
-      reload();
-      return [...readGuestSaves()[0].listTypes].sort();
-    };
 
-    it("returns once the guest takes the new verdict back", () => {
-      claimed();
-      setGuestLists(film(1), ["watched"]);
-      expect(lists()).toEqual(["watched"]);
-      setGuestLists(film(1), ["liked"]);
-      setGuestLists(film(1), []);
-      expect(lists()).toEqual(["favorite"]);
-      expect(readGuestSaves()[0].guestLists).toBeUndefined();
-    });
-
-    it("returns when the guest moves the title to the watchlist", () => {
+    it("is a second entry that the guest changes and removes alone", () => {
       claimed();
       queueGuestSave(film(1), ["watched"]);
-      setGuestLists(film(1), ["watchlist"]);
-      expect(lists()).toEqual(["favorite", "watchlist"]);
-    });
-
-    it("survives the guest choosing it too and then another one", () => {
-      claimed();
-      setGuestLists(film(1), ["favorite"]);
-      setGuestLists(film(1), ["watched"]);
-      setGuestLists(film(1), []);
-      expect(lists()).toEqual(["favorite"]);
-    });
-
-    it("goes when the guest takes that same list back", () => {
-      claimed();
+      setGuestLists(film(1), ["liked"]);
+      expect(guests()).toEqual([[1, ["liked"]]]);
+      // The same list as the account's: taking it back is still the guest's only.
       setGuestLists(film(1), ["favorite"]);
       setGuestLists(film(1), []);
-      expect(readGuestSaves()).toEqual([]);
+      expect(stored()).toEqual([[1, "viewer", ["favorite"]]]);
     });
 
-    it("gives way to the guest's verdict once a replay begins", () => {
+    it("is one again once that account claims it, the later verdict on top", () => {
+      vi.useFakeTimers({ now: 1000, toFake: ["Date"] });
       claimed();
-      setGuestLists(film(1), ["watched"]);
+      vi.setSystemTime(2000);
+      queueGuestSave(film(1), ["watched", "watchlist"]);
       claimGuestSaves("viewer");
-      expect(lists()).toEqual(["watched"]);
-      expect(readGuestSaves()[0].heldVerdict).toBeUndefined();
+      expect(stored()).toEqual([[1, "viewer", ["watched", "watchlist"]]]);
+    });
+
+    it("stays two for another account", () => {
+      claimed();
+      queueGuestSave(film(1), ["watched"]);
+      claimGuestSaves("other");
+      expect(stored()).toEqual([
+        [1, "viewer", ["favorite"]],
+        [1, "other", ["watched"]],
+      ]);
+    });
+
+    it("is shown to its account as one before it is claimed", () => {
+      claimed();
+      queueGuestSave(film(1), ["watchlist"]);
+      expect(
+        visibleGuestSaves(readGuestSaves(), "viewer").map(
+          (item) => item.listTypes,
+        ),
+      ).toEqual([["favorite", "watchlist"]]);
+    });
+  });
+
+  describe("a queue written by the version before, with one owner", () => {
+    const old = (tmdbId: number, extra: object) => ({
+      ...film(tmdbId),
+      at: Date.now(),
+      ...extra,
+    });
+    const write = (...items: object[]) =>
+      localStorage.setItem(
+        GUEST_SAVES_KEY,
+        JSON.stringify({ v: 1, owner: "viewer", items }),
+      );
+
+    it("keeps the owner's part hidden and the guest's later choice in view", () => {
+      write(
+        old(1, { listTypes: ["follow"] }),
+        old(2, {
+          listTypes: ["follow", "watched"],
+          guestLists: ["watched"],
+          heldVerdict: "favorite",
+        }),
+        old(3, { listTypes: ["watchlist"], guestLists: ["watchlist"] }),
+      );
+      expect(stored()).toEqual([
+        [1, "viewer", ["follow"]],
+        [2, "viewer", ["follow", "favorite"]],
+        [2, undefined, ["watched"]],
+        [3, undefined, ["watchlist"]],
+      ]);
+      expect(guests()).toEqual([
+        [2, ["watched"]],
+        [3, ["watchlist"]],
+      ]);
+    });
+
+    it("is rewritten in the new shape without losing anything", () => {
+      write(old(1, { listTypes: ["follow"] }));
+      queueGuestSave(film(2), ["follow"]);
+      const raw = JSON.parse(localStorage.getItem(GUEST_SAVES_KEY)!);
+      expect(raw.owner).toBeUndefined();
+      reload();
+      expect(stored()).toEqual([
+        [1, "viewer", ["follow"]],
+        [2, undefined, ["follow"]],
+      ]);
     });
   });
 
@@ -148,16 +200,53 @@ describe("guest save queue", () => {
       Array.from({ length: 50 }, (_, index) => index + 1),
     );
     expect(useGuestSaves.getState().limitReached).toBe(true);
-    removeGuestLists(film(1));
+    removeGuestLists(film(1), [undefined]);
     expect(useGuestSaves.getState().limitReached).toBe(false);
+  });
+
+  it("does not count what waits for an account against a guest's 50", () => {
+    for (let id = 1; id <= 50; id += 1) queueGuestSave(film(id), ["follow"]);
+    claimGuestSaves("viewer");
+    for (let id = 51; id <= 100; id += 1)
+      expect(queueGuestSave(film(id), ["follow"])).toBe("queued");
+    expect(queueGuestSave(film(101), ["follow"])).toBe("full");
+    reload();
+    expect(readGuestSaves()).toHaveLength(100);
+    // Claimed together with the account's own 50: none of them is cut off.
+    claimGuestSaves("viewer");
+    expect(readGuestSaves()).toHaveLength(100);
   });
 
   it("keeps items for 90 days and drops older ones", () => {
     vi.useFakeTimers({ now: 0 });
     queueGuestSave(film(1), ["follow"]);
-    vi.setSystemTime(89 * 24 * 60 * 60 * 1000);
+    vi.setSystemTime(89 * DAY);
     expect(readGuestSaves()).toHaveLength(1);
-    vi.setSystemTime(91 * 24 * 60 * 60 * 1000);
+    vi.setSystemTime(91 * DAY);
+    expect(readGuestSaves()).toEqual([]);
+  });
+
+  it.each([
+    ["the guest's", false],
+    ["an account's", true],
+  ])("keeps %s title until 30 days after its date", (_, claim) => {
+    vi.useFakeTimers({ now: Date.parse("2027-01-01") });
+    const nextRelease = "2027-12-01";
+    queueGuestSave({ ...film(1), nextRelease }, ["follow"]);
+    if (claim) claimGuestSaves("viewer");
+    vi.setSystemTime(Date.parse("2027-12-31"));
+    expect(readGuestSaves()).toHaveLength(1);
+    vi.setSystemTime(Date.parse("2027-12-31") + 1);
+    expect(readGuestSaves()).toEqual([]);
+  });
+
+  it("keeps a title with a near or past date for the full 90 days", () => {
+    vi.useFakeTimers({ now: Date.parse("2027-01-01") });
+    queueGuestSave({ ...film(1), nextRelease: "2027-01-02" }, ["follow"]);
+    queueGuestSave({ ...film(2), nextRelease: "2020-01-01" }, ["follow"]);
+    vi.setSystemTime(Date.parse("2027-01-01") + 89 * DAY);
+    expect(readGuestSaves()).toHaveLength(2);
+    vi.setSystemTime(Date.parse("2027-01-01") + 91 * DAY);
     expect(readGuestSaves()).toEqual([]);
   });
 

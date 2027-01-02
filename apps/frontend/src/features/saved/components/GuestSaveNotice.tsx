@@ -19,7 +19,6 @@ import {
   GUEST_SAVES_LIMIT,
   isSameTitle,
   queueGuestSave,
-  readGuestOwner,
   readGuestSaves,
   removeGuestLists,
   syncGuestSaves,
@@ -76,16 +75,19 @@ function serverLists(
  * stands; what does not fit stays picked until there is room. True when a pick
  * was added to the queue.
  */
-function queueTastePicks() {
+function queueTastePicks(userId: string) {
   let added = false;
   let stale = false;
   const moved = readTastePicks().filter((pick) => {
     const queue = readGuestSaves();
-    const existing = queue.find((item) => isSameTitle(item, pick));
+    const existing = visibleGuestSaves(queue, userId).find((item) =>
+      isSameTitle(item, pick),
+    );
     if (existing?.listTypes.some((list) => VERDICT_LISTS.includes(list)))
       return true;
     // Asking for one more would tell the guest that a save of theirs was lost.
-    if (!existing && queue.length >= GUEST_SAVES_LIMIT) return false;
+    const mine = visibleGuestSaves(queue, userId);
+    if (!existing && mine.length >= GUEST_SAVES_LIMIT) return false;
     const result = queueGuestSave(
       {
         tmdbId: pick.tmdbId,
@@ -114,20 +116,21 @@ function observeJournal(userId: () => string | undefined) {
     const before = new Set(previous.writes.map((entry) => entry.id));
     const after = new Set(state.writes.map((entry) => entry.id));
     const added = state.writes.filter((entry) => !before.has(entry.id));
-    // Another account's queue: nothing done here is about it.
-    const queueOwner = readGuestOwner();
-    if (queueOwner && queueOwner !== userId()) return;
+    // What another account left waiting is none of this one's business.
+    const owners = [userId(), undefined];
 
     for (const { userId: owner, status, operation } of added) {
       // Hydrated entries arrive as errors: they are not something done now.
       if (owner !== userId() || status !== "pending") continue;
-      if (operation.kind === "remove") removeGuestLists(operation.payload);
+      if (operation.kind === "remove")
+        removeGuestLists(operation.payload, owners);
       if (
         operation.kind === "save" &&
         VERDICT_LISTS.includes(operation.payload.listType)
       )
         removeGuestLists(
           operation.payload,
+          owners,
           (list) =>
             list !== operation.payload.listType && VERDICT_LISTS.includes(list),
         );
@@ -142,6 +145,7 @@ function observeJournal(userId: () => string | undefined) {
       if (status !== "pending") continue;
       removeGuestLists(
         operation.payload,
+        owners,
         (list) => list === operation.payload.listType,
       );
     }
@@ -150,7 +154,7 @@ function observeJournal(userId: () => string | undefined) {
 
 export function GuestSaveNotice() {
   const { user, accessToken, isLoading } = useAuth();
-  const { items, owner, limitReached, storageUnavailable, savedHere } =
+  const { items, limitReached, storageUnavailable, savedHere } =
     useGuestSaves();
   useGuestReleaseDates();
   // The confirmation page asks to sign in itself, and the account exists.
@@ -184,9 +188,8 @@ export function GuestSaveNotice() {
       if (event.key === null || event.key === GUEST_SAVES_KEY) syncGuestSaves();
       if (event.key === null || event.key === TASTE_PICKS_KEY) syncTastePicks();
     };
+    // Signing out erases nothing: what has not reached an account stays.
     const onSignOut = () => {
-      clearGuestSaves();
-      clearTastePicks();
       setFlow(null);
       setResult(null);
     };
@@ -207,22 +210,22 @@ export function GuestSaveNotice() {
     claimTasteTransfer(startId);
 
     const sameUser = () => userRef.current === startId;
+    // What this account claimed: a guest's later save is not part of this run.
+    const claimed = () =>
+      readGuestSaves().filter((entry) => entry.owner === startId);
     const queued = (item: GuestSaveItem, listType: ListType) =>
-      readGuestSaves().find(
+      claimed().find(
         (entry) =>
           isSameTitle(entry, item) && entry.listTypes.includes(listType),
       );
-    // Another tab may have given the queue to another account meanwhile.
-    const owned = () => readGuestOwner() === startId;
-    const done = (item: GuestSaveItem, listType: ListType) => {
-      if (owned()) removeGuestLists(item, (list) => list === listType);
-    };
+    const done = (item: GuestSaveItem, listType: ListType) =>
+      removeGuestLists(item, [startId], (list) => list === listType);
     let sent = 0;
     let failed = false;
 
     try {
       const saved = await fetchSavedRemote(startId);
-      for (const item of readGuestSaves()) {
+      for (const item of claimed()) {
         for (const listType of item.listTypes) {
           if (!sameUser()) return;
           if (!queued(item, listType)) continue;
@@ -245,7 +248,6 @@ export function GuestSaveNotice() {
           // No `await` from here to the send: these checks must still hold.
           const current = queued(item, listType);
           if (!current) continue;
-          if (!owned()) return;
           // Starting this write would erase the journal's other unconfirmed one.
           const wouldErase =
             listType !== "follow" &&
@@ -301,9 +303,8 @@ export function GuestSaveNotice() {
     }
 
     // Picks a full queue had no room for follow as soon as there is some.
-    const holder = readGuestOwner();
-    if (failed || !sameUser() || (holder && holder !== startId)) return;
-    if (!queueTastePicks()) return;
+    if (failed || !sameUser()) return;
+    if (!queueTastePicks(startId)) return;
     if (readTasteTransfer()?.stale) setFlow({ userId: startId, phase: "ask" });
     else await replay(startId);
   }, []);
@@ -318,16 +319,14 @@ export function GuestSaveNotice() {
     }
     if (!hasToken || startedFor.current === userId) return;
     startedFor.current = userId;
-    queueTastePicks();
-    const queue = syncGuestSaves();
-    const owner = readGuestOwner();
+    queueTastePicks(userId);
+    const queue = visibleGuestSaves(syncGuestSaves(), userId);
     if (!queue.length) {
       // Nothing to send: a waiting mark must not speak for a later replay. A
       // "sent" one stays until the taste step is snoozed.
       if (readTasteTransfer()?.state === "queued") clearTasteTransfer();
       setFlow({ userId, phase: "ended" });
     } else if (
-      (owner && owner !== userId) ||
       readTasteTransfer()?.stale ||
       Date.now() - Math.max(...queue.map((item) => item.at)) > ASK_AFTER_MS
     )
@@ -335,9 +334,10 @@ export function GuestSaveNotice() {
     else void replay(userId);
   }, [userId, hasToken, replay]);
 
-  const count = items.length;
-  // What a guest may see: never the titles already on their way to an account.
-  const visible = visibleGuestSaves(items, owner);
+  // A guest sees the guest's entries; an account also its own ones.
+  const shown = visibleGuestSaves(items, userId);
+  const count = shown.length;
+  const visible = visibleGuestSaves(items);
   const visibleCount = visible.length;
   const latestSave = Math.max(0, ...visible.map((item) => item.at));
   const guest = !isLoading && !user;
@@ -346,7 +346,7 @@ export function GuestSaveNotice() {
     !isLoading && userId && result?.userId === userId
       ? Object.entries(result.titles)
       : [];
-  const journalOffersRetry = items.every((item) =>
+  const journalOffersRetry = shown.every((item) =>
     item.listTypes.every((listType) =>
       writes.some(
         (entry) =>
@@ -357,9 +357,7 @@ export function GuestSaveNotice() {
       ),
     ),
   );
-  const foreign = Boolean(owner) && owner !== userId;
-  const ask =
-    count > 0 && (own?.phase === "ask" || (own?.phase === "ended" && foreign));
+  const ask = count > 0 && own?.phase === "ask";
   const retry =
     !ask &&
     own?.phase === "ended" &&
@@ -446,14 +444,13 @@ export function GuestSaveNotice() {
               {retry && <p>Вони поки лишилися в цьому браузері.</p>}
             </div>
           </div>
-          {(ask || retry) && (!foreign || visibleCount > 0) && (
+          {(ask || retry) && (
             <ul
               className="saved-sync-notice__titles"
               tabIndex={0}
               aria-label="Фільми й серіали"
             >
-              {/* Another account's titles are counted, not named. */}
-              {(foreign ? visibleGuestSaves(items, owner) : items).map((item) => (
+              {shown.map((item) => (
                 <li key={`${item.mediaType}:${item.tmdbId}`}>{item.title}</li>
               ))}
             </ul>
@@ -513,7 +510,7 @@ export function GuestSaveNotice() {
               <button
                 type="button"
                 onClick={act(() => {
-                  clearGuestSaves();
+                  clearGuestSaves(userId);
                   clearTastePicks();
                 })}
               >

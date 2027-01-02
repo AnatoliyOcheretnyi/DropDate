@@ -233,27 +233,48 @@ test("without picks the taste step still appears", async ({ page }) => {
   expect(state.onboarding).toEqual([]);
 });
 
-for (const [name, age, owner] of [
-  ["a pick older than a day", 30, undefined],
-  ["a queue of another account", 1, "someone-else"],
-] as const) {
-  test(`${name} is asked about and not sent`, async ({ page }) => {
-    await page.setViewportSize({ width: 320, height: 700 });
-    await seed(page, age, owner);
-    const state = await stub(page);
-    state.signedIn = true;
-    await page.goto("/mood");
-    const notice = page.locator(".saved-sync-notice");
-    await expect(notice).toContainText("у цей акаунт?");
-    await page.waitForTimeout(500);
-    expect(state.saves).toEqual([]);
-    await notice.getByRole("button", { name: "Прибрати" }).click();
-    await expect.poll(() => stored(page)).toBeNull();
-    await page.reload();
-    await page.waitForTimeout(1000);
-    expect(state.saves).toEqual([]);
-  });
-}
+test("a pick older than a day is asked about and not sent", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await seed(page, 30);
+  const state = await stub(page);
+  state.signedIn = true;
+  await page.goto("/mood");
+  const notice = page.locator(".saved-sync-notice");
+  await expect(notice).toContainText("у цей акаунт?");
+  await page.waitForTimeout(500);
+  expect(state.saves).toEqual([]);
+  await notice.getByRole("button", { name: "Прибрати" }).click();
+  await expect.poll(() => stored(page)).toBeNull();
+  await page.reload();
+  await page.waitForTimeout(1000);
+  expect(state.saves).toEqual([]);
+});
+
+// A queue another account waits for was offered here before. It is not now: it
+// stays for its owner, and only the guest's fresh pick goes into this account.
+test("a queue of another account is neither offered nor sent", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await seed(page, 1, "someone-else");
+  const state = await stub(page);
+  state.signedIn = true;
+  await page.goto("/mood");
+  await expect.poll(() => state.saves).toEqual([[77, "liked"]]);
+  await page.waitForTimeout(500);
+  await expect(page.locator(".saved-sync-notice")).not.toContainText("Чужий");
+  await expect(page.locator(".saved-sync-notice")).not.toContainText(
+    "у цей акаунт?",
+  );
+  expect(state.saves).toEqual([[77, "liked"]]);
+  expect(
+    await page.evaluate(() =>
+      JSON.parse(localStorage.getItem("dropdate:guest-saves:v1") ?? "null"),
+    ),
+  ).toMatchObject({ items: [{ tmdbId: 88, owner: "someone-else" }] });
+});
 
 test("failed posters and advice offer another try, at 320px", async ({
   page,
