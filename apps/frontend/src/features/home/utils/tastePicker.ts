@@ -57,40 +57,72 @@ const sortByUkrainianAndVotes = (
     .map(({ item }) => item);
 
 /**
+ * Films gather far more votes than series, so votes rank a title only among its
+ * own kind: the ranked films and series of a genre then take turns.
+ */
+const rankByKind = (group: DiscoverSuggestion[]): DiscoverSuggestion[] => {
+  const ranked = sortByUkrainianAndVotes(group);
+  const films = ranked.filter((item) => item.mediaType === "movie");
+  const series = ranked.filter((item) => item.mediaType === "tv");
+  return Array.from(
+    { length: Math.max(films.length, series.length) },
+    (_, index) => [films[index], series[index]],
+  )
+    .flat()
+    .filter((item) => item !== undefined);
+};
+
+const recent = (item: Suggestion, year: number) => Number(item.year) >= year - 1;
+const MAX_RECENT = 3;
+
+export const hasVoteCounts = (groups: DiscoverSuggestion[][]) =>
+  groups.some((group) => group.some((item) => getVoteCount(item) !== null));
+
+/**
  * Up to `count` posters, first one per genre from a decade not taken yet where
  * there is one, then whatever else was found. `groups` is one list per genre.
- * When any item includes a vote count (`voteCount` or `vote_count`), items are
- * ordered with Ukrainian titles first and highest vote count descending; if no
- * vote count is present, the incoming order is kept as-is.
+ * When any item includes a vote count (`voteCount` or `vote_count`), films and
+ * series are each ordered with Ukrainian titles first and highest vote count
+ * descending, and the kind shown less so far is taken first; if no vote count
+ * is present, the incoming order is kept as-is.
  */
 export function selectPosters(
   groups: DiscoverSuggestion[][],
   exclude: ReadonlySet<string>,
   count: number,
   currentYear: number,
+  kept: Suggestion[] = [],
 ): Suggestion[] {
-  const hasVotes = groups.some((group) =>
-    group.some((item) => getVoteCount(item) !== null),
-  );
-  const orderedGroups = hasVotes ? groups.map(sortByUkrainianAndVotes) : groups;
+  const hasVotes = hasVoteCounts(groups);
+  const orderedGroups = hasVotes ? groups.map(rankByKind) : groups;
   const taken = new Set(exclude);
-  const decades = new Set<string>();
+  const decades = new Map<string, number>();
+  const frequency = (item: Suggestion) => decades.get(decade(item)) ?? 0;
+  let recentCount = kept.filter((item) => recent(item, currentYear)).length;
   const chosen: Suggestion[] = [];
+  const ofKind = (item: Suggestion) =>
+    [...kept, ...chosen].filter((entry) => entry.mediaType === item.mediaType)
+      .length;
   const usable = (item: Suggestion) =>
     Boolean(item.id && item.title && item.posterUrl && item.year) &&
     Number(item.year) <= currentYear &&
+    (!hasVotes || recentCount < MAX_RECENT || !recent(item, currentYear)) &&
     !taken.has(suggestionKey(item));
   const take = (item: Suggestion) => {
     taken.add(suggestionKey(item));
-    decades.add(decade(item));
+    decades.set(decade(item), frequency(item) + 1);
+    if (recent(item, currentYear)) recentCount++;
     chosen.push(item);
   };
 
   for (const group of orderedGroups) {
     if (chosen.length >= count) break;
     const candidates = group.filter(usable);
-    const item =
-      candidates.find((entry) => !decades.has(decade(entry))) ?? candidates[0];
+    const item = hasVotes
+      ? candidates.sort(
+          (a, b) => ofKind(a) - ofKind(b) || frequency(a) - frequency(b),
+        )[0]
+      : candidates.find((entry) => !decades.has(decade(entry))) ?? candidates[0];
     if (item) take(item);
   }
 
@@ -102,6 +134,24 @@ export function selectPosters(
     }
   }
   return chosen;
+}
+
+/** Reserve places for picks and fresh posters before keeping old slots. */
+export function limitRecent(
+  slots: Suggestion[],
+  priority: Suggestion[],
+  year: number,
+) {
+  const reserved = new Set(
+    priority.filter((item) => recent(item, year)).map(suggestionKey),
+  );
+  let remaining = MAX_RECENT - reserved.size;
+  return slots.filter((item) => {
+    if (!recent(item, year) || reserved.has(suggestionKey(item))) return true;
+    if (remaining <= 0) return false;
+    remaining--;
+    return true;
+  });
 }
 
 /** A pick made elsewhere (another tab) takes an unpicked place in the grid. */

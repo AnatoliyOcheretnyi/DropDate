@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/AnatoliyOcheretnyi/dropdate/internal/release"
 )
@@ -31,18 +32,49 @@ func (s *stubDiscoverSuggester) Discover(_ context.Context, p release.DiscoverPa
 	if p.MediaType == "tv" {
 		s.tvParams = p
 		return []release.DiscoverItem{
-			{TMDBID: 2, Title: "Series One", MediaType: "tv", Year: "2021"},
+			{TMDBID: 2, Title: "Series One", MediaType: "tv", Year: "2021", VoteCount: 1234},
 		}, nil
 	}
 	s.movieParams = p
 	return []release.DiscoverItem{
-		{TMDBID: 1, Title: "Movie One", MediaType: "movie", Year: "2020"},
+		{TMDBID: 1, Title: "Movie One", MediaType: "movie", Year: "2020", VoteCount: 4321},
 	}, nil
 }
 
 func newDiscoverTestServer(suggester *stubDiscoverSuggester) *Server {
 	svc := release.NewService(nil, suggester, log.New(io.Discard, "", 0))
 	return NewServer(svc, nil, nil, nil, nil, nil, nil, nil, log.New(io.Discard, "", 0), ServerOptions{})
+}
+
+func TestDiscoverHandlerKnown(t *testing.T) {
+	for _, suffix := range []string{"", "&known=0", "&known=01", "&known=1"} {
+		t.Run("genres=action"+suffix, func(t *testing.T) {
+			stub := &stubDiscoverSuggester{}
+			req := httptest.NewRequest(http.MethodGet, "/discover?genres=action"+suffix, nil)
+			rec := httptest.NewRecorder()
+			today := time.Now().UTC().Format(time.DateOnly)
+			newDiscoverTestServer(stub).Routes().ServeHTTP(rec, req)
+			var body struct {
+				Results []map[string]json.RawMessage `json:"results"`
+			}
+			if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &body) != nil || len(body.Results) != 2 {
+				t.Fatalf("unexpected response %d: %s", rec.Code, rec.Body)
+			}
+			for i, params := range []release.DiscoverParams{stub.movieParams, stub.tvParams} {
+				count, present := body.Results[i]["voteCount"]
+				if suffix == "&known=1" {
+					if params.SortBy != "vote_count.desc" || params.VoteCountGTE != []int{3000, 1000}[i] || params.ReleaseDateLTE != today {
+						t.Errorf("unexpected known filters: %+v", params)
+					}
+					if string(count) != []string{"4321", "1234"}[i] {
+						t.Errorf("%s voteCount = %s", params.MediaType, count)
+					}
+				} else if present || params.SortBy != "popularity.desc" || params.VoteCountGTE != 100 || params.ReleaseDateLTE != "" {
+					t.Errorf("unexpected default filters or voteCount: %+v, %s", params, count)
+				}
+			}
+		})
+	}
 }
 
 func TestDiscoverHandlerRequiresFilters(t *testing.T) {

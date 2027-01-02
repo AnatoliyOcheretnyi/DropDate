@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  limitRecent,
   mergeSimilar,
   replaceUnpicked,
   selectPosters,
@@ -17,6 +18,67 @@ const item = (id: number, year = "2000", posterUrl = "p") => ({
 const ids = (items: { id: number }[]) => items.map((entry) => entry.id);
 
 describe("posters", () => {
+  it("balances represented decades even when the top votes favour one", () => {
+    const groups = [[item(1)], [item(2, "1990")], [item(3)], [item(4), item(5, "1999")]];
+    const voted = groups.map((group) =>
+      group.map((entry) => ({ ...entry, voteCount: 5000 - entry.id })),
+    );
+    expect(ids(selectPosters(voted, new Set(), 4, 2027))).toEqual([1, 2, 3, 5]);
+    expect(ids(selectPosters(groups, new Set(), 4, 2027))).toEqual([1, 2, 3, 4]);
+  });
+
+  it("keeps series among the posters although films gather more votes", () => {
+    // As /discover?known=1 answers: film, series, film, series; the most voted
+    // film of a genre outnumbers its most voted series.
+    const groups = Array.from({ length: 12 }, (_, genre) =>
+      [1, 2].flatMap((n) => {
+        const year = String(1990 + ((genre + n) % 3) * 10);
+        return [
+          { ...item(genre * 10 + n, year), voteCount: 30000 - n },
+          {
+            ...item(genre * 10 + n, year),
+            mediaType: "tv" as const,
+            voteCount: 16000 - n,
+          },
+        ];
+      }),
+    );
+    const chosen = selectPosters(groups, new Set(), 12, 2027);
+    expect(chosen.map((entry) => entry.mediaType)).toContain("tv");
+    expect(chosen.filter((entry) => entry.mediaType === "tv")).toHaveLength(6);
+    const next = selectPosters(
+      groups,
+      new Set(chosen.map(suggestionKey)),
+      12,
+      2027,
+    );
+    expect(next.filter((entry) => entry.mediaType === "tv")).toHaveLength(6);
+  });
+
+  it("counts the guest's picks when balancing films and series", () => {
+    const groups = [1, 2, 3, 4].map((genre) => [
+      { ...item(genre), voteCount: 30000 },
+      { ...item(genre), mediaType: "tv" as const, voteCount: 16000 },
+    ]);
+    const films = [item(91), item(92), item(93)];
+    const chosen = selectPosters(groups, new Set(), 3, 2027, films);
+    expect(chosen.map((entry) => entry.mediaType)).toEqual(["tv", "tv", "tv"]);
+  });
+
+  it("counts picks and fresh titles before filling gaps or retaining old slots", () => {
+    const entries = [1, 2, 3, 4, 5].map((id) => ({
+      ...item(id, id % 2 ? "2026" : "2027"),
+      voteCount: 4000,
+    }));
+    const kept = [item(9, "2026")];
+    const fresh = selectPosters([entries], new Set(), 5, 2027, kept);
+    expect(ids(fresh)).toEqual([1, 2]);
+    const slots = replaceUnpicked([...kept, ...entries.slice(1)], new Set(["movie:9"]), fresh);
+    expect(ids(limitRecent(slots, [...kept, ...fresh], 2027))).toEqual([9, 1, 2]);
+    const legacy = entries.map(({ id, year }) => item(id, year));
+    expect(selectPosters([legacy], new Set(), 5, 2027, kept)).toHaveLength(5);
+  });
+
   it("takes one per genre from a decade not taken yet", () => {
     const groups = [
       [item(1, "2024")],
