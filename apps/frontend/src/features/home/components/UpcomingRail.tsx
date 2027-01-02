@@ -3,6 +3,7 @@ import { useHomeRail } from "./HomeRails";
 import { MovieInfoButton } from "../../../shared/ui/MovieInfoButton";
 
 import Link from "next/link";
+import { useAuth } from "../../../shared/state/auth";
 import type { Suggestion } from "../../../shared/lib/release";
 import type { ListType } from "../../../shared/types/releases";
 import { copy } from "../../../shared/lib/strings";
@@ -34,6 +35,7 @@ export function UpcomingRail({
   getListTypes,
   onChangeLists,
 }: Props) {
+  const { user } = useAuth();
   const visible = useHomeRail("upcoming", items, VISIBLE);
   const isEmpty = !isLoading && visible.length === 0;
 
@@ -61,8 +63,8 @@ export function UpcomingRail({
             <div className="section-empty__text">
               <strong>Поки що жодного анонсу</strong>
               <p>
-                Щойно зʼявляться дати премʼєр — вони будуть тут. Сповіщення
-                можна ввімкнути заздалегідь.
+                Щойно зʼявляться дати премʼєр — вони будуть тут. З акаунтом
+                нагадування з’явиться під дзвіночком на сайті.
               </p>
             </div>
             <Link href="/calendar" className="section-empty__action">
@@ -117,7 +119,7 @@ export function UpcomingRail({
                       }
                       aria-label={
                         isTracked
-                          ? `${item.title}: стежиш за релізом`
+                          ? `${item.title}: ${user ? "нагадаємо" : "збережено"}`
                           : `Нагадати про реліз «${item.title}»`
                       }
                     >

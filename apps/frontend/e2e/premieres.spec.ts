@@ -119,12 +119,12 @@ for (const width of [320, 390, 1280]) {
     if (width <= 620) await tall(page, CALENDAR_CONTROLS);
     const remind = page.getByRole("button", { name: `Нагадати: ${LONG}` });
     await remind.first().click();
-    const active = page.getByRole("button", { name: `Нагадаємо: ${LONG}` }).first();
+    const active = page.getByRole("button", { name: `Збережено: ${LONG}` }).first();
     await expect(active).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByRole("dialog")).toHaveCount(0);
     const notice = page.locator(".reminder-feedback");
     await expect(notice).toContainText("в цьому браузері");
-    await expect(notice).toContainText("лише з акаунтом");
+    await expect(notice).toContainText("під дзвіночком на сайті");
     await expect(notice.getByRole("button", { name: "Створити акаунт" })).toBeVisible();
     await fits(page);
     await tall(page, ".reminder-feedback button");
@@ -250,7 +250,7 @@ test("at 390px shows at least five full rows above the bottom nav and a full one
 
   await page.goto("/calendar");
   await expect(page.locator(".calendar-agenda")).toHaveCount(1);
-  await expect(page.getByText("Тисни «Нагадати» — не пропустиш.")).toBeVisible();
+  await expect(page.getByText("Без акаунта дата лише в цьому браузері.")).toBeVisible();
   await fits(page);
   await tall(page, CALENDAR_CONTROLS);
 

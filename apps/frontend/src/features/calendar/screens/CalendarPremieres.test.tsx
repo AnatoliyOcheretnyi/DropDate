@@ -238,7 +238,7 @@ it("lists the days on a phone and saves a guest's reminder", async () => {
     "true",
   );
   expect(
-    screen.getByText("Тисни «Нагадати» — не пропустиш."),
+    screen.getByText("Без акаунта дата лише в цьому браузері."),
   ).toBeInTheDocument();
   expect(mocks.premieres).toHaveBeenCalledWith(
     "/api/premieres?from=2027-01-12&to=2027-01-18&type=all",
@@ -259,7 +259,9 @@ it("lists the days on a phone and saves a guest's reminder", async () => {
   fireEvent.click(button, { detail: 2 });
   expect(readGuestSaves()).toHaveLength(1);
   expect(readGuestSaves()[0].listTypes).toEqual(["follow"]);
-  expect(screen.getByText(/в цьому браузері/)).toHaveTextContent(/лише з акаунтом/);
+  expect(screen.getByRole("status")).toHaveTextContent(
+    "Збережено в цьому браузері. З акаунтом нагадування з’явиться під дзвіночком на сайті.",
+  );
   expect(screen.getByRole("button", { name: "Створити акаунт" })).toBeEnabled();
   fireEvent.click(screen.getByText("Інший список"));
   const dialog = screen.getByRole("dialog", {
@@ -283,7 +285,7 @@ it("lists the days on a phone and saves a guest's reminder", async () => {
   fireEvent.keyDown(document, { key: "Escape" });
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(button).toHaveFocus();
-  expect(button).toHaveAccessibleName("Нагадаємо: Серіал року");
+  expect(button).toHaveAccessibleName("Збережено: Серіал року");
   fireEvent.click(button);
   expect(button).toHaveAttribute("aria-pressed", "false");
   expect(readGuestSaves()[0].listTypes).toEqual(["watchlist"]);

@@ -10,10 +10,10 @@ export const authCopy = {
     const form = plural.select(count);
     return `Збережи ${count} ${form === "one" ? "фільм" : form === "few" ? "фільми" : "фільмів"}`;
   },
-  remindReason: "Отримуй нагадування про прем’єри",
+  remindReason: "Нагадування про прем’єри під дзвіночком",
   playReason: "Грай із друзями",
   friendsReason: "Додавай друзів і грай разом",
-  generalReason: "Зберігай список і не пропускай прем’єри",
+  generalReason: "Зберігай список і бач нагадування під дзвіночком",
   show: "Показати",
   hide: "Сховати",
   rules: {
