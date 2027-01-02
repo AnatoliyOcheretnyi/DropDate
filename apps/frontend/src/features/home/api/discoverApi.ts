@@ -13,7 +13,8 @@ export async function fetchDiscoverResults(
   genres: string[],
   countries: string[],
   page: number,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  { known = false } = {}
 ): Promise<DiscoverPayload> {
   const response = await requestApi<DiscoverPayload>({
     url: "/api/discover",
@@ -22,6 +23,7 @@ export async function fetchDiscoverResults(
       genres: genres.join(",") || undefined,
       countries: countries.join(",") || undefined,
       page,
+      known: known ? "1" : undefined,
     },
     signal,
   });

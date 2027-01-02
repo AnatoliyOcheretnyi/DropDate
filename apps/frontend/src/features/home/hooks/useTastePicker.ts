@@ -15,6 +15,8 @@ import {
   type TastePick,
 } from "../store/tastePicks";
 import {
+  hasVoteCounts,
+  limitRecent,
   mergeSimilar,
   POSTER_COUNT,
   POSTER_GENRES,
@@ -47,7 +49,7 @@ async function fetchPosterPage(
 ): Promise<PosterPage> {
   const answers = await Promise.allSettled(
     POSTER_GENRES.map((genre) =>
-      fetchDiscoverResults([genre], [], page, signal),
+      fetchDiscoverResults([genre], [], page, signal, { known: true }),
     ),
   );
   const found = answers.flatMap((answer) =>
@@ -90,6 +92,9 @@ export function useTastePosters() {
     [query.data],
   );
   const picks = useMemo(() => items.map(toSuggestion), [items]);
+  const known = useMemo(() => pool !== null && hasVoteCounts(pool), [pool]);
+  const currentYear = new Date().getFullYear();
+  const { hasNextPage, fetchNextPage, isFetching, isFetchNextPageError } = query;
 
   useEffect(() => {
     if (!pool || !isRead || slots.length) return;
@@ -98,15 +103,32 @@ export function useTastePosters() {
       pool,
       new Set(kept.map(suggestionKey)),
       POSTER_COUNT - kept.length,
-      new Date().getFullYear(),
+      currentYear,
+      kept,
     );
-    if (!found.length) return;
+    if (
+      known &&
+      found.length + kept.length < POSTER_COUNT &&
+      hasNextPage &&
+      !isFetchNextPageError &&
+      query.data?.pages.length === 1
+    ) {
+      if (!isFetching) void fetchNextPage();
+      return;
+    }
+    if (!found.length && (!known || !kept.length)) return;
     const first = [...kept, ...found];
     first.forEach((item) => seenRef.current.add(suggestionKey(item)));
     setSlots(first);
-  }, [pool, isRead, slots.length]);
+  }, [
+    pool, isRead, slots.length, known, currentYear, hasNextPage,
+    isFetchNextPageError, query.data, isFetching, fetchNextPage,
+  ]);
 
-  const grid = useMemo(() => withPicks(slots, picks), [slots, picks]);
+  const grid = useMemo(() => {
+    const shown = withPicks(slots, picks);
+    return known ? limitRecent(shown, picks, currentYear) : shown;
+  }, [slots, picks, known, currentYear]);
 
   const showOthers = async () => {
     if (busyRef.current || !pool) return;
@@ -116,13 +138,14 @@ export function useTastePosters() {
       const year = new Date().getFullYear();
       const picked = () => new Set(readTastePicks().map(tasteKey));
       const need = () =>
-        grid.filter((item) => !picked().has(suggestionKey(item))).length;
+        (known ? POSTER_COUNT : grid.length) - picked().size;
       const unseen = (from: Suggestion[][]) =>
         selectPosters(
           from,
           new Set([...seenRef.current, ...picked()]),
           need(),
           year,
+          readTastePicks().map(toSuggestion),
         );
 
       let from = pool;
@@ -146,10 +169,17 @@ export function useTastePosters() {
             new Set([...grid, ...fresh].map(suggestionKey).concat([...picked()])),
             need() - fresh.length,
             year,
+            [...readTastePicks().map(toSuggestion), ...fresh],
           ),
         ];
       }
-      const next = replaceUnpicked(grid, picked(), fresh);
+      const kept = readTastePicks().map(toSuggestion);
+      const replaced = replaceUnpicked(withPicks(grid, kept), picked(), fresh);
+      const availableSlots = replaced.length - kept.length;
+      const filled = [...replaced, ...fresh.slice(availableSlots)];
+      const next = hasVoteCounts(from)
+        ? limitRecent(filled, [...kept, ...fresh], year)
+        : filled;
       next.forEach((item) => seenRef.current.add(suggestionKey(item)));
       setSlots(next);
     } finally {
@@ -168,7 +198,7 @@ export function useTastePosters() {
         posterUrl: item.posterUrl,
         year: item.year,
       }),
-    isLoading: query.isPending,
+    isLoading: query.isPending || (!slots.length && query.isFetchingNextPage),
     isError: query.isError && !query.data,
     // Judged by what came, not by the grid, which is filled a render later.
     isEmpty:

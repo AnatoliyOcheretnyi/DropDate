@@ -120,6 +120,67 @@ describe("«Обери три улюблені»", () => {
     expect(mocks.request).not.toHaveBeenCalled();
   });
 
+  it("requests known titles on every page and counts picks when changing posters", async () => {
+    const year = new Date().getFullYear();
+    discover = (genre, page) =>
+      ok({
+        results: [1, 2].map((n) => ({
+          ...poster(genre, page, n),
+          year: String(n === 1 ? year : 1995),
+          voteCount: 9000 - n,
+        })),
+        page,
+        hasMore: page === 1,
+      });
+    mount();
+    await ready();
+    const names = () => posters().map((button) => button.textContent);
+    const recent = () => names().filter((name) => name?.endsWith(String(year)));
+    expect(recent()).toHaveLength(3);
+    const before = names();
+    fireEvent.click(posters()[0]);
+    fireEvent.click(screen.getByRole("button", { name: "Показати інші" }));
+    await waitFor(() => expect(names().join()).toContain(" 2."));
+    expect(names().filter((name) => before.includes(name))).toEqual([before[0]]);
+    expect(recent().length).toBeLessThanOrEqual(3);
+    expect(mocks.request).toHaveBeenCalledTimes(POSTER_GENRES.length * 2);
+    for (const [request] of mocks.request.mock.calls) {
+      expect(request.params.known).toBe("1");
+    }
+  });
+
+  it("keeps the allowed posters when the next page for older titles fails", async () => {
+    discover = (genre, page) =>
+      page === 1
+        ? ok({
+            results: [
+              {
+                ...poster(genre, page, 1),
+                year: String(new Date().getFullYear()),
+                voteCount: 5000,
+              },
+            ],
+            page,
+            hasMore: true,
+          })
+        : failed;
+    mount();
+    await waitFor(() => expect(posters()).toHaveLength(3));
+    expect(mocks.request).toHaveBeenCalledTimes(POSTER_GENRES.length * 2);
+  });
+
+  it("fills the grid when an older server returns only recent titles", async () => {
+    discover = (genre, page) =>
+      ok({
+        results: [{ ...poster(genre, page, 1), year: String(new Date().getFullYear()) }],
+        page,
+        hasMore: false,
+      });
+    mount();
+    await ready();
+    expect(mocks.request).toHaveBeenCalledTimes(POSTER_GENRES.length);
+  });
+
   it("offers twelve posters and takes one to three of them", async () => {
     mount();
     await ready();

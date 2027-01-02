@@ -18,6 +18,7 @@ export function GET(request: NextRequest) {
     const value = searchParams.get(name);
     if (value) query.set(name, value);
   }
+  if (searchParams.get("known") === "1") query.set("known", "1");
   // Cached and anonymous: the backend's quota is shared by the site's visitors.
   return proxyBackend(request, `/discover?${query}`, {
     forwardQuery: false,

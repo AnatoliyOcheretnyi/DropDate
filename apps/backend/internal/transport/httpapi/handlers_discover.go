@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/AnatoliyOcheretnyi/dropdate/internal/release"
 )
@@ -52,7 +53,11 @@ var discoverCountryCodes = map[string]string{
 	"in": "IN",
 }
 
-const discoverVoteCountFloor = 100
+const (
+	discoverVoteCountFloor   = 100
+	knownMovieVoteCountFloor = 3000
+	knownTVVoteCountFloor    = 1000
+)
 
 func (s *Server) discoverHandler(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
@@ -60,15 +65,17 @@ func (s *Server) discoverHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	genreSlugs := splitCSV(r.URL.Query().Get("genres"))
-	countrySlugs := splitCSV(r.URL.Query().Get("countries"))
+	query := r.URL.Query()
+	known := query.Get("known") == "1"
+	genreSlugs := splitCSV(query.Get("genres"))
+	countrySlugs := splitCSV(query.Get("countries"))
 	if len(genreSlugs) == 0 && len(countrySlugs) == 0 {
 		writeError(w, http.StatusBadRequest, "genres or countries is required")
 		return
 	}
 
 	page := 1
-	if pageStr := strings.TrimSpace(r.URL.Query().Get("page")); pageStr != "" {
+	if pageStr := strings.TrimSpace(query.Get("page")); pageStr != "" {
 		if parsed, err := strconv.Atoi(pageStr); err == nil && parsed > 0 {
 			page = parsed
 		}
@@ -105,7 +112,7 @@ func (s *Server) discoverHandler(w http.ResponseWriter, r *http.Request) {
 	// horror comedies, not for every horror plus every comedy.
 	matchAll := len(genreSlugs) > 1
 
-	movies, err := s.releases.Discover(r.Context(), release.DiscoverParams{
+	movieParams := release.DiscoverParams{
 		MediaType:         "movie",
 		WithGenres:        movieGenres,
 		GenresMatchAll:    matchAll,
@@ -113,7 +120,13 @@ func (s *Server) discoverHandler(w http.ResponseWriter, r *http.Request) {
 		SortBy:            "popularity.desc",
 		VoteCountGTE:      discoverVoteCountFloor,
 		Page:              page,
-	})
+	}
+	if known {
+		movieParams.SortBy = "vote_count.desc"
+		movieParams.VoteCountGTE = knownMovieVoteCountFloor
+		movieParams.ReleaseDateLTE = time.Now().UTC().Format(time.DateOnly)
+	}
+	movies, err := s.releases.Discover(r.Context(), movieParams)
 	if err != nil {
 		s.logger.Printf("discover movies failed: %v", err)
 		writeError(w, http.StatusInternalServerError, "failed to fetch discover results")
@@ -126,15 +139,13 @@ func (s *Server) discoverHandler(w http.ResponseWriter, r *http.Request) {
 	// exactly what the user did not ask for.
 	var series []release.DiscoverItem
 	if len(genreSlugs) == 0 || tvMapped == len(genreSlugs) {
-		series, err = s.releases.Discover(r.Context(), release.DiscoverParams{
-			MediaType:         "tv",
-			WithGenres:        tvGenres,
-			GenresMatchAll:    matchAll,
-			WithOriginCountry: countries,
-			SortBy:            "popularity.desc",
-			VoteCountGTE:      discoverVoteCountFloor,
-			Page:              page,
-		})
+		tvParams := movieParams
+		tvParams.MediaType = "tv"
+		tvParams.WithGenres = tvGenres
+		if known {
+			tvParams.VoteCountGTE = knownTVVoteCountFloor
+		}
+		series, err = s.releases.Discover(r.Context(), tvParams)
 		if err != nil {
 			s.logger.Printf("discover series failed: %v", err)
 			writeError(w, http.StatusInternalServerError, "failed to fetch discover results")
@@ -143,7 +154,7 @@ func (s *Server) discoverHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusOK, map[string]any{
-		"results": mixDiscoverItems(movies, series),
+		"results": mixDiscoverItems(movies, series, known),
 		"page":    page,
 		"hasMore": len(movies) >= 20 || len(series) >= 20,
 	})
@@ -185,20 +196,32 @@ func discoverItemToSuggestion(item release.DiscoverItem) release.Suggestion {
 	}
 }
 
+type discoverResult struct {
+	release.Suggestion
+	VoteCount *int `json:"voteCount,omitempty"`
+}
+
+func discoverResultFor(item release.DiscoverItem, known bool) discoverResult {
+	result := discoverResult{Suggestion: discoverItemToSuggestion(item)}
+	if known {
+		result.VoteCount = &item.VoteCount
+	}
+	return result
+}
+
 // mixDiscoverItems interleaves movie and tv results (movie, tv, movie, tv, ...)
-// into the shared Suggestion shape the frontend already knows how to render.
-func mixDiscoverItems(movies, series []release.DiscoverItem) []release.Suggestion {
+func mixDiscoverItems(movies, series []release.DiscoverItem, known bool) []discoverResult {
 	max := len(movies)
 	if len(series) > max {
 		max = len(series)
 	}
-	out := make([]release.Suggestion, 0, len(movies)+len(series))
+	out := make([]discoverResult, 0, len(movies)+len(series))
 	for i := 0; i < max; i++ {
 		if i < len(movies) {
-			out = append(out, discoverItemToSuggestion(movies[i]))
+			out = append(out, discoverResultFor(movies[i], known))
 		}
 		if i < len(series) {
-			out = append(out, discoverItemToSuggestion(series[i]))
+			out = append(out, discoverResultFor(series[i], known))
 		}
 	}
 	return out

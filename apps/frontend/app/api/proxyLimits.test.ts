@@ -93,6 +93,18 @@ describe("public answers of the taste picker", () => {
       "/discover?genres=drama&page=2",
     ],
     [
+      "discover",
+      discover.GET as Handler,
+      "?known=1&genres=drama&page=2",
+      "/discover?genres=drama&page=2&known=1",
+    ],
+    [
+      "discover",
+      discover.GET as Handler,
+      "?countries=ua&known=01",
+      "/discover?countries=ua",
+    ],
+    [
       "recommendations/similar",
       similar.GET as Handler,
       "?tmdbId=1&mediaType=tv",
